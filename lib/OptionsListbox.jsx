@@ -1,5 +1,12 @@
 import { forwardRef } from "preact/compat";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { toHTMLId } from "./utils.jsx";
 
 /**
@@ -37,6 +44,7 @@ import { toHTMLId } from "./utils.jsx";
  * @property {string} [invalidOption]
  * @property {string} [typeToLoadMore]
  * @property {string} [clearValue]
+ * @property {string} [tabSelectHint]
  */
 
 /**
@@ -165,64 +173,54 @@ const OptionsListbox = forwardRef(
       [id],
     );
 
-    const getNavigableOptions = useCallback(() => {
+    const navigableOptions = useMemo(() => {
       const options = filteredOptions
         .filter((/** @type {OptionMatch} */ o) => !o.disabled)
         .map((/** @type {OptionMatch} */ o) => o.value);
-      if (addNewOptionVisible) {
-        return [searchTextTrimmed, ...options];
-      }
-      return options;
+      return addNewOptionVisible ? [searchTextTrimmed, ...options] : options;
     }, [filteredOptions, addNewOptionVisible, searchTextTrimmed]);
 
     useImperativeHandle(
       ref,
       () => ({
         navigateDown: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
 
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : -1;
-          const nextIndex = currentIndex === options.length - 1 ? 0 : currentIndex + 1;
-          const nextValue = options[nextIndex];
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : -1;
+          const nextIndex = currentIndex === navigableOptions.length - 1 ? 0 : currentIndex + 1;
+          const nextValue = navigableOptions[nextIndex];
           if (nextValue !== undefined) {
             setActiveDescendant(nextValue);
             scrollOptionIntoView(nextValue);
           }
         },
         navigateUp: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
 
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : 0;
-          const prevIndex = currentIndex <= 0 ? options.length - 1 : currentIndex - 1;
-          const prevValue = options[prevIndex];
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : 0;
+          const prevIndex = currentIndex <= 0 ? navigableOptions.length - 1 : currentIndex - 1;
+          const prevValue = navigableOptions[prevIndex];
           if (prevValue !== undefined) {
             setActiveDescendant(prevValue);
             scrollOptionIntoView(prevValue);
           }
         },
         navigateToFirst: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const firstValue = options[0];
+          const firstValue = navigableOptions[0];
           if (firstValue !== undefined) {
             setActiveDescendant(firstValue);
             scrollOptionIntoView(firstValue);
           }
         },
         navigateToLast: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const lastValue = options[options.length - 1];
+          const lastValue = navigableOptions[navigableOptions.length - 1];
           if (lastValue !== undefined) {
             setActiveDescendant(lastValue);
             scrollOptionIntoView(lastValue);
           }
         },
         navigatePageDown: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
           const pageSize =
             listRef.current && firstOptionEl
@@ -233,17 +231,16 @@ const OptionsListbox = forwardRef(
                   ),
                 )
               : 10;
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : -1;
-          const targetIndex = Math.min(currentIndex + pageSize, options.length - 1);
-          const targetValue = options[targetIndex];
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : -1;
+          const targetIndex = Math.min(currentIndex + pageSize, navigableOptions.length - 1);
+          const targetValue = navigableOptions[targetIndex];
           if (targetValue !== undefined) {
             setActiveDescendant(targetValue);
             scrollOptionIntoView(targetValue);
           }
         },
         navigatePageUp: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
           const pageSize =
             listRef.current && firstOptionEl
@@ -255,10 +252,10 @@ const OptionsListbox = forwardRef(
                 )
               : 10;
           const currentIndex = activeDescendant
-            ? options.indexOf(activeDescendant)
-            : options.length;
+            ? navigableOptions.indexOf(activeDescendant)
+            : navigableOptions.length;
           const targetIndex = Math.max(currentIndex - pageSize, 0);
-          const targetValue = options[targetIndex];
+          const targetValue = navigableOptions[targetIndex];
           if (targetValue !== undefined) {
             setActiveDescendant(targetValue);
             scrollOptionIntoView(targetValue);
@@ -297,7 +294,7 @@ const OptionsListbox = forwardRef(
       }),
       [
         activeDescendant,
-        getNavigableOptions,
+        navigableOptions,
         scrollOptionIntoView,
         addNewOptionVisible,
         searchTextTrimmed,
@@ -311,8 +308,10 @@ const OptionsListbox = forwardRef(
     useEffect(() => {
       if (!isOpen) {
         setActiveDescendant("");
+      } else {
+        setActiveDescendant(navigableOptions[0] || "");
       }
-    }, [isOpen]);
+    }, [isOpen, navigableOptions]);
 
     useEffect(() => {
       onActiveDescendantChange?.(activeDescendant);
@@ -375,7 +374,18 @@ const OptionsListbox = forwardRef(
                   }
                 }}
               >
-                {(translations.addOption || 'Add "{value}"').replace("{value}", searchTextTrimmed)}
+                <span className="PreactDatefield-optionLabel">
+                  {(translations.addOption || 'Add "{value}"').replace(
+                    "{value}",
+                    searchTextTrimmed,
+                  )}
+                </span>
+                {!shouldUseTray && activeDescendant === searchTextTrimmed ? (
+                  <kbd className="PreactDatefield-optionTabHint">
+                    <span className="PreactDatefield-optionTabIcon">⇥</span>
+                    {translations.tabSelectHint || "Tab"}
+                  </kbd>
+                ) : null}
               </li>
             )}
             {filteredOptions.map((/** @type {OptionMatch} */ option) => {
@@ -415,19 +425,27 @@ const OptionsListbox = forwardRef(
                     }
                   }}
                 >
-                  {optionRenderer
-                    ? optionRenderer({
-                        option,
-                        language: language || "en",
-                        isActive,
-                        isSelected,
-                        isInvalid,
-                        showValue: showValue || false,
-                        warningIcon,
-                        tickIcon,
-                        optionIconRenderer,
-                      })
-                    : option.label}
+                  <span className="PreactDatefield-optionLabel">
+                    {optionRenderer
+                      ? optionRenderer({
+                          option,
+                          language: language || "en",
+                          isActive,
+                          isSelected,
+                          isInvalid,
+                          showValue: showValue || false,
+                          warningIcon,
+                          tickIcon,
+                          optionIconRenderer,
+                        })
+                      : option.label}
+                  </span>
+                  {!shouldUseTray && isActive ? (
+                    <kbd className="PreactDatefield-optionTabHint">
+                      <span className="PreactDatefield-optionTabIcon">⇥</span>
+                      {translations.tabSelectHint || "Tab"}
+                    </kbd>
+                  ) : null}
                   {isSelected && translations.selectedOption ? (
                     <span
                       className="PreactDatefield-srOnly"

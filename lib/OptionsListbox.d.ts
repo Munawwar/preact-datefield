@@ -26,6 +26,7 @@ export type Translations = {
     invalidOption?: string | undefined;
     typeToLoadMore?: string | undefined;
     clearValue?: string | undefined;
+    tabSelectHint?: string | undefined;
 };
 export type OptionTransformFunction = (params: {
     option: OptionMatch;
@@ -212,6 +213,7 @@ export type OptionsListboxRef = {
  * @property {string} [invalidOption]
  * @property {string} [typeToLoadMore]
  * @property {string} [clearValue]
+ * @property {string} [tabSelectHint]
  */
 /**
  * @callback OptionTransformFunction

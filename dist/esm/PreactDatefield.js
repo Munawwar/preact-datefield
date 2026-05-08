@@ -6,14 +6,21 @@ import {
   useEffect as useEffect4,
   useId,
   useLayoutEffect,
-  useMemo as useMemo2,
+  useMemo as useMemo3,
   useRef as useRef4,
   useState as useState4
 } from "preact/hooks";
 
 // lib/OptionsListbox.jsx
 import { forwardRef } from "preact/compat";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from "preact/hooks";
 
 // lib/utils.jsx
 import { jsx } from "preact/jsx-runtime";
@@ -75,59 +82,49 @@ var OptionsListbox = forwardRef(
       },
       [id]
     );
-    const getNavigableOptions = useCallback(() => {
+    const navigableOptions = useMemo(() => {
       const options = filteredOptions.filter((o) => !o.disabled).map((o) => o.value);
-      if (addNewOptionVisible) {
-        return [searchTextTrimmed, ...options];
-      }
-      return options;
+      return addNewOptionVisible ? [searchTextTrimmed, ...options] : options;
     }, [filteredOptions, addNewOptionVisible, searchTextTrimmed]);
     useImperativeHandle(
       ref,
       () => ({
         navigateDown: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : -1;
-          const nextIndex = currentIndex === options.length - 1 ? 0 : currentIndex + 1;
-          const nextValue = options[nextIndex];
+          if (navigableOptions.length === 0) return;
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : -1;
+          const nextIndex = currentIndex === navigableOptions.length - 1 ? 0 : currentIndex + 1;
+          const nextValue = navigableOptions[nextIndex];
           if (nextValue !== void 0) {
             setActiveDescendant(nextValue);
             scrollOptionIntoView(nextValue);
           }
         },
         navigateUp: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : 0;
-          const prevIndex = currentIndex <= 0 ? options.length - 1 : currentIndex - 1;
-          const prevValue = options[prevIndex];
+          if (navigableOptions.length === 0) return;
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : 0;
+          const prevIndex = currentIndex <= 0 ? navigableOptions.length - 1 : currentIndex - 1;
+          const prevValue = navigableOptions[prevIndex];
           if (prevValue !== void 0) {
             setActiveDescendant(prevValue);
             scrollOptionIntoView(prevValue);
           }
         },
         navigateToFirst: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const firstValue = options[0];
+          const firstValue = navigableOptions[0];
           if (firstValue !== void 0) {
             setActiveDescendant(firstValue);
             scrollOptionIntoView(firstValue);
           }
         },
         navigateToLast: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
-          const lastValue = options[options.length - 1];
+          const lastValue = navigableOptions[navigableOptions.length - 1];
           if (lastValue !== void 0) {
             setActiveDescendant(lastValue);
             scrollOptionIntoView(lastValue);
           }
         },
         navigatePageDown: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
           const pageSize = listRef.current && firstOptionEl ? Math.max(
             1,
@@ -135,17 +132,16 @@ var OptionsListbox = forwardRef(
               listRef.current.clientHeight / firstOptionEl.getBoundingClientRect().height
             )
           ) : 10;
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : -1;
-          const targetIndex = Math.min(currentIndex + pageSize, options.length - 1);
-          const targetValue = options[targetIndex];
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : -1;
+          const targetIndex = Math.min(currentIndex + pageSize, navigableOptions.length - 1);
+          const targetValue = navigableOptions[targetIndex];
           if (targetValue !== void 0) {
             setActiveDescendant(targetValue);
             scrollOptionIntoView(targetValue);
           }
         },
         navigatePageUp: () => {
-          const options = getNavigableOptions();
-          if (options.length === 0) return;
+          if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
           const pageSize = listRef.current && firstOptionEl ? Math.max(
             1,
@@ -153,9 +149,9 @@ var OptionsListbox = forwardRef(
               listRef.current.clientHeight / firstOptionEl.getBoundingClientRect().height
             )
           ) : 10;
-          const currentIndex = activeDescendant ? options.indexOf(activeDescendant) : options.length;
+          const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : navigableOptions.length;
           const targetIndex = Math.max(currentIndex - pageSize, 0);
-          const targetValue = options[targetIndex];
+          const targetValue = navigableOptions[targetIndex];
           if (targetValue !== void 0) {
             setActiveDescendant(targetValue);
             scrollOptionIntoView(targetValue);
@@ -191,7 +187,7 @@ var OptionsListbox = forwardRef(
       }),
       [
         activeDescendant,
-        getNavigableOptions,
+        navigableOptions,
         scrollOptionIntoView,
         addNewOptionVisible,
         searchTextTrimmed,
@@ -204,8 +200,10 @@ var OptionsListbox = forwardRef(
     useEffect(() => {
       if (!isOpen) {
         setActiveDescendant("");
+      } else {
+        setActiveDescendant(navigableOptions[0] || "");
       }
-    }, [isOpen]);
+    }, [isOpen, navigableOptions]);
     useEffect(() => {
       onActiveDescendantChange?.(activeDescendant);
     }, [activeDescendant, onActiveDescendantChange]);
@@ -238,7 +236,7 @@ var OptionsListbox = forwardRef(
           hidden: !isOpen,
           ref: handleListRef,
           children: isLoading && loadingRenderer ? /* @__PURE__ */ jsx2("li", { className: "PreactDatefield-option", "aria-disabled": true, children: loadingRenderer(translations.loadingOptions || "Loading...") }) : /* @__PURE__ */ jsxs(Fragment, { children: [
-            addNewOptionVisible && /* @__PURE__ */ jsx2(
+            addNewOptionVisible && /* @__PURE__ */ jsxs(
               "li",
               {
                 id: `${id}-option-${toHTMLId(searchTextTrimmed)}`,
@@ -255,7 +253,16 @@ var OptionsListbox = forwardRef(
                     onClose();
                   }
                 },
-                children: (translations.addOption || 'Add "{value}"').replace("{value}", searchTextTrimmed)
+                children: [
+                  /* @__PURE__ */ jsx2("span", { className: "PreactDatefield-optionLabel", children: (translations.addOption || 'Add "{value}"').replace(
+                    "{value}",
+                    searchTextTrimmed
+                  ) }),
+                  !shouldUseTray && activeDescendant === searchTextTrimmed ? /* @__PURE__ */ jsxs("kbd", { className: "PreactDatefield-optionTabHint", children: [
+                    /* @__PURE__ */ jsx2("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
+                    translations.tabSelectHint || "Tab"
+                  ] }) : null
+                ]
               },
               searchTextTrimmed
             ),
@@ -293,7 +300,7 @@ var OptionsListbox = forwardRef(
                     }
                   },
                   children: [
-                    optionRenderer ? optionRenderer({
+                    /* @__PURE__ */ jsx2("span", { className: "PreactDatefield-optionLabel", children: optionRenderer ? optionRenderer({
                       option,
                       language: language || "en",
                       isActive,
@@ -303,7 +310,11 @@ var OptionsListbox = forwardRef(
                       warningIcon,
                       tickIcon,
                       optionIconRenderer
-                    }) : option.label,
+                    }) : option.label }),
+                    !shouldUseTray && isActive ? /* @__PURE__ */ jsxs("kbd", { className: "PreactDatefield-optionTabHint", children: [
+                      /* @__PURE__ */ jsx2("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
+                      translations.tabSelectHint || "Tab"
+                    ] }) : null,
                     isSelected && translations.selectedOption ? /* @__PURE__ */ jsx2(
                       "span",
                       {
@@ -343,12 +354,12 @@ var OptionsListbox_default = OptionsListbox;
 import { useCallback as useCallback3, useEffect as useEffect3, useRef as useRef3, useState as useState3 } from "preact/hooks";
 
 // lib/hooks.js
-import { useCallback as useCallback2, useEffect as useEffect2, useMemo, useRef as useRef2, useState as useState2 } from "preact/hooks";
+import { useCallback as useCallback2, useEffect as useEffect2, useMemo as useMemo2, useRef as useRef2, useState as useState2 } from "preact/hooks";
 function useLive(initialValue) {
   const [refreshValue, forceRefresh] = useState2(0);
   const ref = useRef2(initialValue);
   let hasValueChanged = false;
-  const getValue = useMemo(() => {
+  const getValue = useMemo2(() => {
     hasValueChanged = true;
     return () => ref.current;
   }, [refreshValue]);
@@ -914,14 +925,104 @@ function getWeekdayDate(now, targetWeekday, dayFavor) {
     day: date.getDate()
   };
 }
-function shiftDate(date, deltaDays) {
-  const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day));
-  shifted.setUTCDate(shifted.getUTCDate() + deltaDays);
+function shiftDate(date, delta) {
+  const years = delta.years || 0;
+  const months = delta.months || 0;
+  const days = delta.days || 0;
+  const totalMonths = date.month - 1 + months;
+  let year = date.year + years + Math.floor(totalMonths / 12);
+  let monthIndex = totalMonths % 12;
+  if (monthIndex < 0) {
+    monthIndex += 12;
+    year -= 1;
+  }
+  const month = monthIndex + 1;
+  const day = Math.min(date.day, daysInMonth(year, month));
+  const shifted = new Date(Date.UTC(year, monthIndex, day));
+  if (days) {
+    shifted.setUTCDate(shifted.getUTCDate() + days);
+  }
   return {
     year: shifted.getUTCFullYear(),
     month: shifted.getUTCMonth() + 1,
     day: shifted.getUTCDate()
   };
+}
+function parseRelativeDateCandidates(tokens, consumedTimeIndices, now) {
+  const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  const remainingTokens = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (consumedTimeIndices.has(i)) continue;
+    const token = normalizeToken(tokens[i] || "");
+    if (token) remainingTokens.push({ index: i, token });
+  }
+  if (!remainingTokens.length) return [];
+  if (remainingTokens.length === 1 && remainingTokens[0]?.token === "today") {
+    return [
+      {
+        ...today,
+        usedIndices: /* @__PURE__ */ new Set([remainingTokens[0].index]),
+        explicitYear: true,
+        explicitMonth: true,
+        explicitDay: true,
+        ambiguousOrder: false,
+        orderPenalty: 0,
+        partialMonth: false,
+        boundary: "none",
+        weekday: null
+      }
+    ];
+  }
+  if (remainingTokens.length === 2) {
+    const [modifier, weekdayToken] = remainingTokens;
+    const direction = modifier?.token === "last" || modifier?.token === "past" ? "past" : modifier?.token === "next" || modifier?.token === "coming" ? "future" : null;
+    if (direction && modifier && weekdayToken) {
+      return weekdayMatches(weekdayToken.token).map((weekdayItem) => {
+        const candidate = weekdayItem.weekday === now.getDay() ? shiftDate(today, { days: direction === "past" ? -7 : 7 }) : getWeekdayDate(now, weekdayItem.weekday, direction);
+        return {
+          ...candidate,
+          usedIndices: /* @__PURE__ */ new Set([modifier.index, weekdayToken.index]),
+          explicitYear: false,
+          explicitMonth: false,
+          explicitDay: false,
+          ambiguousOrder: false,
+          orderPenalty: weekdayItem.matchPenalty,
+          partialMonth: weekdayItem.partial,
+          boundary: "none",
+          weekday: weekdayItem.weekday
+        };
+      });
+    }
+  }
+  let amount = null;
+  let unit = "";
+  if (remainingTokens.length === 2 && remainingTokens[1]?.token === "ago") {
+    const match = remainingTokens[0]?.token.match(/^(\d+)([a-z]+)$/);
+    if (match) {
+      amount = Number(match[1]);
+      unit = match[2] || "";
+    }
+  } else if (remainingTokens.length === 3 && remainingTokens[2]?.token === "ago") {
+    amount = toInt(remainingTokens[0]?.token || "");
+    unit = remainingTokens[1]?.token || "";
+  }
+  if (amount === null || Number.isNaN(amount) || amount < 0) return [];
+  const delta = unit === "d" || unit === "day" || unit === "days" ? { days: -amount } : unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks" ? { days: -amount * 7 } : unit === "mo" || unit === "mos" || unit === "month" || unit === "months" ? { months: -amount } : unit === "y" || unit === "yr" || unit === "yrs" || unit === "year" || unit === "years" ? { years: -amount } : null;
+  if (!delta) return [];
+  return [
+    {
+      ...shiftDate(today, delta),
+      usedIndices: new Set(remainingTokens.map((item) => item.index)),
+      explicitYear: true,
+      explicitMonth: true,
+      explicitDay: true,
+      ambiguousOrder: false,
+      orderPenalty: 0,
+      partialMonth: false,
+      boundary: "none",
+      weekday: null
+    }
+  ];
 }
 function addDateCandidate(list, year, month, day, usedIndices, explicitYear, explicitMonth, explicitDay, ambiguousOrder, orderPenalty, partialMonth, boundary, weekday = null) {
   if (!isValidDate(year, month, day)) return;
@@ -941,6 +1042,8 @@ function addDateCandidate(list, year, month, day, usedIndices, explicitYear, exp
   });
 }
 function parseDateCandidates(tokens, consumedTimeIndices, now, resolvedOrder, timeFavor, dayFavor) {
+  const relativeCandidates = parseRelativeDateCandidates(tokens, consumedTimeIndices, now);
+  if (relativeCandidates.length) return relativeCandidates;
   const out = [];
   const separated = [];
   const monthWordTokens = [];
@@ -1161,7 +1264,7 @@ function parseDateCandidates(tokens, consumedTimeIndices, now, resolvedOrder, ti
         for (const weekdayItem of weekdayToken.weekdays) {
           const pastDate = getWeekdayDate(now, weekdayItem.weekday, "past");
           const upcomingDate = getWeekdayDate(now, weekdayItem.weekday, "future");
-          const candidates = weekdayItem.weekday === currentWeekday ? dayFavor === "future" ? [upcomingDate, today, shiftDate(today, -7)] : [shiftDate(today, -7), today, upcomingDate] : dayFavor === "future" ? [upcomingDate, pastDate] : [pastDate, upcomingDate];
+          const candidates = weekdayItem.weekday === currentWeekday ? dayFavor === "future" ? [upcomingDate, today, shiftDate(today, { days: -7 })] : [shiftDate(today, { days: -7 }), today, upcomingDate] : dayFavor === "future" ? [upcomingDate, pastDate] : [pastDate, upcomingDate];
           for (let orderPenalty = 0; orderPenalty < candidates.length; orderPenalty += 1) {
             const candidate = candidates[orderPenalty];
             if (!candidate) continue;
@@ -1646,7 +1749,8 @@ import { jsx as jsx4, jsxs as jsxs3 } from "preact/jsx-runtime";
 var defaultTranslations = {
   searchPlaceholder: "Type a date...",
   noOptionsFound: "No dates found",
-  clearValue: "Clear date"
+  clearValue: "Clear date",
+  tabSelectHint: "Tab"
 };
 var Portal = ({ parent = document.body, children, rootElementRef }) => {
   const [dir, setDir] = useState4(
@@ -1808,11 +1912,11 @@ var PreactDatefield = ({
   }, [tray, trayBreakpoint]);
   const shouldUseTray = tray === true || tray === "auto" && isMobileScreen;
   const activeInputValue = getIsTrayOpen() ? trayActiveInputValue : inputValue;
-  const displayLabel = useMemo2(
+  const displayLabel = useMemo3(
     () => isoToDisplayLabel(value, { mode, timezone, allowSeconds, allowMilliseconds, labelFormatter }),
     [value, mode, timezone, allowSeconds, allowMilliseconds, labelFormatter]
   );
-  const parserOptions = useMemo2(
+  const parserOptions = useMemo3(
     () => ({
       mode,
       timeFavor: resolvedTimeFavor,
@@ -1842,11 +1946,11 @@ var PreactDatefield = ({
       maxSuggestions
     ]
   );
-  const suggestions = useMemo2(
+  const suggestions = useMemo3(
     () => buildDateSuggestions(activeInputValue, parserOptions),
     [activeInputValue, parserOptions]
   );
-  const filteredOptions = useMemo2(() => suggestionsToOptions(suggestions), [suggestions]);
+  const filteredOptions = useMemo3(() => suggestionsToOptions(suggestions), [suggestions]);
   const computeEffectiveTrayLabel = useCallback4(() => {
     if (trayLabelProp) return trayLabelProp;
     if (typeof self === "undefined" || !inputRef.current) return "";
@@ -2085,7 +2189,9 @@ var PreactDatefield = ({
   const handleKeyDown = useCallback4(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
     (e) => {
-      if (e.key === "Enter") {
+      if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
+        optionsListboxRef.current?.selectActive();
+      } else if (e.key === "Enter") {
         e.preventDefault();
         optionsListboxRef.current?.selectActive();
       } else if (e.key === "ArrowDown") {

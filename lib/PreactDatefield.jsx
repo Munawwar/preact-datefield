@@ -69,6 +69,7 @@ import "./PreactDatefield.css";
  * @property {string} searchPlaceholder
  * @property {string} noOptionsFound
  * @property {string} clearValue
+ * @property {string} tabSelectHint
  */
 
 /** @type {Translations} */
@@ -76,6 +77,7 @@ const defaultTranslations = {
   searchPlaceholder: "Type a date...",
   noOptionsFound: "No dates found",
   clearValue: "Clear date",
+  tabSelectHint: "Tab",
 };
 
 /**
@@ -575,7 +577,9 @@ const PreactDatefield = ({
   const handleKeyDown = useCallback(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
     (e) => {
-      if (e.key === "Enter") {
+      if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
+        optionsListboxRef.current?.selectActive();
+      } else if (e.key === "Enter") {
         e.preventDefault();
         optionsListboxRef.current?.selectActive();
       } else if (e.key === "ArrowDown") {

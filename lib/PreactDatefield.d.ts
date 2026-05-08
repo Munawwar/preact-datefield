@@ -150,6 +150,7 @@ export type Translations = {
     searchPlaceholder: string;
     noOptionsFound: string;
     clearValue: string;
+    tabSelectHint: string;
 };
 /**
  * PreactDatefield component - a date input with autocomplete suggestions

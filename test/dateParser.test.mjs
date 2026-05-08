@@ -96,6 +96,19 @@ test("day-of-week parsing prefers past dates by default", () => {
   );
 });
 
+test("relative keywords and explicit weekday directions are supported", () => {
+  assert.equal(first("today", { mode: "date" })?.label, "Mar 24, 2026");
+  assert.equal(first("today 6pm", { mode: "datetime" })?.label, "Mar 24, 2026 - 6:00 PM (Asia/Dubai)");
+  assert.equal(first("30 days ago", { mode: "date" })?.label, "Feb 22, 2026");
+  assert.equal(first("30d ago", { mode: "date" })?.label, "Feb 22, 2026");
+  assert.equal(first("2 years ago", { mode: "date" })?.label, "Mar 24, 2024");
+  assert.equal(first("2yr ago", { mode: "date" })?.label, "Mar 24, 2024");
+  assert.equal(first("last monday", { mode: "date" })?.label, "Past Monday, Mar 23, 2026");
+  assert.equal(first("past monday", { mode: "date" })?.label, "Past Monday, Mar 23, 2026");
+  assert.equal(first("next monday", { mode: "date" })?.label, "Upcoming Monday, Mar 30, 2026");
+  assert.equal(first("coming monday", { mode: "date" })?.label, "Upcoming Monday, Mar 30, 2026");
+});
+
 test("empty input shows default option unless disabled", () => {
   assert.deepEqual(labels("", { mode: "date" }), ["Mar 24, 2026"]);
   assert.deepEqual(labels("", { mode: "datetime", timeFavor: "start" }), [

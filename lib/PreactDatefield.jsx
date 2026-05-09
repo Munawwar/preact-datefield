@@ -53,7 +53,7 @@ import "./PreactDatefield.css";
  * @property {boolean | 'auto'} [tray=false] Enable mobile tray mode
  * @property {string} [trayBreakpoint='768px'] CSS breakpoint for auto tray mode
  * @property {string} [trayLabel] Label text for tray header
- * @property {boolean} [showClearButton=true] Show clear button
+ * @property {boolean} [showClearButton=false] Show clear button
  * @property {HTMLElement} [portal] Portal target element
  * @property {Record<string, any>} [rootElementProps] Root element props
  * @property {Record<string, any>} [inputProps] Input element props
@@ -200,7 +200,7 @@ const PreactDatefield = ({
   tray = false,
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
-  showClearButton = true,
+  showClearButton = false,
   portal = document.body,
   rootElementProps,
   inputProps = {},

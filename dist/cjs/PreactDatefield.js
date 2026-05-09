@@ -3948,7 +3948,7 @@ var PreactDatefield = ({
   tray = false,
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
-  showClearButton = true,
+  showClearButton = false,
   portal = document.body,
   rootElementProps,
   inputProps = {},

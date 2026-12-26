@@ -348,6 +348,7 @@ const OptionsListbox = forwardRef(
         aria-multiselectable={multiple ? "true" : undefined}
         hidden={!isOpen}
         ref={handleListRef}
+        onMouseDown={shouldUseTray ? undefined : (e) => e.preventDefault()}
       >
         {isLoading && loadingRenderer ? (
           <li className="PreactDatefield-option" aria-disabled>
@@ -472,7 +473,12 @@ const OptionsListbox = forwardRef(
             {filteredOptions.length === 0 &&
               !isLoading &&
               (!allowFreeText || !searchText || arrayValues.includes(searchText)) && (
-                <li className="PreactDatefield-option">{translations.noOptionsFound}</li>
+                <li
+                  className="PreactDatefield-option PreactDatefield-option--disabled"
+                  aria-disabled="true"
+                >
+                  {translations.noOptionsFound}
+                </li>
               )}
             {filteredOptions.length === maxPresentedOptions && translations.typeToLoadMore && (
               <li className="PreactDatefield-option">{translations.typeToLoadMore}</li>

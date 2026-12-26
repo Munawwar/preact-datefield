@@ -15,6 +15,9 @@ import { subscribeToVirtualKeyboard } from "./hooks.js";
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
  * @property {Translations} translations - Translation strings
  * @property {(value: string) => void} onInputChange - Handle input change
+ * @property {string} [initialInputValue] - Initial input value when tray opens
+ * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
+ * @property {string} [activeDescendantId] - Active descendant option element ID
  * @property {import("preact").ComponentChildren} children - The AutocompleteList component
  */
 
@@ -30,6 +33,9 @@ const TraySearchList = ({
   theme,
   translations,
   onInputChange,
+  initialInputValue = "",
+  onKeyDown,
+  activeDescendantId,
   children,
 }) => {
   // Tray-specific state
@@ -37,6 +43,8 @@ const TraySearchList = ({
   const [virtualKeyboardHeight, setVirtualKeyboardHeight] = useState(0);
   const trayInputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const trayModalRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const initialInputValueRef = useRef(initialInputValue);
+  initialInputValueRef.current = initialInputValue;
   const originalOverflowRef = useRef("");
   const virtualKeyboardHeightAdjustSubscription = useRef(/** @type {function | null} */ (null));
   const virtualKeyboardExplicitlyClosedRef = useRef(false);
@@ -84,6 +92,8 @@ const TraySearchList = ({
       if (!isOpen) return;
     }
     if (isOpen) {
+      const initial = initialInputValueRef.current || "";
+      setTrayInputValue(initial);
       const scrollingElement = /** @type {HTMLElement} */ (
         document.scrollingElement || document.documentElement
       );
@@ -97,7 +107,12 @@ const TraySearchList = ({
           },
         });
       }
-      trayInputRef.current?.focus();
+      if (trayInputRef.current) {
+        trayInputRef.current.focus();
+        if (initial) {
+          trayInputRef.current.select();
+        }
+      }
       return () => {
         scrollingElement.style.overflow = originalOverflowRef.current;
         virtualKeyboardHeightAdjustSubscription.current?.();
@@ -164,7 +179,8 @@ const TraySearchList = ({
             placeholder={translations.searchPlaceholder}
             onChange={handleTrayInputChange}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
+              onKeyDown?.(e);
+              if (e.key === "Escape" && !e.defaultPrevented) {
                 onClose();
               }
             }}
@@ -173,6 +189,7 @@ const TraySearchList = ({
             aria-expanded="true"
             aria-haspopup="listbox"
             aria-controls={`${id}-options-listbox`}
+            aria-activedescendant={activeDescendantId || undefined}
             aria-label={trayLabel || translations.searchPlaceholder}
             autoComplete="off"
           />

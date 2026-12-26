@@ -11,7 +11,7 @@ import {
 } from "preact/hooks";
 import OptionsListbox from "./OptionsListbox.jsx";
 import TraySearchList from "./TraySearchList.jsx";
-import { buildDateSuggestions, isoToDisplayLabel } from "./dateParser.js";
+import { buildDateSuggestions, isoToDisplayLabel, validateDateInput } from "./dateParser.js";
 import { subscribeToVirtualKeyboard, useLive } from "./hooks.js";
 import { toHTMLId } from "./utils.jsx";
 import "./PreactDatefield.css";
@@ -38,7 +38,7 @@ import "./PreactDatefield.css";
  * @property {DateDayPreference} [dayFavor="past"] Direction preference for weekday-only input
  * @property {string} [timezone] IANA timezone string. Default: auto-detect
  * @property {DateOrder} [dateOrder="auto"] Numeric date order preference
- * @property {string} [locale="en-US"] BCP 47 locale for dateOrder resolution
+ * @property {string} [locale] BCP 47 locale for dateOrder resolution (defaults to browser locale)
  * @property {boolean} [allowSeconds=false] Allow seconds in time input
  * @property {boolean} [allowMilliseconds=false] Allow milliseconds in time input
  * @property {string} [minValue] Minimum allowed ISO value
@@ -86,20 +86,23 @@ const defaultTranslations = {
  * @param {import("preact").VNode} props.children
  * @param {import("preact").RefObject<HTMLElement>} [props.rootElementRef]
  */
-const Portal = ({ parent = document.body, children, rootElementRef }) => {
+const Portal = ({ parent, children, rootElementRef }) => {
+  const target = parent ?? (typeof document !== "undefined" ? document.body : null);
   const [dir, setDir] = useState(/** @type {string|null} */ (null));
 
   useEffect(() => {
-    if (rootElementRef?.current) {
+    if (rootElementRef?.current && target && typeof window !== "undefined") {
       const rootDir = window.getComputedStyle(rootElementRef.current).direction;
-      const parentDir = window.getComputedStyle(parent).direction;
+      const parentDir = window.getComputedStyle(target).direction;
       if (rootDir !== parentDir) {
         setDir(rootDir);
       } else {
         setDir(null);
       }
     }
-  }, [rootElementRef, parent]);
+  }, [rootElementRef, target]);
+
+  if (!target) return null;
 
   const wrappedChildren = dir ? (
     <div dir={/** @type {"auto" | "rtl" | "ltr"} */ (dir)} style={{ direction: dir }}>
@@ -109,7 +112,7 @@ const Portal = ({ parent = document.body, children, rootElementRef }) => {
     children
   );
 
-  return createPortal(wrappedChildren, parent);
+  return createPortal(wrappedChildren, target);
 };
 
 const dropdownPopperModifiers = [
@@ -156,11 +159,12 @@ const defaultChevronIcon = (
 /**
  * Convert DateSuggestion[] to the OptionMatch[] shape that OptionsListbox expects.
  * @param {DateSuggestion[]} suggestions
+ * @param {PreactDatefieldProps['labelFormatter']} [labelFormatter]
  * @returns {import("./OptionsListbox.jsx").OptionsListboxProps['filteredOptions']}
  */
-function suggestionsToOptions(suggestions) {
+function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s) => ({
-    label: s.label,
+    label: labelFormatter ? labelFormatter(s) : s.label,
     value: s.value,
     score: s.score,
     matched: /** @type {const} */ ("label"),
@@ -185,7 +189,7 @@ const PreactDatefield = ({
   dayFavor = "past",
   timezone: timezoneProp,
   dateOrder = "auto",
-  locale = "en-US",
+  locale: localeProp,
   allowSeconds = false,
   allowMilliseconds = false,
   minValue,
@@ -201,12 +205,14 @@ const PreactDatefield = ({
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
   showClearButton = false,
-  portal = document.body,
+  portal,
   rootElementProps,
   inputProps = {},
   maxSuggestions = 10,
 }) => {
   const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const locale =
+    localeProp || (typeof navigator !== "undefined" ? navigator.language : undefined) || undefined;
   const resolvedTimeFavor = /** @type {DateBoundaryPreference} */ (
     timeFavor === "end" || (timeFavor == null && favor === "end") ? "end" : "start"
   );
@@ -223,16 +229,22 @@ const PreactDatefield = ({
   const optionsListboxRef = useRef(/** @type {OptionsListboxRef | null} */ (null));
   const [activeDescendantValue, setActiveDescendantValue] = useState("");
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const blurTimeoutRef = useRef(/** @type {number | undefined} */ (undefined));
   const rootElementRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const dropdownPopperRef = useRef(/** @type {HTMLUListElement | null} */ (null));
   const dropdownClosedExplicitlyRef = useRef(false);
+  const readonlyResetTimeoutRef = useRef(
+    /** @type {ReturnType<typeof setTimeout> | null} */ (null),
+  );
   const [getTrayLabel, setTrayLabel] = useLive(trayLabelProp);
 
-  // Track previous valid value for blur revert
+  // Track previous valid value for blur revert on invalid input
   const previousValidValueRef = useRef(value || "");
+  const lastCommittedRef = useRef({ value: value || "", label: "" });
   useEffect(() => {
-    if (value) previousValidValueRef.current = value;
+    previousValidValueRef.current = value || "";
+    if (!value) {
+      lastCommittedRef.current = { value: "", label: "" };
+    }
   }, [value]);
 
   // Tray state
@@ -242,7 +254,11 @@ const PreactDatefield = ({
   const [trayActiveInputValue, setTrayActiveInputValue] = useState("");
 
   useEffect(() => {
-    if (tray === "auto") {
+    if (
+      tray === "auto" &&
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function"
+    ) {
       const mediaQuery = window.matchMedia(`(max-width: ${trayBreakpoint})`);
       setIsMobileScreen(mediaQuery.matches);
       const handleChange = (/** @type {MediaQueryListEvent} */ e) => setIsMobileScreen(e.matches);
@@ -298,12 +314,25 @@ const PreactDatefield = ({
     () => buildDateSuggestions(activeInputValue, parserOptions),
     [activeInputValue, parserOptions],
   );
-  const filteredOptions = useMemo(() => suggestionsToOptions(suggestions), [suggestions]);
+  const filteredOptions = useMemo(
+    () => suggestionsToOptions(suggestions, labelFormatter),
+    [suggestions, labelFormatter],
+  );
+  const listboxTranslations = useMemo(() => {
+    if (suggestions.length > 0 || !activeInputValue.trim()) {
+      return defaultTranslations;
+    }
+    const validation = validateDateInput(activeInputValue, parserOptions);
+    if (validation.message) {
+      return { ...defaultTranslations, noOptionsFound: validation.message };
+    }
+    return defaultTranslations;
+  }, [suggestions.length, activeInputValue, parserOptions]);
 
   // Tray label computation
   const computeEffectiveTrayLabel = useCallback(() => {
     if (trayLabelProp) return trayLabelProp;
-    if (typeof self === "undefined" || !inputRef.current) return "";
+    if (typeof document === "undefined" || !inputRef.current) return "";
     const inputElement = inputRef.current;
     const ariaLabelledBy = inputElement.getAttribute("aria-labelledby");
     if (ariaLabelledBy) {
@@ -376,18 +405,37 @@ const PreactDatefield = ({
   const handleOptionSelect = useCallback(
     /** @param {string} selectedValue */
     (selectedValue) => {
-      onChange(selectedValue);
-      // Resolve display label from the suggestion
       const match = suggestions.find((s) => s.value === selectedValue);
-      if (match) {
-        const label = labelFormatter ? labelFormatter(match) : match.label;
-        setInputValue(label);
-        setAnnouncement(`Selected ${label}`);
+      const canonicalLabel =
+        isoToDisplayLabel(selectedValue, {
+          mode,
+          timezone,
+          allowSeconds,
+          allowMilliseconds,
+          labelFormatter,
+        }) || (match ? (labelFormatter ? labelFormatter(match) : match.label) : selectedValue);
+
+      previousValidValueRef.current = selectedValue;
+      lastCommittedRef.current = { value: selectedValue, label: canonicalLabel };
+      setInputValue(canonicalLabel);
+      if (inputRef.current) {
+        inputRef.current.value = canonicalLabel;
+        inputRef.current.setCustomValidity("");
       }
+      setAnnouncement(`Selected ${canonicalLabel}`);
+      onChange(selectedValue);
       closeDropdown();
-      // Blur will normalize, but also set it now for immediate feedback
     },
-    [onChange, suggestions, labelFormatter, closeDropdown],
+    [
+      onChange,
+      suggestions,
+      mode,
+      timezone,
+      allowSeconds,
+      allowMilliseconds,
+      labelFormatter,
+      closeDropdown,
+    ],
   );
 
   /**
@@ -395,6 +443,17 @@ const PreactDatefield = ({
    */
   const virtualKeyboardExplicitlyClosedRef = useRef(null);
   const virtualKeyboardDismissSubscription = useRef(/** @type {function | null} */ (null));
+
+  useEffect(() => {
+    return () => {
+      virtualKeyboardDismissSubscription.current?.();
+      virtualKeyboardDismissSubscription.current = null;
+      if (readonlyResetTimeoutRef.current) {
+        clearTimeout(readonlyResetTimeoutRef.current);
+        readonlyResetTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   const focusInputWithVirtualKeyboardGuard = useCallback(
     /**
@@ -412,7 +471,13 @@ const PreactDatefield = ({
       }
       input.focus();
       if (shouldTemporarilyDisableInput) {
-        setTimeout(() => input.removeAttribute("readonly"), 10);
+        if (readonlyResetTimeoutRef.current) {
+          clearTimeout(readonlyResetTimeoutRef.current);
+        }
+        readonlyResetTimeoutRef.current = setTimeout(() => {
+          input.removeAttribute("readonly");
+          readonlyResetTimeoutRef.current = null;
+        }, 10);
       }
     },
     [],
@@ -432,10 +497,11 @@ const PreactDatefield = ({
 
   const openTray = useCallback(() => {
     if (!shouldUseTray) return;
+    setTrayActiveInputValue(displayLabel);
     setIsTrayOpen(true);
     setIsDropdownOpen(false);
     trayClosedExplicitlyRef.current = false;
-  }, [shouldUseTray, setIsDropdownOpen, setIsTrayOpen]);
+  }, [shouldUseTray, displayLabel, setIsDropdownOpen, setIsTrayOpen]);
 
   const closeTray = useCallback(() => {
     setIsTrayOpen(false);
@@ -452,10 +518,10 @@ const PreactDatefield = ({
         openTray();
         return;
       }
+      lastCommittedRef.current = { value: "", label: "" };
       setInputValue(e.currentTarget.value);
-      if (!dropdownClosedExplicitlyRef.current) {
-        setIsDropdownOpen(true);
-      }
+      dropdownClosedExplicitlyRef.current = false;
+      setIsDropdownOpen(true);
     },
     [setIsDropdownOpen, shouldUseTray, openTray],
   );
@@ -468,8 +534,6 @@ const PreactDatefield = ({
 
   const handleInputFocus = useCallback(() => {
     setIsFocused(true);
-    clearTimeout(blurTimeoutRef.current);
-    blurTimeoutRef.current = undefined;
 
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
@@ -496,9 +560,8 @@ const PreactDatefield = ({
 
   // Blur normalization
   const handleInputBlur = useCallback(() => {
+    if (getIsTrayOpen()) return;
     setIsFocused(false);
-    clearTimeout(blurTimeoutRef.current);
-    blurTimeoutRef.current = undefined;
     closeDropdown();
     dropdownClosedExplicitlyRef.current = false;
 
@@ -507,26 +570,42 @@ const PreactDatefield = ({
 
     if (!text) {
       // Field cleared
+      previousValidValueRef.current = "";
+      lastCommittedRef.current = { value: "", label: "" };
       if (value !== "") onChange("");
       if (input) {
         input.setCustomValidity(required ? "Please select a date" : "");
       }
       setInputValue("");
-    } else if (text === displayLabel) {
-      // No change
+    } else if (
+      text === displayLabel ||
+      (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
+    ) {
+      // No change (or just committed via Tab/click)
       if (input) input.setCustomValidity("");
     } else {
       // Try to parse and auto-commit best match
-      const results = buildDateSuggestions(text, parserOptions);
-      const best = results[0];
+      const validation = validateDateInput(text, parserOptions);
+      const best = validation.suggestions[0];
       if (best) {
-        onChange(best.value);
-        const bestLabel = labelFormatter ? labelFormatter(best) : best.label;
+        const bestLabel =
+          isoToDisplayLabel(best.value, {
+            mode,
+            timezone,
+            allowSeconds,
+            allowMilliseconds,
+            labelFormatter,
+          }) || (labelFormatter ? labelFormatter(best) : best.label);
+        previousValidValueRef.current = best.value;
+        lastCommittedRef.current = { value: best.value, label: bestLabel };
+        if (best.value !== value) {
+          onChange(best.value);
+        }
         setInputValue(bestLabel);
         if (input) input.setCustomValidity("");
         setAnnouncement(`Selected ${bestLabel}`);
       } else {
-        // Invalid - revert or clear
+        // Invalid - revert to previous valid value or clear
         if (previousValidValueRef.current) {
           const prevLabel = isoToDisplayLabel(previousValidValueRef.current, {
             mode,
@@ -539,9 +618,11 @@ const PreactDatefield = ({
           if (input) input.setCustomValidity("");
         } else {
           setInputValue("");
-          onChange("");
+          if (value !== "") onChange("");
           if (input) {
-            input.setCustomValidity(required ? "Please enter a valid date" : "");
+            input.setCustomValidity(
+              required ? validation.message || "Please enter a valid date" : "",
+            );
           }
         }
       }
@@ -558,6 +639,7 @@ const PreactDatefield = ({
       onBlurProp(new FocusEvent("blur"));
     }
   }, [
+    getIsTrayOpen,
     setIsFocused,
     closeDropdown,
     shouldUseTray,
@@ -573,6 +655,48 @@ const PreactDatefield = ({
     allowMilliseconds,
     onBlurProp,
   ]);
+
+  const handleTrayKeyDown = useCallback(
+    /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
+    (e) => {
+      if (e.key === "Tab" && !e.shiftKey) {
+        e.preventDefault();
+        optionsListboxRef.current?.selectActive();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const selected = optionsListboxRef.current?.selectActive();
+        if (!selected && !trayActiveInputValue.trim()) {
+          previousValidValueRef.current = "";
+          lastCommittedRef.current = { value: "", label: "" };
+          setInputValue("");
+          if (value !== "") onChange("");
+          closeTray();
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        optionsListboxRef.current?.navigateDown();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        optionsListboxRef.current?.navigateUp();
+      } else if (e.key === "Home" && (e.ctrlKey || !trayActiveInputValue)) {
+        e.preventDefault();
+        optionsListboxRef.current?.navigateToFirst();
+      } else if (e.key === "End" && (e.ctrlKey || !trayActiveInputValue)) {
+        e.preventDefault();
+        optionsListboxRef.current?.navigateToLast();
+      } else if (e.key === "PageDown") {
+        e.preventDefault();
+        optionsListboxRef.current?.navigatePageDown();
+      } else if (e.key === "PageUp") {
+        e.preventDefault();
+        optionsListboxRef.current?.navigatePageUp();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeTray();
+      }
+    },
+    [trayActiveInputValue, value, onChange, closeTray],
+  );
 
   const handleKeyDown = useCallback(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
@@ -623,6 +747,8 @@ const PreactDatefield = ({
       // Prevent the click on the clear button to focus on the input on
       // mobile which opens up the keyboard and mobile tray.
       e.stopPropagation();
+      previousValidValueRef.current = "";
+      lastCommittedRef.current = { value: "", label: "" };
       setInputValue("");
       onChange("");
       setAnnouncement("Date cleared");
@@ -685,7 +811,7 @@ const PreactDatefield = ({
       onClose={shouldUseTray ? closeTray : closeDropdown}
       showValue={false}
       language="en"
-      translations={defaultTranslations}
+      translations={listboxTranslations}
       theme={theme}
       maxPresentedOptions={maxSuggestions}
       isOpen={isListOpen}
@@ -716,7 +842,14 @@ const PreactDatefield = ({
         {getIsFocused() ? announcement : ""}
       </div>
 
-      <div className={`PreactDatefield-field ${disabled ? "PreactDatefield-field--disabled" : ""}`}>
+      <div
+        className={`PreactDatefield-field ${disabled ? "PreactDatefield-field--disabled" : ""}`}
+        onMouseDown={(e) => {
+          if (!disabled && e.target !== inputRef.current) {
+            e.preventDefault();
+          }
+        }}
+      >
         <input
           id={id}
           ref={inputRef}
@@ -730,10 +863,7 @@ const PreactDatefield = ({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={handleInputFocus}
-          onBlur={() => {
-            // @ts-ignore
-            blurTimeoutRef.current = setTimeout(handleInputBlur, 200);
-          }}
+          onBlur={handleInputBlur}
           className={`PreactDatefield-input ${disabled ? "PreactDatefield-input--disabled" : ""}`}
           role="combobox"
           aria-expanded={getIsDropdownOpen()}
@@ -773,6 +903,11 @@ const PreactDatefield = ({
             theme={theme}
             translations={defaultTranslations}
             onInputChange={handleTrayInputChange}
+            initialInputValue={displayLabel}
+            onKeyDown={handleTrayKeyDown}
+            activeDescendantId={
+              activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : undefined
+            }
           >
             {optionsListbox}
           </TraySearchList>
@@ -784,5 +919,10 @@ const PreactDatefield = ({
   );
 };
 
-export { buildDateSuggestions, isoToDisplayLabel } from "./dateParser.js";
+export {
+  buildDateRangeSuggestions,
+  buildDateSuggestions,
+  isoToDisplayLabel,
+  validateDateInput,
+} from "./dateParser.js";
 export default PreactDatefield;

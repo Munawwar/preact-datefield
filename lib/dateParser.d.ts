@@ -7,6 +7,14 @@
  */
 export function buildDateSuggestions(input: string, options?: DateParserOptions): DateSuggestion[];
 /**
+ * Parse user text into ranked date/datetime range suggestions.
+ *
+ * @param {string} input
+ * @param {DateParserOptions} [options]
+ * @returns {DateRangeSuggestion[]}
+ */
+export function buildDateRangeSuggestions(input: string, options?: DateParserOptions): DateRangeSuggestion[];
+/**
  * Convert an ISO value back to a display label without running the NLP parser.
  *
  * @param {string} value - ISO string: "2026-03-25" (date) or "2026-03-25T06:00:00.000Z" (datetime)
@@ -85,6 +93,32 @@ export type DateSuggestion = {
     second: number;
     millisecond: number;
 };
+export type DateRangeSuggestion = {
+    label: string;
+    startLabel: string;
+    endLabel: string;
+    startValue: string;
+    endValue: string;
+    score: number;
+    timezone: string;
+    mode: DateParserMode;
+};
+export type ResolvedDateParserOptions = {
+    mode: DateParserMode;
+    timeFavor: DateBoundaryPreference;
+    dayFavor: DateDayPreference;
+    now: Date;
+    defaultDate: Date;
+    includeDefaultOption: boolean;
+    timezone: string;
+    resolvedOrder: DateOrder;
+    allowSeconds: boolean;
+    allowMilliseconds: boolean;
+    bounds: DateBounds;
+    minComparable: number | null;
+    maxComparable: number | null;
+    maxOptions: number;
+};
 export type ValidateDateInputOptions = {
     required?: boolean | undefined;
     mode?: DateParserMode | undefined;
@@ -101,10 +135,13 @@ export type ValidateDateInputOptions = {
     bounds?: DateBounds | undefined;
     maxOptions?: number | undefined;
 };
+export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;
 export type ValidateDateInputResult = {
     isValid: boolean;
     isEmpty: boolean;
     reason: "empty" | "invalid" | null;
+    invalidDetail: InvalidDateDetail;
+    message: string | null;
     suggestions: DateSuggestion[];
 };
 export type ParsedTime = {
@@ -130,4 +167,10 @@ export type ParsedDate = {
     partialMonth: boolean;
     boundary: InferredBoundary;
     weekday: number | null;
+};
+export type CalendarDate = {
+    year: number;
+    month: number;
+    day: number;
+    weekday: number;
 };

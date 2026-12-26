@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildDateSuggestions, validateDateInput, isoToDisplayLabel } from "../lib/dateParser.js";
+import {
+  buildDateRangeSuggestions,
+  buildDateSuggestions,
+  validateDateInput,
+  isoToDisplayLabel,
+} from "../lib/dateParser.js";
 
 const NOW = new Date("2026-03-24T12:00:00+04:00");
 const BASE = {
@@ -16,6 +21,10 @@ function labels(input, options = {}) {
 
 function first(input, options = {}) {
   return buildDateSuggestions(input, { ...BASE, ...options })[0] || null;
+}
+
+function firstRange(input, options = {}) {
+  return buildDateRangeSuggestions(input, { ...BASE, ...options })[0] || null;
 }
 
 test("Case 1: month + day (date mode)", () => {
@@ -99,6 +108,21 @@ test("day-of-week parsing prefers past dates by default", () => {
 test("relative keywords and explicit weekday directions are supported", () => {
   assert.equal(first("today", { mode: "date" })?.label, "Mar 24, 2026");
   assert.equal(first("today 6pm", { mode: "datetime" })?.label, "Mar 24, 2026 - 6:00 PM (Asia/Dubai)");
+  assert.equal(first("tomorrow", { mode: "date" })?.value, "2026-03-25");
+  assert.equal(first("tom", { mode: "date" })?.value, "2026-03-25");
+  assert.equal(first("tmrw", { mode: "date" })?.value, "2026-03-25");
+  assert.equal(
+    first("tomorrow 5pm", { mode: "datetime" })?.label,
+    "Mar 25, 2026 - 5:00 PM (Asia/Dubai)",
+  );
+  assert.equal(first("yesterday", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(first("yest", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(
+    first("yesterday 5pm", { mode: "datetime" })?.label,
+    "Mar 23, 2026 - 5:00 PM (Asia/Dubai)",
+  );
+  assert.equal(first("day after tomorrow", { mode: "date" })?.value, "2026-03-26");
+  assert.equal(first("day before yesterday", { mode: "date" })?.value, "2026-03-22");
   assert.equal(first("30 days ago", { mode: "date" })?.label, "Feb 22, 2026");
   assert.equal(first("30d ago", { mode: "date" })?.label, "Feb 22, 2026");
   assert.equal(first("2 years ago", { mode: "date" })?.label, "Mar 24, 2024");
@@ -107,6 +131,206 @@ test("relative keywords and explicit weekday directions are supported", () => {
   assert.equal(first("past monday", { mode: "date" })?.label, "Past Monday, Mar 23, 2026");
   assert.equal(first("next monday", { mode: "date" })?.label, "Upcoming Monday, Mar 30, 2026");
   assert.equal(first("coming monday", { mode: "date" })?.label, "Upcoming Monday, Mar 30, 2026");
+});
+
+test("range parser stays range-only when no range intent is present", () => {
+  assert.deepEqual(buildDateRangeSuggestions("Mar 6", { ...BASE, mode: "date" }), []);
+  assert.deepEqual(buildDateRangeSuggestions("today", { ...BASE, mode: "date" }), []);
+});
+
+test("range parser supports explicit separators and weekday-relative segments", () => {
+  assert.deepEqual(firstRange("Mar 6 to Mar 8", { mode: "date" }), {
+    ...firstRange("Mar 6 to Mar 8", { mode: "date" }),
+    label: "Mar 6, 2026 to Mar 8, 2026",
+    startLabel: "Mar 6, 2026",
+    endLabel: "Mar 8, 2026",
+    startValue: "2026-03-06",
+    endValue: "2026-03-08",
+    timezone: "Asia/Dubai",
+    mode: "date",
+  });
+  assert.equal(firstRange("Mar 6 until Mar 8", { mode: "date" })?.endValue, "2026-03-08");
+  assert.equal(firstRange("Mar 6 upto Mar 8", { mode: "date" })?.endValue, "2026-03-08");
+  assert.equal(firstRange("Mar 6 up to Mar 8", { mode: "date" })?.endValue, "2026-03-08");
+  assert.equal(firstRange("Mar 6 - Mar 8", { mode: "date" })?.endValue, "2026-03-08");
+  assert.equal(firstRange("yesterday to tomorrow", { mode: "date" })?.startValue, "2026-03-23");
+  assert.equal(firstRange("yesterday to tomorrow", { mode: "date" })?.endValue, "2026-03-25");
+  assert.deepEqual(firstRange("last monday to next tuesday", { mode: "date" }), {
+    ...firstRange("last monday to next tuesday", { mode: "date" }),
+    label: "Past Monday, Mar 23, 2026 to Upcoming Tuesday, Mar 31, 2026",
+    startLabel: "Past Monday, Mar 23, 2026",
+    endLabel: "Upcoming Tuesday, Mar 31, 2026",
+    startValue: "2026-03-23",
+    endValue: "2026-03-31",
+    timezone: "Asia/Dubai",
+    mode: "date",
+  });
+});
+
+test("range parser propagates date for same-day and overnight datetime ranges", () => {
+  const mar6 = firstRange("Mar 6 9am to 5pm", { mode: "datetime" });
+  assert.equal(mar6?.startValue, "2026-03-06T05:00:00.000Z");
+  assert.equal(mar6?.endValue, "2026-03-06T13:00:00.000Z");
+
+  const apr6 = firstRange("Apr 6 9am to 5pm", { mode: "datetime" });
+  assert.equal(apr6?.startValue, "2026-04-06T05:00:00.000Z");
+  assert.equal(apr6?.endValue, "2026-04-06T13:00:00.000Z");
+
+  const tomorrow = firstRange("tomorrow 9am to 5pm", { mode: "datetime" });
+  assert.equal(tomorrow?.startValue, "2026-03-25T05:00:00.000Z");
+  assert.equal(tomorrow?.endValue, "2026-03-25T13:00:00.000Z");
+
+  const rightDate = firstRange("9am to 5pm Mar 6", { mode: "datetime" });
+  assert.equal(rightDate?.startValue, "2026-03-06T05:00:00.000Z");
+  assert.equal(rightDate?.endValue, "2026-03-06T13:00:00.000Z");
+
+  const overnight = firstRange("Mar 6 10pm to 2am", { mode: "datetime" });
+  assert.equal(overnight?.startValue, "2026-03-06T18:00:00.000Z");
+  assert.equal(overnight?.endValue, "2026-03-06T22:00:00.000Z");
+
+  const overnightBare = firstRange("10pm to 2am", { mode: "datetime" });
+  assert.equal(overnightBare?.startValue, "2026-03-24T18:00:00.000Z");
+  assert.equal(overnightBare?.endValue, "2026-03-24T22:00:00.000Z");
+});
+
+test("range parser handles shared-month, shared-year, and cross-year ranges", () => {
+  const junRange = firstRange("Jun 6 to 8", { mode: "date" });
+  assert.equal(junRange?.startValue, "2026-06-06");
+  assert.equal(junRange?.endValue, "2026-06-08");
+
+  const janRange = firstRange("Jan 6 to 8", { mode: "date" });
+  assert.equal(janRange?.startValue, "2026-01-06");
+  assert.equal(janRange?.endValue, "2026-01-08");
+
+  const dayFirstMonth = firstRange("6 to 8 Jun", { mode: "date" });
+  assert.equal(dayFirstMonth?.startValue, "2026-06-06");
+  assert.equal(dayFirstMonth?.endValue, "2026-06-08");
+
+  const sharedMonthAndYearRight = firstRange("Jul 1 to 15 2027", { mode: "date" });
+  assert.equal(sharedMonthAndYearRight?.startValue, "2027-07-01");
+  assert.equal(sharedMonthAndYearRight?.endValue, "2027-07-15");
+
+  const sharedMonthAndYearLeft = firstRange("Jul 1 2027 to 15", { mode: "date" });
+  assert.equal(sharedMonthAndYearLeft?.startValue, "2027-07-01");
+  assert.equal(sharedMonthAndYearLeft?.endValue, "2027-07-15");
+
+  const sharedYearRight = firstRange("Mar 6 to Mar 8 2027", { mode: "date" });
+  assert.equal(sharedYearRight?.startValue, "2027-03-06");
+  assert.equal(sharedYearRight?.endValue, "2027-03-08");
+
+  const sharedYearLeft = firstRange("Jul 1 2027 to Jul 15", { mode: "date" });
+  assert.equal(sharedYearLeft?.startValue, "2027-07-01");
+  assert.equal(sharedYearLeft?.endValue, "2027-07-15");
+
+  const crossYear = firstRange("Dec 25 to Jan 5", { mode: "date" });
+  assert.equal(crossYear?.startValue, "2026-12-25");
+  assert.equal(crossYear?.endValue, "2027-01-05");
+
+  const crossYearWithEndYear = firstRange("Dec 25 to Jan 5 2027", { mode: "date" });
+  assert.equal(crossYearWithEndYear?.startValue, "2026-12-25");
+  assert.equal(crossYearWithEndYear?.endValue, "2027-01-05");
+
+  const crossYearWithStartYear = firstRange("Dec 25 2026 to Jan 5", { mode: "date" });
+  assert.equal(crossYearWithStartYear?.startValue, "2026-12-25");
+  assert.equal(crossYearWithStartYear?.endValue, "2027-01-05");
+
+  const crossMonthBareDay = firstRange("Jun 28 to 3", { mode: "date" });
+  assert.equal(crossMonthBareDay?.startValue, "2026-06-28");
+  assert.equal(crossMonthBareDay?.endValue, "2026-07-03");
+
+  const leapYearShared = firstRange("Feb 28 2024 to Feb 29", { mode: "date" });
+  assert.equal(leapYearShared?.startValue, "2024-02-28");
+  assert.equal(leapYearShared?.endValue, "2024-02-29");
+
+  assert.deepEqual(buildDateRangeSuggestions("Feb 28 2025 to 29", { ...BASE, mode: "date" }), []);
+  assert.deepEqual(
+    buildDateRangeSuggestions("Mar 8 2026 to Mar 6 2026", { ...BASE, mode: "date" }),
+    [],
+  );
+});
+
+test("short year ordering and 1900s/2000s pivot", () => {
+  assert.equal(first("mar 6 26", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("mar 06 26", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("6 mar 26", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("3/28/88", { mode: "date" })?.value, "1988-03-28");
+  assert.equal(first("mar 28 88", { mode: "date" })?.value, "1988-03-28");
+  assert.equal(first("12/31/99", { mode: "date" })?.value, "1999-12-31");
+  assert.equal(first("3/6/35", { mode: "date" })?.value, "2035-03-06");
+});
+
+test("round-trip parsing of ISO timestamps and emitted display labels", () => {
+  const isoDatetime = first("2026-03-25T14:30:00.000Z", { mode: "datetime" });
+  assert.equal(isoDatetime?.value, "2026-03-25T14:30:00.000Z");
+  assert.equal(isoDatetime?.label, "Mar 25, 2026 - 6:30 PM (Asia/Dubai)");
+
+  const isoWithOffset = first("2026-03-25T10:00:00+04:00", { mode: "datetime" });
+  assert.equal(isoWithOffset?.value, "2026-03-25T06:00:00.000Z");
+  assert.equal(isoWithOffset?.label, "Mar 25, 2026 - 10:00 AM (Asia/Dubai)");
+
+  const isoDateMode = first("2026-03-25T14:30:00.000Z", { mode: "date" });
+  assert.equal(isoDateMode?.value, "2026-03-25");
+
+  const endOfDayLabel = first("Mar 6, 2026 - end of day (Asia/Dubai)", {
+    mode: "datetime",
+    timeFavor: "start",
+  });
+  assert.equal(endOfDayLabel?.value, "2026-03-06T19:59:59.999Z");
+  assert.equal(endOfDayLabel?.label, "Mar 6, 2026 - end of day (Asia/Dubai)");
+  assert.equal(endOfDayLabel?.inferredBoundary, "endOfDay");
+
+  const startOfDayLabel = first("Mar 6, 2026 - start of day (Asia/Dubai)", {
+    mode: "datetime",
+    timeFavor: "end",
+  });
+  assert.equal(startOfDayLabel?.value, "2026-03-05T20:00:00.000Z");
+  assert.equal(startOfDayLabel?.label, "Mar 6, 2026 - start of day (Asia/Dubai)");
+  assert.equal(startOfDayLabel?.inferredBoundary, "startOfDay");
+
+  const explicitTimeLabel = first("Mar 25, 2026 - 10:00 AM (Asia/Dubai)", { mode: "datetime" });
+  assert.equal(explicitTimeLabel?.value, "2026-03-25T06:00:00.000Z");
+  assert.equal(explicitTimeLabel?.label, "Mar 25, 2026 - 10:00 AM (Asia/Dubai)");
+
+  const crossTzLabel = first("Mar 25, 2026 - 10:00 AM (America/New_York)", { mode: "datetime" });
+  assert.equal(crossTzLabel?.value, "2026-03-25T14:00:00.000Z");
+  assert.equal(crossTzLabel?.label, "Mar 25, 2026 - 6:00 PM (Asia/Dubai)");
+
+  const rangeRoundTrip = firstRange(
+    "Mar 6, 2026 - start of day (Asia/Dubai) to Mar 8, 2026 - end of day (Asia/Dubai)",
+    { mode: "datetime" },
+  );
+  assert.equal(rangeRoundTrip?.startValue, "2026-03-05T20:00:00.000Z");
+  assert.equal(rangeRoundTrip?.endValue, "2026-03-08T19:59:59.999Z");
+});
+
+test("range parser supports rolling relative presets", () => {
+  assert.deepEqual(firstRange("last 30 days", { mode: "date" }), {
+    ...firstRange("last 30 days", { mode: "date" }),
+    label: "Feb 23, 2026 to Mar 24, 2026",
+    startLabel: "Feb 23, 2026",
+    endLabel: "Mar 24, 2026",
+    startValue: "2026-02-23",
+    endValue: "2026-03-24",
+    timezone: "Asia/Dubai",
+    mode: "date",
+  });
+  assert.equal(firstRange("past 30 days", { mode: "date" })?.startValue, "2026-02-23");
+  assert.equal(firstRange("last 3 months", { mode: "date" })?.startValue, "2025-12-25");
+  assert.equal(firstRange("last 2 years", { mode: "date" })?.startValue, "2024-03-25");
+});
+
+test("range parser uses start/end day boundaries for datetime ranges", () => {
+  const out = firstRange("Mar 6 to Mar 8", { mode: "datetime" });
+  assert.deepEqual(out, {
+    ...out,
+    label: "Mar 6, 2026 - start of day (Asia/Dubai) to Mar 8, 2026 - end of day (Asia/Dubai)",
+    startLabel: "Mar 6, 2026 - start of day (Asia/Dubai)",
+    endLabel: "Mar 8, 2026 - end of day (Asia/Dubai)",
+    startValue: "2026-03-05T20:00:00.000Z",
+    endValue: "2026-03-08T19:59:59.999Z",
+    timezone: "Asia/Dubai",
+    mode: "datetime",
+  });
 });
 
 test("empty input shows default option unless disabled", () => {
@@ -304,4 +528,183 @@ test("isoToDisplayLabel: custom labelFormatter", () => {
     labelFormatter: (parts) => `${parts.day}/${parts.month}/${parts.year}`,
   });
   assert.equal(label, "25/3/2026");
+});
+
+test("B1: relative dates and defaults respect explicit options.timezone across day boundary", () => {
+  // 2026-03-24T22:00:00Z is Mar 25 in Asia/Dubai (+04:00) and Mar 24 in America/New_York (-04:00)
+  const lateUTC = new Date("2026-03-24T22:00:00.000Z");
+  assert.equal(
+    buildDateSuggestions("today", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]?.value,
+    "2026-03-25",
+  );
+  assert.equal(
+    buildDateSuggestions("tomorrow", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]
+      ?.value,
+    "2026-03-26",
+  );
+  assert.equal(
+    buildDateSuggestions("today", { timezone: "America/New_York", now: lateUTC, mode: "date" })[0]
+      ?.value,
+    "2026-03-24",
+  );
+  assert.equal(
+    buildDateSuggestions("", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]?.value,
+    "2026-03-25",
+  );
+  assert.equal(
+    buildDateRangeSuggestions("last 7 days", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]
+      ?.endValue,
+    "2026-03-25",
+  );
+});
+
+test("B2: dotted meridiem formats (a.m. / p.m.) are parsed as times", () => {
+  assert.equal(first("6 p.m.", { mode: "datetime" })?.label, "Mar 24, 2026 - 6:00 PM (Asia/Dubai)");
+  assert.equal(
+    first("6:30 a.m.", { mode: "datetime" })?.label,
+    "Mar 24, 2026 - 6:30 AM (Asia/Dubai)",
+  );
+  assert.equal(first("6p.m.", { mode: "datetime" })?.label, "Mar 24, 2026 - 6:00 PM (Asia/Dubai)");
+  assert.equal(
+    first("Mar 6 6:30p.m.", { mode: "datetime" })?.label,
+    "Mar 6, 2026 - 6:30 PM (Asia/Dubai)",
+  );
+});
+
+test("B4: single-letter weekday prefixes work and single-digit minutes are ignored", () => {
+  assert.equal(first("f", { mode: "date" })?.label, "Past Friday, Mar 20, 2026");
+  assert.equal(first("m", { mode: "date" })?.label, "Past Monday, Mar 23, 2026");
+  assert.ok(labels("s", { mode: "date" }).some((l) => l.includes("Sunday")));
+  assert.ok(labels("s", { mode: "date" }).some((l) => l.includes("Saturday")));
+  // Month + day still works normally when a day number is present
+  assert.equal(first("f 6", { mode: "date" })?.label, "Feb 6, 2026");
+  // Single-digit minute mid-typing (6:5) is not treated as 6:05
+  assert.deepEqual(labels("6:5", { mode: "datetime" }), []);
+  assert.deepEqual(labels("6:5pm", { mode: "datetime" }), []);
+  assert.equal(first("6:05pm", { mode: "datetime" })?.label, "Mar 24, 2026 - 6:05 PM (Asia/Dubai)");
+});
+
+test("B12: pre-1970 milliseconds format cleanly and allowMilliseconds implies seconds", () => {
+  const pre1970 = isoToDisplayLabel("1969-12-31T23:59:59.250Z", {
+    mode: "datetime",
+    timezone: "UTC",
+    allowSeconds: true,
+    allowMilliseconds: true,
+  });
+  assert.equal(pre1970, "Dec 31, 1969 - 11:59:59.250 PM (UTC)");
+
+  assert.deepEqual(labels("6:00:30.25", { mode: "datetime", allowMilliseconds: true }), [
+    "Mar 24, 2026 - 6:00:30.250 AM (Asia/Dubai)",
+    "Mar 24, 2026 - 6:00:30.250 PM (Asia/Dubai)",
+  ]);
+});
+
+test("B3: DST spring-forward rejects explicit gap times with detail and shifts midnight start-of-day", () => {
+  // 2026-03-08 02:00 -> 03:00 in America/New_York
+  assert.deepEqual(
+    buildDateSuggestions("Mar 8 2026 2:30am", {
+      mode: "datetime",
+      timezone: "America/New_York",
+      now: NOW,
+    }),
+    [],
+  );
+  const gapValidation = validateDateInput("Mar 8 2026 2:30am", {
+    mode: "datetime",
+    timezone: "America/New_York",
+    now: NOW,
+  });
+  assert.equal(gapValidation.isValid, false);
+  assert.equal(gapValidation.reason, "invalid");
+  assert.equal(gapValidation.invalidDetail, "dst_gap");
+  assert.equal(
+    gapValidation.message,
+    "Invalid time (skipped for daylight saving in America/New_York)",
+  );
+
+  // Local ISO without offset also rejects DST gap
+  const isoGap = validateDateInput("2026-03-08T02:30:00", {
+    mode: "datetime",
+    timezone: "America/New_York",
+    now: NOW,
+  });
+  assert.equal(isoGap.isValid, false);
+  assert.equal(isoGap.invalidDetail, "dst_gap");
+
+  // Ambiguous 2:30 keeps the valid PM suggestion and drops only the invalid AM gap
+  const ambiguousGap = buildDateSuggestions("Mar 8 2026 2:30", {
+    mode: "datetime",
+    timezone: "America/New_York",
+    now: NOW,
+  });
+  assert.deepEqual(
+    ambiguousGap.map((s) => s.label),
+    ["Mar 8, 2026 - 2:30 PM (America/New_York)"],
+  );
+
+  // Midnight-DST timezone (America/Havana springs 00:00 -> 01:00 on 2026-03-08) still supports start-of-day
+  const havanaStart = buildDateSuggestions("Mar 8 2026", {
+    mode: "datetime",
+    timeFavor: "start",
+    timezone: "America/Havana",
+    now: NOW,
+  })[0];
+  assert.ok(havanaStart);
+  assert.equal(havanaStart.value, "2026-03-08T05:00:00.000Z");
+  assert.equal(havanaStart.hour, 1);
+  assert.equal(havanaStart.label, "Mar 8, 2026 - start of day (America/Havana)");
+});
+
+test("validateDateInput reports specific invalidDetail/message for invalid calendar dates and out-of-bounds", () => {
+  for (const input of [
+    "Feb 30",
+    "Apr 31",
+    "Feb 29 2025",
+    "2026-02-30",
+    "13/13/2026",
+    "Feb 0",
+    "Feb 32 2026",
+    "2026-02-30T10:00:00Z",
+  ]) {
+    const res = validateDateInput(input, { ...BASE, mode: "date" });
+    assert.equal(res.isValid, false, input);
+    assert.equal(res.reason, "invalid", input);
+    assert.equal(res.invalidDetail, "invalid_date", input);
+    assert.equal(res.message, "Invalid calendar date", input);
+  }
+
+  const outOfBounds = validateDateInput("Mar 6", {
+    ...BASE,
+    mode: "date",
+    minValue: "2026-03-10",
+  });
+  assert.equal(outOfBounds.isValid, false);
+  assert.equal(outOfBounds.invalidDetail, "out_of_bounds");
+  assert.equal(outOfBounds.message, "Outside allowed date range");
+
+  const isoOutOfBounds = validateDateInput("2026-03-06T12:00:00.000Z", {
+    ...BASE,
+    mode: "datetime",
+    minValue: "2026-03-10T00:00:00.000Z",
+  });
+  assert.equal(isoOutOfBounds.isValid, false);
+  assert.equal(isoOutOfBounds.invalidDetail, "out_of_bounds");
+  assert.equal(isoOutOfBounds.message, "Outside allowed date range");
+
+  const invertedBounds = validateDateInput("Mar 6", {
+    ...BASE,
+    mode: "date",
+    minValue: "2026-03-10",
+    maxValue: "2026-03-01",
+  });
+  assert.equal(invertedBounds.isValid, false);
+  assert.equal(invertedBounds.invalidDetail, "out_of_bounds");
+
+  // Unrecognized or partial inputs stay generic (no false invalid_date)
+  for (const input of ["banana", "202"]) {
+    const res = validateDateInput(input, { ...BASE, mode: "date" });
+    assert.equal(res.isValid, false, input);
+    assert.equal(res.invalidDetail, null, input);
+    assert.equal(res.message, null, input);
+  }
 });

@@ -31,6 +31,18 @@ export type TraySearchListProps = {
      */
     onInputChange: (value: string) => void;
     /**
+     * - Initial input value when tray opens
+     */
+    initialInputValue?: string | undefined;
+    /**
+     * - Forward keyboard events from tray input
+     */
+    onKeyDown?: ((e: import("preact/compat").KeyboardEvent<HTMLInputElement>) => void) | undefined;
+    /**
+     * - Active descendant option element ID
+     */
+    activeDescendantId?: string | undefined;
+    /**
      * - The AutocompleteList component
      */
     children: import("preact").ComponentChildren;
@@ -48,10 +60,13 @@ export type TraySearchListProps = {
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
  * @property {Translations} translations - Translation strings
  * @property {(value: string) => void} onInputChange - Handle input change
+ * @property {string} [initialInputValue] - Initial input value when tray opens
+ * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
+ * @property {string} [activeDescendantId] - Active descendant option element ID
  * @property {import("preact").ComponentChildren} children - The AutocompleteList component
  */
 /**
  * TraySearchList component - handles mobile tray with search input and options list
  * @param {TraySearchListProps} props
  */
-declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, translations, onInputChange, children, }: TraySearchListProps): import("preact").JSX.Element | null;
+declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, translations, onInputChange, initialInputValue, onKeyDown, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;

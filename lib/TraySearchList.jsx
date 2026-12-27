@@ -84,8 +84,6 @@ const TraySearchList = ({
 
   // Setup virtual keyboard subscription and overflow handling when tray opens
   // Also clear states on close
-  // Setup virtual keyboard subscription and overflow handling when tray opens
-  // Also clear states on close
   useEffect(() => {
     if (isMountRef.current) {
       isMountRef.current = false;

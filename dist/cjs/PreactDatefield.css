@@ -1,176 +1,110 @@
 /* lib/PreactDatefield.css */
 :root {
   --preact-datefield-font-size: 0.875rem;
-  --preact-datefield-light-bg: #fff;
   --preact-datefield-light-text: #222;
   --preact-datefield-light-border: #c7c7c7;
   --preact-datefield-light-field-bg: #fff;
   --preact-datefield-light-field-disabled-bg: #f0f0f0;
   --preact-datefield-light-badge-bg: #e5e5e5;
-  --preact-datefield-light-badge-text: #4a4a4a;
   --preact-datefield-light-placeholder: #888;
   --preact-datefield-light-options-bg: #fff;
   --preact-datefield-light-options-border: #ccc;
   --preact-datefield-light-option-hover-bg: #f0f0f0;
   --preact-datefield-light-option-active-bg: #e0e0e0;
-  --preact-datefield-light-value-text: #4a4a4a;
-  --preact-datefield-light-tooltip-bg: #000;
-  --preact-datefield-light-tooltip-text: #fff;
   --preact-datefield-light-clear-button-color: #4a4a4a;
   --preact-datefield-light-chevron-fill: #666;
-  --preact-datefield-light-checkbox-border: #ccc;
-  --preact-datefield-light-checkbox-selected-bg: #222;
-  --preact-datefield-light-checkbox-selected-border: #222;
-  --preact-datefield-light-checkbox-selected-text: #fff;
   --preact-datefield-light-shadow: rgba(0, 0, 0, 0.1);
   --preact-datefield-light-hover-clear-bg: rgba(0, 0, 0, 0.1);
-  --preact-datefield-light-warning-icon-color: #f44336;
   --preact-datefield-light-option-disabled-text: #999;
   --preact-datefield-light-option-disabled-bg: #fafafa;
-  --preact-datefield-light-divider-border: #e0e0e0;
-  --preact-datefield-dark-bg: #222;
   --preact-datefield-dark-text: #f7f7f7;
   --preact-datefield-dark-border: #555;
   --preact-datefield-dark-field-bg: #222;
   --preact-datefield-dark-field-disabled-bg: #282828;
   --preact-datefield-dark-badge-bg: #555;
-  --preact-datefield-dark-badge-text: #f0f0f0;
   --preact-datefield-dark-placeholder: #999;
   --preact-datefield-dark-options-bg: #222;
   --preact-datefield-dark-options-border: #555;
   --preact-datefield-dark-option-hover-bg: #444;
   --preact-datefield-dark-option-active-bg: #555;
-  --preact-datefield-dark-value-text: #c9c9c9;
-  --preact-datefield-dark-tooltip-bg: #383838;
-  --preact-datefield-dark-tooltip-text: #ffffff;
   --preact-datefield-dark-clear-button-color: #aaa;
   --preact-datefield-dark-chevron-fill: #aaa;
-  --preact-datefield-dark-checkbox-border: #555;
-  --preact-datefield-dark-checkbox-selected-bg: #555;
-  --preact-datefield-dark-checkbox-selected-border: #777;
-  --preact-datefield-dark-checkbox-selected-text: white;
   --preact-datefield-dark-shadow: rgba(0, 0, 0, 0.3);
   --preact-datefield-dark-hover-clear-bg: rgba(255, 255, 255, 0.1);
-  --preact-datefield-dark-warning-icon-color: #ffffff;
   --preact-datefield-dark-option-disabled-text: #777;
   --preact-datefield-dark-option-disabled-bg: #2a2a2a;
-  --preact-datefield-dark-divider-border: #444;
-  --preact-datefield-bg: var(--preact-datefield-light-bg);
   --preact-datefield-text: var(--preact-datefield-light-text);
   --preact-datefield-border: var(--preact-datefield-light-border);
   --preact-datefield-field-bg: var(--preact-datefield-light-field-bg);
   --preact-datefield-field-disabled-bg: var(--preact-datefield-light-field-disabled-bg);
   --preact-datefield-badge-bg: var(--preact-datefield-light-badge-bg);
-  --preact-datefield-badge-text: var(--preact-datefield-light-badge-text);
   --preact-datefield-placeholder: var(--preact-datefield-light-placeholder);
   --preact-datefield-options-bg: var(--preact-datefield-light-options-bg);
   --preact-datefield-options-border: var(--preact-datefield-light-options-border);
   --preact-datefield-option-hover-bg: var(--preact-datefield-light-option-hover-bg);
   --preact-datefield-option-active-bg: var(--preact-datefield-light-option-active-bg);
-  --preact-datefield-value-text: var(--preact-datefield-light-value-text);
-  --preact-datefield-tooltip-bg: var(--preact-datefield-light-tooltip-bg);
-  --preact-datefield-tooltip-text: var(--preact-datefield-light-tooltip-text);
   --preact-datefield-clear-button-color: var(--preact-datefield-light-clear-button-color);
   --preact-datefield-chevron-fill: var(--preact-datefield-light-chevron-fill);
-  --preact-datefield-checkbox-border: var(--preact-datefield-light-checkbox-border);
-  --preact-datefield-checkbox-selected-bg: var(--preact-datefield-light-checkbox-selected-bg);
-  --preact-datefield-checkbox-selected-border: var( --preact-datefield-light-checkbox-selected-border );
-  --preact-datefield-checkbox-selected-text: var(--preact-datefield-light-checkbox-selected-text);
   --preact-datefield-shadow: var(--preact-datefield-light-shadow);
   --preact-datefield-hover-clear-bg: var(--preact-datefield-light-hover-clear-bg);
-  --preact-datefield-warning-icon-color: var(--preact-datefield-light-warning-icon-color);
   --preact-datefield-option-disabled-text: var(--preact-datefield-light-option-disabled-text);
   --preact-datefield-option-disabled-bg: var(--preact-datefield-light-option-disabled-bg);
-  --preact-datefield-divider-border: var(--preact-datefield-light-divider-border);
 }
 @media (prefers-color-scheme: dark) {
   .PreactDatefield--system {
-    --preact-datefield-bg: var(--preact-datefield-dark-bg);
     --preact-datefield-text: var(--preact-datefield-dark-text);
     --preact-datefield-border: var(--preact-datefield-dark-border);
     --preact-datefield-field-bg: var(--preact-datefield-dark-field-bg);
     --preact-datefield-field-disabled-bg: var(--preact-datefield-dark-field-disabled-bg);
     --preact-datefield-badge-bg: var(--preact-datefield-dark-badge-bg);
-    --preact-datefield-badge-text: var(--preact-datefield-dark-badge-text);
     --preact-datefield-placeholder: var(--preact-datefield-dark-placeholder);
     --preact-datefield-options-bg: var(--preact-datefield-dark-options-bg);
     --preact-datefield-options-border: var(--preact-datefield-dark-options-border);
     --preact-datefield-option-hover-bg: var(--preact-datefield-dark-option-hover-bg);
     --preact-datefield-option-active-bg: var(--preact-datefield-dark-option-active-bg);
-    --preact-datefield-value-text: var(--preact-datefield-dark-value-text);
-    --preact-datefield-tooltip-bg: var(--preact-datefield-dark-tooltip-bg);
-    --preact-datefield-tooltip-text: var(--preact-datefield-dark-tooltip-text);
     --preact-datefield-clear-button-color: var(--preact-datefield-dark-clear-button-color);
     --preact-datefield-chevron-fill: var(--preact-datefield-dark-chevron-fill);
-    --preact-datefield-checkbox-border: var(--preact-datefield-dark-checkbox-border);
-    --preact-datefield-checkbox-selected-bg: var(--preact-datefield-dark-checkbox-selected-bg);
-    --preact-datefield-checkbox-selected-border: var( --preact-datefield-dark-checkbox-selected-border );
-    --preact-datefield-checkbox-selected-text: var(--preact-datefield-dark-checkbox-selected-text);
     --preact-datefield-shadow: var(--preact-datefield-dark-shadow);
     --preact-datefield-hover-clear-bg: var(--preact-datefield-dark-hover-clear-bg);
-    --preact-datefield-warning-icon-color: var(--preact-datefield-dark-warning-icon-color);
     --preact-datefield-option-disabled-text: var(--preact-datefield-dark-option-disabled-text);
     --preact-datefield-option-disabled-bg: var(--preact-datefield-dark-option-disabled-bg);
-    --preact-datefield-divider-border: var(--preact-datefield-dark-divider-border);
   }
 }
 .PreactDatefield--dark {
-  --preact-datefield-bg: var(--preact-datefield-dark-bg);
   --preact-datefield-text: var(--preact-datefield-dark-text);
   --preact-datefield-border: var(--preact-datefield-dark-border);
   --preact-datefield-field-bg: var(--preact-datefield-dark-field-bg);
   --preact-datefield-field-disabled-bg: var(--preact-datefield-dark-field-disabled-bg);
   --preact-datefield-badge-bg: var(--preact-datefield-dark-badge-bg);
-  --preact-datefield-badge-text: var(--preact-datefield-dark-badge-text);
   --preact-datefield-placeholder: var(--preact-datefield-dark-placeholder);
   --preact-datefield-options-bg: var(--preact-datefield-dark-options-bg);
   --preact-datefield-options-border: var(--preact-datefield-dark-options-border);
   --preact-datefield-option-hover-bg: var(--preact-datefield-dark-option-hover-bg);
   --preact-datefield-option-active-bg: var(--preact-datefield-dark-option-active-bg);
-  --preact-datefield-value-text: var(--preact-datefield-dark-value-text);
-  --preact-datefield-tooltip-bg: var(--preact-datefield-dark-tooltip-bg);
-  --preact-datefield-tooltip-text: var(--preact-datefield-dark-tooltip-text);
   --preact-datefield-clear-button-color: var(--preact-datefield-dark-clear-button-color);
   --preact-datefield-chevron-fill: var(--preact-datefield-dark-chevron-fill);
-  --preact-datefield-checkbox-border: var(--preact-datefield-dark-checkbox-border);
-  --preact-datefield-checkbox-selected-bg: var(--preact-datefield-dark-checkbox-selected-bg);
-  --preact-datefield-checkbox-selected-border: var(--preact-datefield-dark-checkbox-selected-border);
-  --preact-datefield-checkbox-selected-text: var(--preact-datefield-dark-checkbox-selected-text);
   --preact-datefield-shadow: var(--preact-datefield-dark-shadow);
   --preact-datefield-hover-clear-bg: var(--preact-datefield-dark-hover-clear-bg);
-  --preact-datefield-warning-icon-color: var(--preact-datefield-dark-warning-icon-color);
   --preact-datefield-option-disabled-text: var(--preact-datefield-dark-option-disabled-text);
   --preact-datefield-option-disabled-bg: var(--preact-datefield-dark-option-disabled-bg);
-  --preact-datefield-divider-border: var(--preact-datefield-dark-divider-border);
 }
 .PreactDatefield--light {
-  --preact-datefield-bg: var(--preact-datefield-light-bg);
   --preact-datefield-text: var(--preact-datefield-light-text);
   --preact-datefield-border: var(--preact-datefield-light-border);
   --preact-datefield-field-bg: var(--preact-datefield-light-field-bg);
   --preact-datefield-field-disabled-bg: var(--preact-datefield-light-field-disabled-bg);
   --preact-datefield-badge-bg: var(--preact-datefield-light-badge-bg);
-  --preact-datefield-badge-text: var(--preact-datefield-light-badge-text);
   --preact-datefield-placeholder: var(--preact-datefield-light-placeholder);
   --preact-datefield-options-bg: var(--preact-datefield-light-options-bg);
   --preact-datefield-options-border: var(--preact-datefield-light-options-border);
   --preact-datefield-option-hover-bg: var(--preact-datefield-light-option-hover-bg);
   --preact-datefield-option-active-bg: var(--preact-datefield-light-option-active-bg);
-  --preact-datefield-value-text: var(--preact-datefield-light-value-text);
-  --preact-datefield-tooltip-bg: var(--preact-datefield-light-tooltip-bg);
-  --preact-datefield-tooltip-text: var(--preact-datefield-light-tooltip-text);
   --preact-datefield-clear-button-color: var(--preact-datefield-light-clear-button-color);
   --preact-datefield-chevron-fill: var(--preact-datefield-light-chevron-fill);
-  --preact-datefield-checkbox-border: var(--preact-datefield-light-checkbox-border);
-  --preact-datefield-checkbox-selected-bg: var(--preact-datefield-light-checkbox-selected-bg);
-  --preact-datefield-checkbox-selected-border: var( --preact-datefield-light-checkbox-selected-border );
-  --preact-datefield-checkbox-selected-text: var(--preact-datefield-light-checkbox-selected-text);
   --preact-datefield-shadow: var(--preact-datefield-light-shadow);
   --preact-datefield-hover-clear-bg: var(--preact-datefield-light-hover-clear-bg);
-  --preact-datefield-warning-icon-color: var(--preact-datefield-light-warning-icon-color);
   --preact-datefield-option-disabled-text: var(--preact-datefield-light-option-disabled-text);
   --preact-datefield-option-disabled-bg: var(--preact-datefield-light-option-disabled-bg);
-  --preact-datefield-divider-border: var(--preact-datefield-light-divider-border);
 }
 .PreactDatefield {
   position: relative;
@@ -458,9 +392,4 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
-}
-@media (max-width: 768px) {
-  .PreactDatefield--trayAuto .PreactDatefield-options:not(.PreactDatefield-options--tray) {
-    display: none !important;
-  }
 }

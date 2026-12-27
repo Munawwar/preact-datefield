@@ -2,7 +2,7 @@
 
 > Work in progress: API and behavior may change.
 
-`preact-datefield` is a Preact date/datetime input with natural-language parsing and ranked autocomplete suggestions.
+`preact-datefield` is a Preact date/datetime input with natural-language parsing, inline ghost-text completion, and ranked autocomplete suggestions.
 
 Demo (GitHub Pages): https://munawwar.github.io/preact-datefield/example/example.html
 
@@ -13,13 +13,15 @@ This project is not published to npm yet.
 ## Features
 
 - Date mode and datetime mode
-- Natural language suggestions (month/day/year/time)
+- Natural-language parsing (`Mar 6`, `tomorrow 5pm`, `next Friday`, `30 days ago`, shorthands like `tmrw`/`yest`/`eod`, and QWERTY typo tolerance)
+- Inline ghost-text completion (`ArrowRight` / `Tab`)
 - ISO value output (`YYYY-MM-DD` for date mode, UTC ISO timestamp for datetime mode)
-- Timezone-aware datetime interpretation
+- Timezone-aware datetime interpretation with DST gap detection
 - Start/end boundary inference for partial input
 - DMY/MDY/YMD numeric date order controls
 - Min/max range constraints (`minValue`, `maxValue`, `bounds`)
-- Mobile tray mode
+- Specific invalid-input feedback (`Invalid calendar date`, `Outside allowed date range`, DST gap)
+- Mobile tray mode with configurable `trayBreakpoint`
 - Form-compatible hidden input support
 
 ## Local Usage (from repo)
@@ -50,7 +52,7 @@ function App() {
 
 | Prop | Type | Default | Notes |
 |---|---|---|---|
-| `id` | `string` | required | Input id |
+| `id` | `string` | auto-generated | Input id |
 | `value` | `string` | required | `""`, `YYYY-MM-DD`, or UTC ISO string |
 | `onChange` | `(value: string) => void` | required | Receives ISO value or `""` |
 | `mode` | `"date" \| "datetime"` | `"date"` | Parsing/output mode |
@@ -59,22 +61,22 @@ function App() {
 | `dayFavor` | `"past" \| "future"` | `"past"` | Direction for weekday-only input (`Sun`, `Monday`) |
 | `timezone` | `string` | browser timezone | IANA timezone |
 | `dateOrder` | `"auto" \| "MDY" \| "DMY" \| "YMD"` | `"auto"` | Numeric parsing preference |
-| `locale` | `string` | `"en-US"` | Used when `dateOrder="auto"` |
+| `locale` | `string` | browser locale | Used when `dateOrder="auto"` |
 | `allowSeconds` | `boolean` | `false` | Allow `HH:mm:ss` input |
-| `allowMilliseconds` | `boolean` | `false` | Allow milliseconds input |
+| `allowMilliseconds` | `boolean` | `false` | Allow milliseconds input (implies seconds) |
 | `minValue` | `string` | `undefined` | Minimum allowed ISO value |
 | `maxValue` | `string` | `undefined` | Maximum allowed ISO value |
 | `bounds` | `"inclusive" \| "exclusive"` | `"inclusive"` | Applies to both min/max checks |
-| `labelFormatter` | `(parts) => string` | `undefined` | Custom display formatting |
-| `placeholder` | `string` | `""` | Input placeholder |
+| `labelFormatter` | `(parts) => string` | `undefined` | Custom display formatting (used in input and dropdown) |
+| `placeholder` | `string` | mode-aware examples | Custom input placeholder |
 | `required` | `boolean` | `false` | HTML required behavior |
 | `disabled` | `boolean` | `false` | Disable input |
-| `showClearButton` | `boolean` | `true` | Show clear action |
+| `showClearButton` | `boolean` | `false` | Show clear action button |
 | `name` | `string` | `undefined` | Hidden input name |
 | `formSubmitCompatible` | `boolean` | `false` | Renders hidden input |
 | `theme` | `"light" \| "dark" \| "system"` | `"system"` | Visual theme |
 | `tray` | `boolean \| "auto"` | `false` | Mobile tray mode |
-| `trayBreakpoint` | `string` | `"768px"` | Breakpoint when tray is auto |
+| `trayBreakpoint` | `string` | `"768px"` | Breakpoint when `tray="auto"` |
 | `trayLabel` | `string` | inferred | Tray title |
 | `portal` | `HTMLElement` | `document.body` | Dropdown portal target |
 | `className` | `string` | `""` | Root class |
@@ -85,27 +87,32 @@ function App() {
 
 ## Parser API
 
-The package also exports parser helpers:
+The package also exports standalone parser helpers:
 
-- `buildDateSuggestions(input, options)`
-- `isoToDisplayLabel(value, options)`
+- `buildDateSuggestions(input, options)` — parse single date/datetime text into ranked suggestions
+- `buildDateRangeSuggestions(input, options)` — parse range text (`Mar 6 to Mar 8`, `Mar 6 9am to 5pm`, `last 30 days`, `Mar 6 -> Mar 8`, etc.) into ranked range suggestions
+- `validateDateInput(input, options)` — UI-agnostic validation returning `{ isValid, isEmpty, reason, invalidDetail, message, suggestions }` where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | null`
+- `isoToDisplayLabel(value, options)` — format an ISO value into a display label without running the NLP parser
+- `getDateGhostCompletion(input)` — compute an inline ghost-text completion tail (e.g. `"tom"` → `"orrow"`)
 
-`buildDateSuggestions` supports options like:
+`buildDateSuggestions` and `buildDateRangeSuggestions` support options including:
 
-- `mode`, `timeFavor`, `dayFavor`, `timezone`, `dateOrder`, `locale`
+- `mode`, `timeFavor`, `dayFavor`, `timezone`, `now`, `dateOrder`, `locale`
 - `allowSeconds`, `allowMilliseconds`
 - `minValue`, `maxValue`, `bounds`
-- `includeDefaultOption` (default `true`)
+- `includeDefaultOption` (default `true` for single dates)
 - `defaultDate` (default: `now`)
 - `maxOptions`
 
-## Development
+## Development & Testing
 
 ```bash
-npm run dev
+npm run dev      # watch build + example server at http://localhost:3050/example/example.html
+npm run build    # build ESM/CJS bundles and .d.ts declarations
+npm test         # build and run parser + UI tests
+npm run lint     # format & lint with Biome
+npm run tsc      # typecheck with TypeScript
 ```
-
-Then open `http://localhost:3050/example/example.html`.
 
 ## License
 

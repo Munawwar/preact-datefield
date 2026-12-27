@@ -18,7 +18,7 @@ import {
   validateDateInput,
 } from "./dateParser.js";
 import { subscribeToVirtualKeyboard, useLive } from "./hooks.js";
-import { toHTMLId } from "./utils.jsx";
+import { toHTMLId } from "./utils.js";
 import "./PreactDatefield.css";
 
 // --- types ---
@@ -167,18 +167,15 @@ function renderChevronIcon(isOpen) {
 }
 
 /**
- * Convert DateSuggestion[] to the OptionMatch[] shape that OptionsListbox expects.
+ * Convert DateSuggestion[] to the Option[] shape that OptionsListbox expects.
  * @param {DateSuggestion[]} suggestions
  * @param {PreactDatefieldProps['labelFormatter']} [labelFormatter]
- * @returns {import("./OptionsListbox.jsx").OptionsListboxProps['filteredOptions']}
+ * @returns {import("./OptionsListbox.jsx").Option[]}
  */
 function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s) => ({
     label: labelFormatter ? labelFormatter(s) : s.label,
     value: s.value,
-    score: s.score,
-    matched: /** @type {const} */ ("label"),
-    matchSlices: [],
   }));
 }
 
@@ -261,7 +258,16 @@ const PreactDatefield = ({
   // Tray state
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
   const trayClosedExplicitlyRef = useRef(false);
-  const [isMobileScreen, setIsMobileScreen] = useState(false);
+  const [isMobileScreen, setIsMobileScreen] = useState(() => {
+    if (
+      tray === "auto" &&
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function"
+    ) {
+      return window.matchMedia(`(max-width: ${trayBreakpoint})`).matches;
+    }
+    return false;
+  });
   const [trayActiveInputValue, setTrayActiveInputValue] = useState("");
 
   useEffect(() => {
@@ -908,21 +914,13 @@ const PreactDatefield = ({
     <OptionsListbox
       ref={optionsListboxRef}
       id={id}
-      searchText={activeInputValue}
       filteredOptions={filteredOptions}
-      isLoading={false}
-      arrayValues={value ? [value] : []}
-      invalidValues={[]}
-      multiple={false}
-      allowFreeText={false}
+      selectedValue={value || ""}
       onOptionSelect={handleOptionSelect}
       onActiveDescendantChange={handleActiveDescendantChange}
       onClose={shouldUseTray ? closeTray : closeDropdown}
-      showValue={false}
-      language="en"
       translations={listboxTranslations}
       theme={theme}
-      maxPresentedOptions={maxSuggestions}
       isOpen={isListOpen}
       shouldUseTray={shouldUseTray}
       showTabHint={hasEditedInput || hasUserNavigated}
@@ -937,7 +935,6 @@ const PreactDatefield = ({
         "PreactDatefield",
         disabled ? "PreactDatefield--disabled" : "",
         `PreactDatefield--${theme}`,
-        tray === "auto" ? "PreactDatefield--trayAuto" : "",
       ]
         .filter(Boolean)
         .join(" ")}

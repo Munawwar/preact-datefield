@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { h, render } from "preact";
+import { useState } from "preact/hooks";
+import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import { setupMiniDom } from "./helpers/miniDom.mjs";
+
+async function mountField(props = {}, domOptions = {}) {
+  const dom = setupMiniDom(domOptions);
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  function Wrapper() {
+    const [val, setVal] = useState(props.initialValue ?? "");
+    return h(PreactDatefield, {
+      id: "df",
+      timezone: "Asia/Dubai",
+      dateOrder: "MDY",
+      ...props,
+      value: val,
+      onChange: (next) => {
+        changes.push(next);
+        setVal(next);
+      },
+    });
+  }
+
+  render(h(Wrapper, null), container);
+  await dom.flush();
+
+  const getInput = () => container.querySelector("#df");
+  const getListbox = () => dom.document.querySelector("#df-options-listbox");
+  const getOptions = () =>
+    (getListbox()?.querySelectorAll(".PreactDatefield-option") || []).map((el) => el.textContent);
+
+  const typeText = async (text) => {
+    const input = getInput();
+    input.value = text;
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+  };
+
+  const pressKey = async (key, extra = {}) => {
+    const input = getInput();
+    const ev = new dom.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+    input.dispatchEvent(ev);
+    await dom.flush();
+    return ev;
+  };
+
+  const cleanup = async () => {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  };
+
+  return { dom, container, changes, getInput, getListbox, getOptions, typeText, pressKey, cleanup };
+}
+
+test("UI: focus opens dropdown, Tab skips empty field cleanly without committing, Tab hint stays hidden until edit/nav", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    assert.equal(ctx.getListbox(), null);
+
+    input.focus();
+    await ctx.dom.flush();
+    assert.ok(ctx.getListbox(), "dropdown opens on focus");
+    assert.equal(
+      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
+      null,
+      "Tab hint hidden on untouched default option",
+    );
+
+    // Pressing Tab without typing or arrowing should NOT commit default date
+    await ctx.pressKey("Tab");
+    assert.deepEqual(ctx.changes, []);
+
+    // ArrowDown marks user navigation and reveals Tab hint
+    await ctx.pressKey("ArrowDown");
+    assert.ok(
+      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
+      "Tab hint appears after keyboard navigation",
+    );
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: typing and selecting via Enter commits ISO value once and closes dropdown", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    await ctx.typeText("Mar 6 2026");
+    assert.ok(ctx.getOptions().some((t) => t.includes("Mar 6, 2026")));
+    assert.ok(
+      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
+      "Tab hint shown while editing",
+    );
+
+    const enterEv = await ctx.pressKey("Enter");
+    assert.equal(enterEv.defaultPrevented, true, "Enter prevented while dropdown is open");
+    assert.deepEqual(ctx.changes, ["2026-03-06"]);
+    assert.equal(input.value, "Mar 6, 2026");
+    assert.equal(ctx.getListbox(), null, "dropdown closes on select");
+
+    // Enter when dropdown is closed should NOT preventDefault (allows form submit)
+    const closedEnter = await ctx.pressKey("Enter");
+    assert.equal(closedEnter.defaultPrevented, false);
+
+    // Blur right after Enter should NOT fire a duplicate onChange
+    input.blur();
+    await ctx.dom.flush();
+    assert.deepEqual(ctx.changes, ["2026-03-06"]);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: inline ghost completion accepts via ArrowRight and Tab fallback", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    await ctx.typeText("tom");
+    const ghostTail = ctx.container.querySelector(".PreactDatefield-ghostTail");
+    assert.equal(ghostTail?.textContent, "orrow");
+
+    const rightEv = await ctx.pressKey("ArrowRight");
+    assert.equal(rightEv.defaultPrevented, true);
+    assert.equal(input.value, "tomorrow");
+    assert.equal(ctx.container.querySelector(".PreactDatefield-ghostTail"), null);
+
+    // When no date suggestions exist yet ("febr"), Tab completes ghost text instead of leaving
+    await ctx.typeText("febr");
+    assert.equal(ctx.container.querySelector(".PreactDatefield-ghostTail")?.textContent, "uary");
+    const tabEv = await ctx.pressKey("Tab");
+    assert.equal(tabEv.defaultPrevented, true);
+    assert.equal(input.value, "february");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: chevron toggles dropdown and Escape reopens on further typing", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const chevronBtn = ctx.container.querySelector(".PreactDatefield-chevronButton");
+    assert.ok(chevronBtn);
+
+    chevronBtn.dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    assert.ok(ctx.getListbox(), "chevron click opens dropdown");
+    assert.ok(
+      ctx.container.querySelector(".PreactDatefield-chevron--open"),
+      "chevron rotates when open",
+    );
+
+    chevronBtn.dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    assert.equal(ctx.getListbox(), null, "second chevron click closes dropdown");
+
+    // Reopen, Escape, then type — dropdown should reopen immediately
+    chevronBtn.dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    await ctx.pressKey("Escape");
+    assert.equal(ctx.getListbox(), null);
+
+    await ctx.typeText("Mar 6 2026");
+    assert.ok(ctx.getListbox(), "typing after Escape reopens dropdown");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: invalid input shows specific dropdown messages and reverts on blur; clear resets revert history", async () => {
+  const ctx = await mountField({
+    mode: "date",
+    initialValue: "2026-03-06",
+    minValue: "2026-03-01",
+    showClearButton: true,
+  });
+  try {
+    const input = ctx.getInput();
+    assert.equal(input.value, "Mar 6, 2026");
+
+    input.focus();
+    await ctx.dom.flush();
+
+    // Invalid calendar date message
+    await ctx.typeText("Feb 30");
+    assert.deepEqual(ctx.getOptions(), ["Invalid calendar date"]);
+
+    // Out of bounds message
+    await ctx.typeText("Feb 10 2026");
+    assert.deepEqual(ctx.getOptions(), ["Outside allowed date range"]);
+
+    // Blur reverts to previous valid value
+    input.blur();
+    await ctx.dom.flush();
+    assert.equal(input.value, "Mar 6, 2026");
+    assert.deepEqual(ctx.changes, []);
+
+    // Clear button clears value AND resets previous valid value
+    const clearBtn = ctx.container.querySelector(".PreactDatefield-clearButton");
+    assert.ok(clearBtn);
+    clearBtn.dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    assert.deepEqual(ctx.changes, [""]);
+    assert.equal(input.value, "");
+
+    // Subsequent invalid blur should clear to "" instead of resurrecting Mar 6
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("Feb 30");
+    input.blur();
+    await ctx.dom.flush();
+    assert.equal(input.value, "");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: DST spring-forward gap shows daylight saving message in datetime mode", async () => {
+  const ctx = await mountField({ mode: "datetime", timezone: "America/New_York" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("Mar 8 2026 2:30am");
+    assert.deepEqual(ctx.getOptions(), [
+      "Invalid time (skipped for daylight saving in America/New_York)",
+    ]);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: labelFormatter applies to dropdown options and hidden input syncs with formSubmitCompatible", async () => {
+  const ctx = await mountField({
+    mode: "date",
+    name: "event-date",
+    formSubmitCompatible: true,
+    labelFormatter: (p) => `${p.day}/${p.month}/${p.year}`,
+  });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    await ctx.typeText("Mar 6 2026");
+    assert.ok(ctx.getOptions().some((t) => t.includes("6/3/2026")));
+
+    await ctx.pressKey("Enter");
+    assert.equal(input.value, "6/3/2026");
+    const hidden = ctx.container.querySelector('input[type="hidden"]');
+    assert.equal(hidden?.getAttribute("name"), "event-date");
+    assert.equal(hidden?.value, "2026-03-06");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: tray='auto' respects custom trayBreakpoint and prefills existing display label", async () => {
+  const ctx = await mountField(
+    {
+      mode: "date",
+      initialValue: "2026-03-06",
+      tray: "auto",
+      trayBreakpoint: "600px",
+      trayLabel: "Pick a date",
+    },
+    { matchMedia: (query) => query === "(max-width: 600px)" },
+  );
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    const trayInput = ctx.dom.document.querySelector("#df-tray-input");
+    assert.ok(trayInput, "mobile tray opens when custom trayBreakpoint matches");
+    assert.equal(trayInput.value, "Mar 6, 2026", "tray input prefilled with existing display label");
+  } finally {
+    await ctx.cleanup();
+  }
+});

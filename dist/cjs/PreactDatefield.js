@@ -2116,6 +2116,11 @@ l.diffed = function(n2) {
   null != e3 && "textarea" === n2.type && "value" in t3 && t3.value !== e3.value && (e3.value = null == t3.value ? "" : t3.value), cn = null;
 };
 
+// lib/utils.js
+function toHTMLId(text) {
+  return text.replace(/[^a-zA-Z0-9\-_:.]/g, "");
+}
+
 // node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js
 var f3 = 0;
 var i3 = Array.isArray;
@@ -2128,35 +2133,17 @@ function u3(e3, t3, n2, o3, i4, u4) {
   return l.vnode && l.vnode(l3), l3;
 }
 
-// lib/utils.jsx
-function toHTMLId(text) {
-  return text.replace(/[^a-zA-Z0-9\-_:.]/g, "");
-}
-
 // lib/OptionsListbox.jsx
 var OptionsListbox = D3(
   ({
     id,
-    searchText,
     filteredOptions,
-    isLoading,
-    arrayValues,
-    invalidValues,
-    multiple,
-    allowFreeText,
+    selectedValue = "",
     onOptionSelect,
     onActiveDescendantChange,
     onClose,
-    optionRenderer,
-    warningIcon,
-    tickIcon,
-    optionIconRenderer,
-    showValue,
-    language,
-    loadingRenderer,
     translations,
     theme,
-    maxPresentedOptions,
     isOpen,
     shouldUseTray,
     showTabHint = true,
@@ -2167,14 +2154,13 @@ var OptionsListbox = D3(
       /** @type {HTMLUListElement | null} */
       null
     );
-    const searchTextTrimmed = searchText.trim();
-    const addNewOptionVisible = !isLoading && allowFreeText && searchTextTrimmed && !arrayValues.includes(searchTextTrimmed) && !filteredOptions.find((o3) => o3.value === searchTextTrimmed);
     const scrollOptionIntoView = q2(
       /** @param {string} optionValue */
       (optionValue) => {
         if (!listRef.current || !optionValue) return;
         const elementId = `${id}-option-${toHTMLId(optionValue)}`;
-        const element = listRef.current.querySelector(`#${CSS.escape(elementId)}`);
+        const selector = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? `#${CSS.escape(elementId)}` : `[id="${elementId.replace(/"/g, '\\"')}"]`;
+        const element = listRef.current.querySelector(selector);
         if (element) {
           const listRect = listRef.current.getBoundingClientRect();
           const itemRect = element.getBoundingClientRect();
@@ -2187,10 +2173,10 @@ var OptionsListbox = D3(
       },
       [id]
     );
-    const navigableOptions = T2(() => {
-      const options = filteredOptions.filter((o3) => !o3.disabled).map((o3) => o3.value);
-      return addNewOptionVisible ? [searchTextTrimmed, ...options] : options;
-    }, [filteredOptions, addNewOptionVisible, searchTextTrimmed]);
+    const navigableOptions = T2(
+      () => filteredOptions.filter((o3) => !o3.disabled).map((o3) => o3.value),
+      [filteredOptions]
+    );
     F2(
       ref,
       () => ({
@@ -2231,12 +2217,8 @@ var OptionsListbox = D3(
         navigatePageDown: () => {
           if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
-          const pageSize = listRef.current && firstOptionEl ? Math.max(
-            1,
-            Math.floor(
-              listRef.current.clientHeight / firstOptionEl.getBoundingClientRect().height
-            )
-          ) : 10;
+          const itemHeight = firstOptionEl?.getBoundingClientRect().height || 0;
+          const pageSize = listRef.current && itemHeight > 0 ? Math.max(1, Math.floor(listRef.current.clientHeight / itemHeight)) : 10;
           const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : -1;
           const targetIndex = Math.min(currentIndex + pageSize, navigableOptions.length - 1);
           const targetValue = navigableOptions[targetIndex];
@@ -2248,12 +2230,8 @@ var OptionsListbox = D3(
         navigatePageUp: () => {
           if (navigableOptions.length === 0) return;
           const firstOptionEl = listRef.current?.querySelector(".PreactDatefield-option");
-          const pageSize = listRef.current && firstOptionEl ? Math.max(
-            1,
-            Math.floor(
-              listRef.current.clientHeight / firstOptionEl.getBoundingClientRect().height
-            )
-          ) : 10;
+          const itemHeight = firstOptionEl?.getBoundingClientRect().height || 0;
+          const pageSize = listRef.current && itemHeight > 0 ? Math.max(1, Math.floor(listRef.current.clientHeight / itemHeight)) : 10;
           const currentIndex = activeDescendant ? navigableOptions.indexOf(activeDescendant) : navigableOptions.length;
           const targetIndex = Math.max(currentIndex - pageSize, 0);
           const targetValue = navigableOptions[targetIndex];
@@ -2264,21 +2242,10 @@ var OptionsListbox = D3(
         },
         selectActive: () => {
           if (!activeDescendant) return false;
-          if (addNewOptionVisible && activeDescendant === searchTextTrimmed) {
-            onOptionSelect(searchTextTrimmed);
-            if (!multiple && onClose) {
-              onClose();
-            }
-            return true;
-          }
-          const option = filteredOptions.find(
-            (o3) => o3.value === activeDescendant
-          );
+          const option = filteredOptions.find((o3) => o3.value === activeDescendant);
           if (option && !option.disabled) {
-            onOptionSelect(option.value, { toggleSelected: true });
-            if (!multiple && onClose) {
-              onClose();
-            }
+            onOptionSelect(option.value);
+            onClose?.();
             return true;
           }
           return false;
@@ -2294,11 +2261,8 @@ var OptionsListbox = D3(
         activeDescendant,
         navigableOptions,
         scrollOptionIntoView,
-        addNewOptionVisible,
-        searchTextTrimmed,
         filteredOptions,
         onOptionSelect,
-        multiple,
         onClose
       ]
     );
@@ -2326,7 +2290,7 @@ var OptionsListbox = D3(
       return null;
     }
     return (
-      // biome-ignore lint/a11y/useFocusableInteractive: <explanation>
+      // biome-ignore lint/a11y/useFocusableInteractive: listbox focus stays on the combobox input via aria-activedescendant
       /* @__PURE__ */ u3(
         "ul",
         {
@@ -2337,54 +2301,18 @@ var OptionsListbox = D3(
           ].filter(Boolean).join(" "),
           role: "listbox",
           id: `${id}-options-listbox`,
-          "aria-multiselectable": multiple ? "true" : void 0,
-          hidden: !isOpen,
           ref: handleListRef,
           onMouseDown: shouldUseTray ? void 0 : (e3) => e3.preventDefault(),
-          children: isLoading && loadingRenderer ? /* @__PURE__ */ u3("li", { className: "PreactDatefield-option", "aria-disabled": true, children: loadingRenderer(translations.loadingOptions || "Loading...") }) : /* @__PURE__ */ u3(k, { children: [
-            addNewOptionVisible && /* @__PURE__ */ u3(
-              "li",
-              {
-                id: `${id}-option-${toHTMLId(searchTextTrimmed)}`,
-                className: `PreactDatefield-option ${activeDescendant === searchTextTrimmed ? "PreactDatefield-option--active" : ""}`,
-                role: "option",
-                tabIndex: -1,
-                "aria-selected": false,
-                onMouseEnter: () => setActiveDescendant(searchTextTrimmed),
-                onMouseDown: (e3) => {
-                  e3.preventDefault();
-                  e3.stopPropagation();
-                  onOptionSelect(searchTextTrimmed);
-                  if (!multiple && onClose) {
-                    onClose();
-                  }
-                },
-                children: [
-                  /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionLabel", children: (translations.addOption || 'Add "{value}"').replace(
-                    "{value}",
-                    searchTextTrimmed
-                  ) }),
-                  !shouldUseTray && activeDescendant === searchTextTrimmed ? /* @__PURE__ */ u3("kbd", { className: "PreactDatefield-optionTabHint", children: [
-                    /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
-                    translations.tabSelectHint || "Tab"
-                  ] }) : null
-                ]
-              },
-              searchTextTrimmed
-            ),
+          children: [
             filteredOptions.map((option) => {
               const isActive = activeDescendant === option.value;
-              const isSelected = arrayValues.includes(option.value);
-              const isInvalid = invalidValues.includes(option.value);
+              const isSelected = Boolean(selectedValue && selectedValue === option.value);
               const isDisabled = option.disabled;
-              const hasDivider = option.divider && !searchTextTrimmed;
               const optionClasses = [
                 "PreactDatefield-option",
                 isActive ? "PreactDatefield-option--active" : "",
                 isSelected ? "PreactDatefield-option--selected" : "",
-                isInvalid ? "PreactDatefield-option--invalid" : "",
-                isDisabled ? "PreactDatefield-option--disabled" : "",
-                hasDivider ? "PreactDatefield-option--divider" : ""
+                isDisabled ? "PreactDatefield-option--disabled" : ""
               ].filter(Boolean).join(" ");
               return /* @__PURE__ */ u3(
                 "li",
@@ -2400,23 +2328,11 @@ var OptionsListbox = D3(
                     e3.preventDefault();
                     e3.stopPropagation();
                     if (isDisabled) return;
-                    onOptionSelect(option.value, { toggleSelected: true });
-                    if (!multiple && onClose) {
-                      onClose();
-                    }
+                    onOptionSelect(option.value);
+                    onClose?.();
                   },
                   children: [
-                    /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionLabel", children: optionRenderer ? optionRenderer({
-                      option,
-                      language: language || "en",
-                      isActive,
-                      isSelected,
-                      isInvalid,
-                      showValue: showValue || false,
-                      warningIcon,
-                      tickIcon,
-                      optionIconRenderer
-                    }) : option.label }),
+                    /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionLabel", children: option.label }),
                     !shouldUseTray && showTabHint && isActive ? /* @__PURE__ */ u3("kbd", { className: "PreactDatefield-optionTabHint", children: [
                       /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
                       translations.tabSelectHint || "Tab"
@@ -2430,32 +2346,21 @@ var OptionsListbox = D3(
                         "aria-hidden": !isActive,
                         children: translations.selectedOption
                       }
-                    ) : null,
-                    isInvalid && translations.invalidOption ? /* @__PURE__ */ u3(
-                      "span",
-                      {
-                        className: "PreactDatefield-srOnly",
-                        "aria-atomic": "true",
-                        "data-reader": "invalid",
-                        "aria-hidden": !isActive,
-                        children: translations.invalidOption
-                      }
                     ) : null
                   ]
                 },
                 option.value
               );
             }),
-            filteredOptions.length === 0 && !isLoading && (!allowFreeText || !searchText || arrayValues.includes(searchText)) && /* @__PURE__ */ u3(
+            filteredOptions.length === 0 && /* @__PURE__ */ u3(
               "li",
               {
                 className: "PreactDatefield-option PreactDatefield-option--disabled",
                 "aria-disabled": "true",
                 children: translations.noOptionsFound
               }
-            ),
-            filteredOptions.length === maxPresentedOptions && translations.typeToLoadMore && /* @__PURE__ */ u3("li", { className: "PreactDatefield-option", children: translations.typeToLoadMore })
-          ] })
+            )
+          ]
         }
       )
     );
@@ -2504,7 +2409,6 @@ function subscribeToVirtualKeyboard({ visibleCallback, heightCallback }) {
     window.visualViewport?.removeEventListener("resize", handleViewportResize);
   };
 }
-var isPlaywright = typeof navigator !== "undefined" && navigator.webdriver === true;
 
 // lib/TraySearchList.jsx
 var TraySearchList = ({
@@ -5052,13 +4956,7 @@ function renderChevronIcon(isOpen) {
 function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s3) => ({
     label: labelFormatter ? labelFormatter(s3) : s3.label,
-    value: s3.value,
-    score: s3.score,
-    matched: (
-      /** @type {const} */
-      "label"
-    ),
-    matchSlices: []
+    value: s3.value
   }));
 }
 var PreactDatefield = ({
@@ -5141,7 +5039,12 @@ var PreactDatefield = ({
   }, [value]);
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
   const trayClosedExplicitlyRef = A2(false);
-  const [isMobileScreen, setIsMobileScreen] = h2(false);
+  const [isMobileScreen, setIsMobileScreen] = h2(() => {
+    if (tray === "auto" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia(`(max-width: ${trayBreakpoint})`).matches;
+    }
+    return false;
+  });
   const [trayActiveInputValue, setTrayActiveInputValue] = h2("");
   y2(() => {
     if (tray === "auto" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
@@ -5710,21 +5613,13 @@ var PreactDatefield = ({
     {
       ref: optionsListboxRef,
       id,
-      searchText: activeInputValue,
       filteredOptions,
-      isLoading: false,
-      arrayValues: value ? [value] : [],
-      invalidValues: [],
-      multiple: false,
-      allowFreeText: false,
+      selectedValue: value || "",
       onOptionSelect: handleOptionSelect,
       onActiveDescendantChange: handleActiveDescendantChange,
       onClose: shouldUseTray ? closeTray : closeDropdown,
-      showValue: false,
-      language: "en",
       translations: listboxTranslations,
       theme,
-      maxPresentedOptions: maxSuggestions,
       isOpen: isListOpen,
       shouldUseTray,
       showTabHint: hasEditedInput || hasUserNavigated,
@@ -5738,8 +5633,7 @@ var PreactDatefield = ({
         className,
         "PreactDatefield",
         disabled ? "PreactDatefield--disabled" : "",
-        `PreactDatefield--${theme}`,
-        tray === "auto" ? "PreactDatefield--trayAuto" : ""
+        `PreactDatefield--${theme}`
       ].filter(Boolean).join(" "),
       "aria-disabled": disabled,
       onClick: handleRootElementClick,

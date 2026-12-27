@@ -23,6 +23,7 @@ __export(PreactDatefield_exports, {
   buildDateRangeSuggestions: () => buildDateRangeSuggestions,
   buildDateSuggestions: () => buildDateSuggestions,
   default: () => PreactDatefield_default,
+  getDateGhostCompletion: () => getDateGhostCompletion,
   isoToDisplayLabel: () => isoToDisplayLabel,
   validateDateInput: () => validateDateInput
 });
@@ -2158,6 +2159,7 @@ var OptionsListbox = D3(
     maxPresentedOptions,
     isOpen,
     shouldUseTray,
+    showTabHint = true,
     setDropdownRef
   }, ref) => {
     const [activeDescendant, setActiveDescendant] = h2("");
@@ -2415,7 +2417,7 @@ var OptionsListbox = D3(
                       tickIcon,
                       optionIconRenderer
                     }) : option.label }),
-                    !shouldUseTray && isActive ? /* @__PURE__ */ u3("kbd", { className: "PreactDatefield-optionTabHint", children: [
+                    !shouldUseTray && showTabHint && isActive ? /* @__PURE__ */ u3("kbd", { className: "PreactDatefield-optionTabHint", children: [
                       /* @__PURE__ */ u3("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
                       translations.tabSelectHint || "Tab"
                     ] }) : null,
@@ -2830,19 +2832,38 @@ function weekdayMatches(token) {
   }
   return out;
 }
+var QWERTY_COORDS = (
+  /** @type {Record<string, [number, number]>} */
+  {}
+);
+["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach((row, r3) => {
+  for (let c3 = 0; c3 < row.length; c3 += 1) {
+    const ch = row[c3];
+    if (ch) QWERTY_COORDS[ch] = [r3, c3 + r3 * 0.5];
+  }
+});
+function qwertySubstitutionCost(a3, b2) {
+  if (a3 === b2) return 0;
+  const posA = QWERTY_COORDS[a3];
+  const posB = QWERTY_COORDS[b2];
+  if (!posA || !posB) return 1;
+  const dr = posA[0] - posB[0];
+  const dc = posA[1] - posB[1];
+  return dr * dr + dc * dc <= 1.5 ? 0.5 : 1;
+}
 function maxTypoDistance(keyLength) {
   return keyLength >= 8 ? 2 : 1;
 }
 function damerauLevenshtein(a3, b2) {
   const rows = a3.length + 1;
   const cols = b2.length + 1;
-  const matrix = new Uint16Array(rows * cols);
+  const matrix = new Float32Array(rows * cols);
   for (let i4 = 0; i4 < rows; i4 += 1) matrix[i4 * cols] = i4;
   for (let j4 = 0; j4 < cols; j4 += 1) matrix[j4] = j4;
   for (let i4 = 1; i4 < rows; i4 += 1) {
     for (let j4 = 1; j4 < cols; j4 += 1) {
       const cell = i4 * cols + j4;
-      const substitutionCost = a3[i4 - 1] === b2[j4 - 1] ? 0 : 1;
+      const substitutionCost = qwertySubstitutionCost(a3[i4 - 1] || "", b2[j4 - 1] || "");
       let dist = Math.min(
         (matrix[cell - cols] ?? 0) + 1,
         (matrix[cell - 1] ?? 0) + 1,
@@ -3077,17 +3098,59 @@ function shiftDate(date, delta) {
     day: shifted.getUTCDate()
   };
 }
-function matchRelativeDayKeyword(token) {
-  if (!token || !/^[a-z]+$/.test(token)) return null;
-  if (token === "today") return { days: 0, partial: false };
-  if (token === "tomorrow" || token === "tmr" || token === "tmrw") {
-    return { days: 1, partial: false };
+var RELATIVE_DAY_KEYS = ["today", "tomorrow", "yesterday"];
+var RELATIVE_DAY_SHORTHANDS = (
+  /** @type {Record<string, number>} */
+  {
+    today: 0,
+    tdy: 0,
+    "2day": 0,
+    tomorrow: 1,
+    tmr: 1,
+    tmrw: 1,
+    tmrrw: 1,
+    "2mrw": 1,
+    tomrrow: 1,
+    tomorow: 1,
+    yesterday: -1,
+    yest: -1,
+    ydy: -1,
+    ystrdy: -1,
+    yestrday: -1,
+    yesturday: -1
   }
-  if (token === "yesterday") return { days: -1, partial: false };
+);
+var WEEKDAY_DIRECTION_KEYS = ["last", "past", "next", "coming"];
+function matchRelativeDayKeyword(token) {
+  if (!token) return null;
+  if (Object.hasOwn(RELATIVE_DAY_SHORTHANDS, token)) {
+    return { days: RELATIVE_DAY_SHORTHANDS[token] ?? 0, partial: false };
+  }
+  if (!/^[a-z]+$/.test(token)) return null;
   if (token.length >= 3) {
     if ("today".startsWith(token)) return { days: 0, partial: true };
     if ("tomorrow".startsWith(token)) return { days: 1, partial: true };
     if ("yesterday".startsWith(token)) return { days: -1, partial: true };
+  }
+  if (token.length >= 4) {
+    const fuzzy = fuzzyWordMatches(token, RELATIVE_DAY_KEYS)[0];
+    if (fuzzy) {
+      const days = fuzzy.index === 0 ? 0 : fuzzy.index === 1 ? 1 : -1;
+      return { days, partial: true };
+    }
+  }
+  return null;
+}
+function matchWeekdayDirection(token) {
+  if (token === "last" || token === "past") return "past";
+  if (token === "next" || token === "coming") return "future";
+  if (token.length >= 4 && /^[a-z]+$/.test(token)) {
+    const fuzzy = fuzzyWordMatches(token, WEEKDAY_DIRECTION_KEYS)[0];
+    if (fuzzy) {
+      const matched = WEEKDAY_DIRECTION_KEYS[fuzzy.index];
+      if (matched === "last" || matched === "past") return "past";
+      if (matched === "next" || matched === "coming") return "future";
+    }
   }
   return null;
 }
@@ -3138,7 +3201,7 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today) {
   }
   if (remainingTokens.length === 2) {
     const [modifier, weekdayToken] = remainingTokens;
-    const direction = modifier?.token === "last" || modifier?.token === "past" ? "past" : modifier?.token === "next" || modifier?.token === "coming" ? "future" : null;
+    const direction = modifier ? matchWeekdayDirection(modifier.token) : null;
     if (direction && modifier && weekdayToken) {
       return weekdayMatches(weekdayToken.token).map((weekdayItem) => {
         const candidate = weekdayItem.weekday === today.weekday ? shiftDate(today, { days: direction === "past" ? -7 : 7 }) : getWeekdayDate(today, weekdayItem.weekday, direction);
@@ -3792,11 +3855,26 @@ function extractExplicitDisplayHints(tokens, defaultTimezone) {
       }
     }
   }
-  for (let i4 = 0; i4 + 2 < tokens.length; i4 += 1) {
-    if (consumedIndices.has(i4) || consumedIndices.has(i4 + 1) || consumedIndices.has(i4 + 2)) {
+  for (let i4 = 0; i4 < tokens.length; i4 += 1) {
+    if (consumedIndices.has(i4)) continue;
+    const token = normalizeToken(tokens[i4] || "");
+    if (token === "eod") {
+      explicitBoundary = "endOfDay";
+      consumedIndices.add(i4);
+      if (i4 > 0 && tokens[i4 - 1] === "-") consumedIndices.add(i4 - 1);
+      break;
+    }
+    if (token === "sod") {
+      explicitBoundary = "startOfDay";
+      consumedIndices.add(i4);
+      if (i4 > 0 && tokens[i4 - 1] === "-") consumedIndices.add(i4 - 1);
+      break;
+    }
+    if (i4 + 2 >= tokens.length) continue;
+    if (consumedIndices.has(i4 + 1) || consumedIndices.has(i4 + 2)) {
       continue;
     }
-    const first = normalizeToken(tokens[i4] || "");
+    const first = token;
     const second = normalizeToken(tokens[i4 + 1] || "");
     const third = normalizeToken(tokens[i4 + 2] || "");
     if (second !== "of") continue;
@@ -4037,7 +4115,7 @@ function parsePointInput(input, options) {
     dayFavor,
     diagnostics
   );
-  if (!dateCandidates.length && mode === "datetime" && timeCandidates.length) {
+  if (!dateCandidates.length && mode === "datetime" && (timeCandidates.length || explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay")) {
     dateCandidates = [
       {
         year: today.year,
@@ -4305,13 +4383,17 @@ function isTimeOnlySegment(input, options) {
   if (!normalized) return false;
   if (parseISODateTimeSuggestion(normalized, options).matched) return false;
   const tokens = normalized.split(" ").filter(Boolean);
-  const { consumedIndices: hintIndices } = extractExplicitDisplayHints(tokens, options.timezone);
+  const { consumedIndices: hintIndices, explicitBoundary } = extractExplicitDisplayHints(
+    tokens,
+    options.timezone
+  );
   const timeCandidates = parseTimeCandidates(
     tokens,
     options.allowSeconds,
     options.allowMilliseconds
   );
-  if (!timeCandidates.length) return false;
+  const hasDayBoundaryHint = explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay";
+  if (!timeCandidates.length && !hasDayBoundaryHint) return false;
   const consumed = new Set(hintIndices);
   for (const time of timeCandidates) {
     for (const index of time.usedIndices) consumed.add(index);
@@ -4331,6 +4413,146 @@ function isBareDaySegment(suggestions) {
 }
 function isCalendarMonthDayWithoutYear(suggestion) {
   return suggestion.inferredYear && !suggestion.inferredMonth;
+}
+var GHOST_GENERAL_WORDS = [
+  "today",
+  "tomorrow",
+  "yesterday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "last",
+  "past",
+  "next",
+  "coming"
+];
+var GHOST_UNIT_WORDS = ["days", "weeks", "months", "years"];
+function getDateGhostCompletion(input) {
+  if (!input || /\s$/.test(input)) return "";
+  const match = input.match(/^(.*?)([a-zA-Z]+)$/);
+  if (!match) return "";
+  const prefixText = (match[1] || "").trim().toLowerCase();
+  const rawWord = match[2] || "";
+  const word = rawWord.toLowerCase();
+  const prevTokens = prefixText ? prefixText.split(/\s+/).filter(Boolean) : [];
+  const prevToken = prevTokens[prevTokens.length - 1] || "";
+  let candidates = [];
+  let minLength = 2;
+  if (/^\d+$/.test(prevToken)) {
+    const num = Number(prevToken);
+    if (num === 1) {
+      candidates = ["day", "week", "month", "year", ...MONTH_KEYS];
+    } else if (num <= 31) {
+      candidates = [...GHOST_UNIT_WORDS, ...MONTH_KEYS];
+    } else {
+      candidates = GHOST_UNIT_WORDS;
+    }
+    minLength = 1;
+  } else if (prevToken === "last" || prevToken === "past" || prevToken === "next" || prevToken === "coming" || prevToken === "previous" || prevToken === "upcoming") {
+    candidates = WEEKDAY_KEYS;
+    minLength = 2;
+  } else if (prevToken === "day" || prevToken === "days" || prevToken === "week" || prevToken === "weeks" || prevToken === "month" || prevToken === "months" || prevToken === "year" || prevToken === "years") {
+    candidates = ["ago"];
+    minLength = 1;
+  } else {
+    candidates = GHOST_GENERAL_WORDS;
+    minLength = 2;
+  }
+  if (word.length < minLength) return "";
+  if (candidates.includes(word)) return "";
+  let best = "";
+  for (const candidate of candidates) {
+    if (!candidate.startsWith(word) || candidate === word) continue;
+    if (!best || candidate.length < best.length) {
+      best = candidate;
+    }
+  }
+  if (!best) return "";
+  const tail = best.slice(word.length);
+  const isAllUpper = rawWord.length > 1 && rawWord === rawWord.toUpperCase();
+  return isAllUpper ? tail.toUpperCase() : tail;
+}
+var RANGE_CONNECTOR_FUZZY_KEYS = ["until", "through", "upto"];
+function splitRangeInput(normalizedInput) {
+  const directMatch = normalizedInput.match(
+    /^(.*?)\s(?:to|until|til|till|through|thru|upto|->)\s(.*)$|^(.*?)\sup to\s(.*)$|^(.*?)\s[–—]\s(.*)$/
+  );
+  if (directMatch) {
+    const leftInput = directMatch[1] || directMatch[3] || directMatch[5] || "";
+    const rightInput = directMatch[2] || directMatch[4] || directMatch[6] || "";
+    if (leftInput && rightInput) return { leftInput, rightInput };
+  }
+  const tokens = normalizedInput.split(" ").filter(Boolean);
+  for (let i4 = 1; i4 < tokens.length - 1; i4 += 1) {
+    const token = normalizeToken(tokens[i4] || "");
+    if (token.length < 4 || !/^[a-z]+$/.test(token)) continue;
+    if (monthMatches(token).length || weekdayMatches(token).length || matchRelativeDayKeyword(token)) {
+      continue;
+    }
+    const fuzzy = fuzzyWordMatches(token, RANGE_CONNECTOR_FUZZY_KEYS)[0];
+    if (fuzzy) {
+      return {
+        leftInput: tokens.slice(0, i4).join(" "),
+        rightInput: tokens.slice(i4 + 1).join(" ")
+      };
+    }
+  }
+  const hyphenMatch = normalizedInput.match(/^(.*?)\s-\s(.*)$/);
+  if (hyphenMatch?.[1] && hyphenMatch[2]) {
+    return { leftInput: hyphenMatch[1], rightInput: hyphenMatch[2] };
+  }
+  return null;
+}
+function formatRangeLabel(startSuggestion, endSuggestion, timezone, mode) {
+  const hasWeekdayPrefix = /^(Past|Upcoming|Today)\s+/.test(startSuggestion.label) || /^(Past|Upcoming|Today)\s+/.test(endSuggestion.label);
+  if (mode === "date") {
+    if (hasWeekdayPrefix) {
+      return `${startSuggestion.label} to ${endSuggestion.label}`;
+    }
+    if (startSuggestion.year === endSuggestion.year && startSuggestion.month === endSuggestion.month && startSuggestion.day === endSuggestion.day) {
+      return startSuggestion.label;
+    }
+    const startMonth = MONTH_SHORT[startSuggestion.month - 1] || MONTH_SHORT[0];
+    const endMonth = MONTH_SHORT[endSuggestion.month - 1] || MONTH_SHORT[0];
+    if (startSuggestion.year === endSuggestion.year && startSuggestion.month === endSuggestion.month) {
+      return `${startMonth} ${startSuggestion.day} \u2013 ${endSuggestion.day}, ${startSuggestion.year}`;
+    }
+    if (startSuggestion.year === endSuggestion.year) {
+      return `${startMonth} ${startSuggestion.day} \u2013 ${endMonth} ${endSuggestion.day}, ${startSuggestion.year}`;
+    }
+    return `${startSuggestion.label} \u2013 ${endSuggestion.label}`;
+  }
+  const tzSuffix = ` (${timezone})`;
+  const startCore = startSuggestion.label.endsWith(tzSuffix) ? startSuggestion.label.slice(0, -tzSuffix.length) : startSuggestion.label;
+  const endCore = endSuggestion.label.endsWith(tzSuffix) ? endSuggestion.label.slice(0, -tzSuffix.length) : endSuggestion.label;
+  const sameCalendarDay = startSuggestion.year === endSuggestion.year && startSuggestion.month === endSuggestion.month && startSuggestion.day === endSuggestion.day;
+  if (sameCalendarDay && !hasWeekdayPrefix) {
+    const startSep = startCore.indexOf(" - ");
+    const endSep = endCore.indexOf(" - ");
+    if (startSep !== -1 && endSep !== -1) {
+      const datePart = startCore.slice(0, startSep);
+      const startTimePart = startCore.slice(startSep + 3);
+      const endTimePart = endCore.slice(endSep + 3);
+      return `${datePart} - ${startTimePart} \u2013 ${endTimePart}${tzSuffix}`;
+    }
+  }
+  return `${startCore} to ${endCore}${tzSuffix}`;
 }
 function buildDateRangeSuggestions(input, options = {}) {
   const normalizedInput = normalizeInput(input || "");
@@ -4370,7 +4592,7 @@ function buildDateRangeSuggestions(input, options = {}) {
     }
     return [
       {
-        label: `${startSuggestion.label} to ${endSuggestion.label}`,
+        label: formatRangeLabel(startSuggestion, endSuggestion, timezone, mode),
         startLabel: startSuggestion.label,
         endLabel: endSuggestion.label,
         startValue: startSuggestion.value,
@@ -4381,13 +4603,18 @@ function buildDateRangeSuggestions(input, options = {}) {
       }
     ];
   }
-  const splitMatch = normalizedInput.match(
-    /^(.*?)\s(?:to|until|through|thru|upto)\s(.*)$|^(.*?)\sup to\s(.*)$|^(.*?)\s-\s(.*)$/
-  );
-  if (!splitMatch) return [];
-  const leftInput = splitMatch[1] || splitMatch[3] || splitMatch[5] || "";
-  const rightInput = splitMatch[2] || splitMatch[4] || splitMatch[6] || "";
-  if (!leftInput || !rightInput) return [];
+  const split = splitRangeInput(normalizedInput);
+  if (!split) return [];
+  let { leftInput, rightInput } = split;
+  let sharedSourceTimezone = null;
+  const rightTzMatch = rightInput.match(/\s\(([^()]+)\)$/);
+  if (rightTzMatch?.[1] && !/\([^()]+\)$/.test(leftInput)) {
+    const canonical = resolveCanonicalTimeZone(rightTzMatch[1], timezone);
+    if (canonical) {
+      sharedSourceTimezone = canonical;
+      leftInput = `${leftInput} (${canonical})`;
+    }
+  }
   const unboundedOptions = {
     ...parserOptions,
     minComparable: null,
@@ -4416,7 +4643,7 @@ function buildDateRangeSuggestions(input, options = {}) {
     if (seen.has(key)) return true;
     seen.add(key);
     ranges.push({
-      label: `${startSuggestion.label} to ${endSuggestion.label}`,
+      label: formatRangeLabel(startSuggestion, endSuggestion, timezone, mode),
       startLabel: startSuggestion.label,
       endLabel: endSuggestion.label,
       startValue: startSuggestion.value,
@@ -4432,16 +4659,17 @@ function buildDateRangeSuggestions(input, options = {}) {
   if (rightIsTimeOnly && !leftIsTimeOnly) {
     const startSuggestions = buildPointSuggestions(leftInput, leftOptions);
     for (const startSuggestion of startSuggestions) {
+      const anchorCal = sharedSourceTimezone && sharedSourceTimezone !== timezone ? getCalendarDateInTimeZone(new Date(startSuggestion.value), sharedSourceTimezone) : startSuggestion;
       const sameDayEnds = buildPointSuggestions(rightInput, {
         ...rightOptions,
-        now: anchorDate(startSuggestion.year, startSuggestion.month, startSuggestion.day, timezone)
+        now: anchorDate(anchorCal.year, anchorCal.month, anchorCal.day, timezone)
       });
       let matchedSameDay = false;
       for (const endSuggestion of sameDayEnds) {
         if (addRangePair(startSuggestion, endSuggestion, 12)) matchedSameDay = true;
       }
       if (!matchedSameDay) {
-        const nextDay = shiftDate(startSuggestion, { days: 1 });
+        const nextDay = shiftDate(anchorCal, { days: 1 });
         const nextDayEnds = buildPointSuggestions(rightInput, {
           ...rightOptions,
           now: anchorDate(nextDay.year, nextDay.month, nextDay.day, timezone)
@@ -4751,7 +4979,7 @@ function validateDateInput(input, options = {}) {
 
 // lib/PreactDatefield.jsx
 var defaultTranslations = {
-  searchPlaceholder: "Type a date...",
+  searchPlaceholder: 'Try "Mar 6", "tomorrow", "next Friday"',
   noOptionsFound: "No dates found",
   clearValue: "Clear date",
   tabSelectHint: "Tab"
@@ -4808,17 +5036,19 @@ var dropdownPopperModifiers = [
     }
   }
 ];
-var defaultChevronIcon = /* @__PURE__ */ u3(
-  "svg",
-  {
-    className: "PreactDatefield-chevron",
-    viewBox: "0 0 24 24",
-    width: "24",
-    height: "24",
-    "aria-hidden": "true",
-    children: /* @__PURE__ */ u3("path", { d: "M7 10l5 5 5-5z" })
-  }
-);
+function renderChevronIcon(isOpen) {
+  return /* @__PURE__ */ u3(
+    "svg",
+    {
+      className: `PreactDatefield-chevron ${isOpen ? "PreactDatefield-chevron--open" : ""}`,
+      viewBox: "0 0 24 24",
+      width: "24",
+      height: "24",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ u3("path", { d: "M7 10l5 5 5-5z" })
+    }
+  );
+}
 function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s3) => ({
     label: labelFormatter ? labelFormatter(s3) : s3.label,
@@ -4876,6 +5106,7 @@ var PreactDatefield = ({
   const [inputValue, setInputValue] = h2("");
   const [getIsDropdownOpen, setIsDropdownOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
+  const [hasUserNavigated, setHasUserNavigated] = h2(false);
   const [announcement, setAnnouncement] = h2("");
   const optionsListboxRef = A2(
     /** @type {OptionsListboxRef | null} */
@@ -4957,6 +5188,8 @@ var PreactDatefield = ({
       maxSuggestions
     ]
   );
+  const defaultSearchPlaceholder = mode === "datetime" ? 'Try "Mar 6 5pm", "tomorrow 9am", "6:30pm"' : 'Try "Mar 6", "tomorrow", "next Friday"';
+  const effectivePlaceholder = placeholder || defaultSearchPlaceholder;
   const suggestions = T2(
     () => buildDateSuggestions(activeInputValue, parserOptions),
     [activeInputValue, parserOptions]
@@ -4965,16 +5198,22 @@ var PreactDatefield = ({
     () => suggestionsToOptions(suggestions, labelFormatter),
     [suggestions, labelFormatter]
   );
+  const hasEditedInput = Boolean(inputValue.trim() && inputValue !== displayLabel);
+  const ghostTail = T2(() => {
+    if (shouldUseTray || !getIsFocused() || !hasEditedInput) return "";
+    return getDateGhostCompletion(inputValue);
+  }, [shouldUseTray, getIsFocused, hasEditedInput, inputValue]);
   const listboxTranslations = T2(() => {
+    const base = { ...defaultTranslations, searchPlaceholder: effectivePlaceholder };
     if (suggestions.length > 0 || !activeInputValue.trim()) {
-      return defaultTranslations;
+      return base;
     }
     const validation = validateDateInput(activeInputValue, parserOptions);
     if (validation.message) {
-      return { ...defaultTranslations, noOptionsFound: validation.message };
+      return { ...base, noOptionsFound: validation.message };
     }
-    return defaultTranslations;
-  }, [suggestions.length, activeInputValue, parserOptions]);
+    return base;
+  }, [effectivePlaceholder, suggestions.length, activeInputValue, parserOptions]);
   const computeEffectiveTrayLabel = q2(() => {
     if (trayLabelProp) return trayLabelProp;
     if (typeof document === "undefined" || !inputRef.current) return "";
@@ -5008,6 +5247,7 @@ var PreactDatefield = ({
   const closeDropdown = q2(
     (closedExplicitly = false) => {
       setIsDropdownOpen(false);
+      setHasUserNavigated(false);
       if (dropdownPopperRef.current) {
         dropdownPopperRef.current.style.display = "none";
       }
@@ -5141,12 +5381,28 @@ var PreactDatefield = ({
         return;
       }
       lastCommittedRef.current = { value: "", label: "" };
+      setHasUserNavigated(false);
       setInputValue(e3.currentTarget.value);
       dropdownClosedExplicitlyRef.current = false;
       setIsDropdownOpen(true);
     },
     [setIsDropdownOpen, shouldUseTray, openTray]
   );
+  const acceptGhostCompletion = q2(() => {
+    if (!ghostTail) return false;
+    const nextValue = inputValue + ghostTail;
+    lastCommittedRef.current = { value: "", label: "" };
+    setHasUserNavigated(false);
+    setInputValue(nextValue);
+    if (inputRef.current) {
+      inputRef.current.value = nextValue;
+      const end2 = nextValue.length;
+      inputRef.current.setSelectionRange(end2, end2);
+    }
+    dropdownClosedExplicitlyRef.current = false;
+    setIsDropdownOpen(true);
+    return true;
+  }, [ghostTail, inputValue, setIsDropdownOpen]);
   const handleTrayInputChange = q2(
     /** @param {string} val */
     (val) => setTrayActiveInputValue(val),
@@ -5154,6 +5410,7 @@ var PreactDatefield = ({
   );
   const handleInputFocus = q2(() => {
     setIsFocused(true);
+    setHasUserNavigated(false);
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
       trayClosedExplicitlyRef.current = false;
@@ -5161,9 +5418,7 @@ var PreactDatefield = ({
       if (value && inputRef.current) {
         inputRef.current.select();
       }
-      if (inputValue) {
-        setIsDropdownOpen(true);
-      }
+      setIsDropdownOpen(true);
       dropdownClosedExplicitlyRef.current = false;
       if (!virtualKeyboardDismissSubscription.current) {
         virtualKeyboardDismissSubscription.current = subscribeToVirtualKeyboard({
@@ -5173,7 +5428,7 @@ var PreactDatefield = ({
         });
       }
     }
-  }, [setIsFocused, setIsDropdownOpen, openTray, shouldUseTray, value, inputValue]);
+  }, [setIsFocused, setIsDropdownOpen, openTray, shouldUseTray, value]);
   const handleInputBlur = q2(() => {
     if (getIsTrayOpen()) return;
     setIsFocused(false);
@@ -5302,19 +5557,36 @@ var PreactDatefield = ({
   const handleKeyDown = q2(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
     (e3) => {
-      if (e3.key === "Tab" && !e3.shiftKey && getIsDropdownOpen()) {
-        optionsListboxRef.current?.selectActive();
+      if (e3.key === "ArrowRight") {
+        const input = inputRef.current;
+        if (ghostTail && input && input.selectionStart === inputValue.length && input.selectionEnd === inputValue.length) {
+          e3.preventDefault();
+          acceptGhostCompletion();
+        }
+      } else if (e3.key === "Tab" && !e3.shiftKey && getIsDropdownOpen()) {
+        if (hasEditedInput || hasUserNavigated) {
+          if (suggestions.length > 0) {
+            optionsListboxRef.current?.selectActive();
+          } else if (ghostTail) {
+            e3.preventDefault();
+            acceptGhostCompletion();
+          }
+        }
       } else if (e3.key === "Enter") {
-        e3.preventDefault();
-        optionsListboxRef.current?.selectActive();
+        if (getIsDropdownOpen()) {
+          e3.preventDefault();
+          optionsListboxRef.current?.selectActive();
+        }
       } else if (e3.key === "ArrowDown") {
         e3.preventDefault();
         setIsDropdownOpen(true);
+        setHasUserNavigated(true);
         dropdownClosedExplicitlyRef.current = false;
         optionsListboxRef.current?.navigateDown();
       } else if (e3.key === "ArrowUp") {
         e3.preventDefault();
         setIsDropdownOpen(true);
+        setHasUserNavigated(true);
         dropdownClosedExplicitlyRef.current = false;
         optionsListboxRef.current?.navigateUp();
       } else if (e3.key === "Escape") {
@@ -5322,23 +5594,70 @@ var PreactDatefield = ({
         closeDropdown(true);
       } else if (e3.key === "Home" && (e3.ctrlKey || !inputValue) && getIsDropdownOpen()) {
         e3.preventDefault();
+        setHasUserNavigated(true);
         optionsListboxRef.current?.navigateToFirst();
       } else if (e3.key === "End" && (e3.ctrlKey || !inputValue) && getIsDropdownOpen()) {
         e3.preventDefault();
+        setHasUserNavigated(true);
         optionsListboxRef.current?.navigateToLast();
       } else if (e3.key === "PageDown") {
         e3.preventDefault();
         setIsDropdownOpen(true);
+        setHasUserNavigated(true);
         dropdownClosedExplicitlyRef.current = false;
         optionsListboxRef.current?.navigatePageDown();
       } else if (e3.key === "PageUp") {
         e3.preventDefault();
         setIsDropdownOpen(true);
+        setHasUserNavigated(true);
         dropdownClosedExplicitlyRef.current = false;
         optionsListboxRef.current?.navigatePageUp();
       }
     },
-    [inputValue, displayLabel, getIsDropdownOpen, setIsDropdownOpen, closeDropdown]
+    [
+      ghostTail,
+      acceptGhostCompletion,
+      hasEditedInput,
+      hasUserNavigated,
+      suggestions.length,
+      inputValue,
+      displayLabel,
+      getIsDropdownOpen,
+      setIsDropdownOpen,
+      closeDropdown
+    ]
+  );
+  const handleChevronClick = q2(
+    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+    (e3) => {
+      e3.stopPropagation();
+      if (disabled) return;
+      if (shouldUseTray) {
+        if (getIsTrayOpen()) closeTray();
+        else openTray();
+        return;
+      }
+      if (getIsDropdownOpen()) {
+        closeDropdown(true);
+      } else {
+        if (inputRef.current && document.activeElement !== inputRef.current) {
+          focusInput(true);
+        }
+        setIsDropdownOpen(true);
+        dropdownClosedExplicitlyRef.current = false;
+      }
+    },
+    [
+      disabled,
+      shouldUseTray,
+      getIsTrayOpen,
+      closeTray,
+      openTray,
+      getIsDropdownOpen,
+      closeDropdown,
+      focusInput,
+      setIsDropdownOpen
+    ]
   );
   const handleClearValue = q2(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
@@ -5408,6 +5727,7 @@ var PreactDatefield = ({
       maxPresentedOptions: maxSuggestions,
       isOpen: isListOpen,
       shouldUseTray,
+      showTabHint: hasEditedInput || hasUserNavigated,
       setDropdownRef
     }
   );
@@ -5438,30 +5758,36 @@ var PreactDatefield = ({
               }
             },
             children: [
-              /* @__PURE__ */ u3(
-                "input",
-                {
-                  id,
-                  ref: inputRef,
-                  type: "text",
-                  value: inputValue,
-                  placeholder: !shouldUseTray && getIsDropdownOpen() ? defaultTranslations.searchPlaceholder : displayLabel || placeholder,
-                  onChange: handleInputChange,
-                  onKeyDown: handleKeyDown,
-                  onFocus: handleInputFocus,
-                  onBlur: handleInputBlur,
-                  className: `PreactDatefield-input ${disabled ? "PreactDatefield-input--disabled" : ""}`,
-                  role: "combobox",
-                  "aria-expanded": getIsDropdownOpen(),
-                  "aria-haspopup": "listbox",
-                  "aria-controls": `${id}-options-listbox`,
-                  "aria-activedescendant": activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
-                  autocomplete: "off",
-                  disabled,
-                  required: required && !value,
-                  ...inputProps
-                }
-              ),
+              /* @__PURE__ */ u3("div", { className: "PreactDatefield-inputWrap", children: [
+                /* @__PURE__ */ u3(
+                  "input",
+                  {
+                    id,
+                    ref: inputRef,
+                    type: "text",
+                    value: inputValue,
+                    placeholder: !shouldUseTray && getIsDropdownOpen() ? effectivePlaceholder : displayLabel || effectivePlaceholder,
+                    onChange: handleInputChange,
+                    onKeyDown: handleKeyDown,
+                    onFocus: handleInputFocus,
+                    onBlur: handleInputBlur,
+                    className: `PreactDatefield-input ${disabled ? "PreactDatefield-input--disabled" : ""}`,
+                    role: "combobox",
+                    "aria-expanded": getIsDropdownOpen(),
+                    "aria-haspopup": "listbox",
+                    "aria-controls": `${id}-options-listbox`,
+                    "aria-activedescendant": activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
+                    autocomplete: "off",
+                    disabled,
+                    required: required && !value,
+                    ...inputProps
+                  }
+                ),
+                ghostTail ? /* @__PURE__ */ u3("span", { className: "PreactDatefield-ghost", "aria-hidden": "true", children: [
+                  /* @__PURE__ */ u3("span", { className: "PreactDatefield-ghostTyped", children: inputValue }),
+                  /* @__PURE__ */ u3("span", { className: "PreactDatefield-ghostTail", children: ghostTail })
+                ] }) : null
+              ] }),
               !disabled && showClearButton && value ? /* @__PURE__ */ u3(
                 "button",
                 {
@@ -5473,7 +5799,19 @@ var PreactDatefield = ({
                   children: /* @__PURE__ */ u3("span", { "aria-hidden": "true", children: "\u2715" })
                 }
               ) : null,
-              defaultChevronIcon,
+              /* @__PURE__ */ u3(
+                "button",
+                {
+                  type: "button",
+                  tabIndex: -1,
+                  "aria-hidden": "true",
+                  disabled,
+                  className: "PreactDatefield-chevronButton",
+                  onMouseDown: (e3) => e3.preventDefault(),
+                  onClick: handleChevronClick,
+                  children: renderChevronIcon(isListOpen)
+                }
+              ),
               formSubmitCompatible ? /* @__PURE__ */ u3("input", { type: "hidden", name, value: value || "" }) : null
             ]
           }
@@ -5486,7 +5824,7 @@ var PreactDatefield = ({
             onClose: closeTray,
             trayLabel: getTrayLabel() || "",
             theme,
-            translations: defaultTranslations,
+            translations: listboxTranslations,
             onInputChange: handleTrayInputChange,
             initialInputValue: displayLabel,
             onKeyDown: handleTrayKeyDown,

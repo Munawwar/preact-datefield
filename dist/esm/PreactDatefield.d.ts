@@ -157,4 +157,4 @@ export type Translations = {
  * @param {PreactDatefieldProps} props
  */
 declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, favor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, bounds, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, }: PreactDatefieldProps): import("preact").JSX.Element;
-export { buildDateRangeSuggestions, buildDateSuggestions, isoToDisplayLabel, validateDateInput } from "./dateParser.js";
+export { buildDateRangeSuggestions, buildDateSuggestions, getDateGhostCompletion, isoToDisplayLabel, validateDateInput } from "./dateParser.js";

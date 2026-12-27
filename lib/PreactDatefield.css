@@ -39,7 +39,7 @@
   --preact-datefield-dark-field-disabled-bg: #282828;
   --preact-datefield-dark-badge-bg: #555;
   --preact-datefield-dark-badge-text: #f0f0f0;
-  --preact-datefield-dark-placeholder: #f7f7f7;
+  --preact-datefield-dark-placeholder: #999;
   --preact-datefield-dark-options-bg: #222;
   --preact-datefield-dark-options-border: #555;
   --preact-datefield-dark-option-hover-bg: #444;
@@ -195,7 +195,7 @@
 .PreactDatefield {
   position: relative;
   width: 100%;
-  font-family: "Roboto", sans-serif;
+  font-family: inherit;
   cursor: pointer;
   color: var(--preact-datefield-text);
 }
@@ -217,8 +217,18 @@
   cursor: not-allowed;
 }
 
+.PreactDatefield-inputWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
 .PreactDatefield-input {
+  font-family: inherit;
   font-size: var(--preact-datefield-font-size);
+  line-height: 1.4;
   flex: 1;
   width: 100%;
   box-sizing: border-box;
@@ -230,10 +240,32 @@
   color: var(--preact-datefield-text);
 }
 
-/* Make placeholder look like a label */
-.PreactDatefield-input:not(:focus)::placeholder {
+.PreactDatefield-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  font-family: inherit;
+  font-size: var(--preact-datefield-font-size);
+  line-height: 1.4;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: pre;
+  box-sizing: border-box;
+}
+
+.PreactDatefield-ghostTyped {
+  color: transparent;
+}
+
+.PreactDatefield-ghostTail {
   color: var(--preact-datefield-placeholder);
-  font-weight: 500;
+  opacity: 0.7;
+}
+
+.PreactDatefield-input::placeholder {
+  color: var(--preact-datefield-placeholder);
 }
 
 .PreactDatefield-input--disabled {
@@ -287,12 +319,30 @@
   color: var(--preact-datefield-text);
 }
 
+.PreactDatefield-chevronButton {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-inline-start: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.PreactDatefield-chevronButton:disabled {
+  cursor: not-allowed;
+}
+
 .PreactDatefield-chevron {
   width: 18px;
   height: 18px;
   fill: var(--preact-datefield-chevron-fill);
-  transition: transform 0.3s;
-  margin-inline-start: 2px;
+  transition: transform 0.2s ease;
+}
+
+.PreactDatefield-chevron--open {
+  transform: rotate(180deg);
 }
 
 .PreactDatefield-options {
@@ -432,6 +482,7 @@
 
 .PreactDatefield-trayInput {
   margin: 0 12px 8px 12px;
+  font-family: inherit;
   font-size: var(--preact-datefield-font-size);
   padding: 8px 0;
   border: none;
@@ -439,6 +490,10 @@
   background: var(--preact-datefield-field-bg);
   color: var(--preact-datefield-text);
   outline: none;
+}
+
+.PreactDatefield-trayInput::placeholder {
+  color: var(--preact-datefield-placeholder);
 }
 
 .PreactDatefield-trayInput--noLabel {

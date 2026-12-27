@@ -135,6 +135,10 @@ export type OptionsListboxProps = {
      */
     shouldUseTray: boolean;
     /**
+     * - Whether to display the Tab select hint on the active option
+     */
+    showTabHint?: boolean | undefined;
+    /**
      * - Callback to set dropdown ref for popper
      */
     setDropdownRef?: ((ref: HTMLUListElement | null) => void) | undefined;
@@ -254,6 +258,7 @@ export type OptionsListboxRef = {
  * @property {number} maxPresentedOptions - Maximum number of options presented
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
+ * @property {boolean} [showTabHint=true] - Whether to display the Tab select hint on the active option
  * @property {(ref: HTMLUListElement | null) => void} [setDropdownRef] - Callback to set dropdown ref for popper
  */
 /**

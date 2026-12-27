@@ -7,6 +7,14 @@
  */
 export function buildDateSuggestions(input: string, options?: DateParserOptions): DateSuggestion[];
 /**
+ * Compute an inline ghost-text completion tail for partially typed natural-language
+ * date words (e.g. "tom" -> "orrow", "next fr" -> "iday", "30 d" -> "ays").
+ *
+ * @param {string} input
+ * @returns {string}
+ */
+export function getDateGhostCompletion(input: string): string;
+/**
  * Parse user text into ranked date/datetime range suggestions.
  *
  * @param {string} input

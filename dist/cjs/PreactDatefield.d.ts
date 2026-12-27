@@ -1,3 +1,4 @@
+export { PreactCalendar };
 export default PreactDatefield;
 export type DateSuggestion = import("./dateParser.js").DateSuggestion;
 export type DateParserMode = import("./dateParser.js").DateParserMode;
@@ -144,6 +145,18 @@ export type PreactDatefieldProps = {
      * Maximum number of suggestions
      */
     maxSuggestions?: number | undefined;
+    /**
+     * Show calendar picker toggle button (mounted lazily on open)
+     */
+    showCalendar?: boolean | undefined;
+    /**
+     * Optional custom calendar component override (defaults to PreactCalendar)
+     */
+    calendar?: import("preact").ComponentType<any> | undefined;
+    /**
+     * First day of week (0 = Sunday .. 6 = Saturday) forwarded to calendar
+     */
+    firstDayOfWeek?: number | undefined;
 };
 export type OptionsListboxRef = import("./OptionsListbox.jsx").OptionsListboxRef;
 export type Translations = {
@@ -152,9 +165,10 @@ export type Translations = {
     clearValue: string;
     tabSelectHint: string;
 };
+import PreactCalendar from "./PreactCalendar.jsx";
 /**
  * PreactDatefield component - a date input with autocomplete suggestions
  * @param {PreactDatefieldProps} props
  */
-declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, favor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, bounds, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, }: PreactDatefieldProps): import("preact").JSX.Element;
+declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, favor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, bounds, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, showCalendar, calendar: calendarProp, firstDayOfWeek, }: PreactDatefieldProps): import("preact").JSX.Element;
 export { buildDateRangeSuggestions, buildDateSuggestions, getDateGhostCompletion, isoToDisplayLabel, validateDateInput } from "./dateParser.js";

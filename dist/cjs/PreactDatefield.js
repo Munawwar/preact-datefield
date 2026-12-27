@@ -20,6 +20,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/PreactDatefield.jsx
 var PreactDatefield_exports = {};
 __export(PreactDatefield_exports, {
+  PreactCalendar: () => PreactCalendar,
   buildDateRangeSuggestions: () => buildDateRangeSuggestions,
   buildDateSuggestions: () => buildDateSuggestions,
   default: () => PreactDatefield_default,
@@ -2368,6 +2369,813 @@ var OptionsListbox = D3(
 );
 var OptionsListbox_default = OptionsListbox;
 
+// lib/calendarUtils.js
+var tzFormatterCache = /* @__PURE__ */ new Map();
+function pad(n2, size = 2) {
+  return String(n2).padStart(size, "0");
+}
+function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+function formatISODate(date) {
+  return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
+}
+function parseISODate(str) {
+  if (!str) return null;
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+  return { year, month, day };
+}
+function compareDates(a3, b2) {
+  if (a3.year !== b2.year) return a3.year < b2.year ? -1 : 1;
+  if (a3.month !== b2.month) return a3.month < b2.month ? -1 : 1;
+  if (a3.day !== b2.day) return a3.day < b2.day ? -1 : 1;
+  return 0;
+}
+function addDays(date, deltaDays) {
+  const d3 = new Date(Date.UTC(date.year, date.month - 1, date.day + deltaDays));
+  return { year: d3.getUTCFullYear(), month: d3.getUTCMonth() + 1, day: d3.getUTCDate() };
+}
+function addMonths(date, deltaMonths) {
+  const probe = new Date(Date.UTC(date.year, date.month - 1 + deltaMonths, 1));
+  const year = probe.getUTCFullYear();
+  const month = probe.getUTCMonth() + 1;
+  return { year, month, day: Math.min(date.day, daysInMonth(year, month)) };
+}
+function addYears(date, deltaYears) {
+  const year = date.year + deltaYears;
+  return { year, month: date.month, day: Math.min(date.day, daysInMonth(year, date.month)) };
+}
+function startOfWeek(date, firstDayOfWeek) {
+  const dow = new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
+  const offset2 = (dow - firstDayOfWeek + 7) % 7;
+  return addDays(date, -offset2);
+}
+function endOfWeek(date, firstDayOfWeek) {
+  return addDays(startOfWeek(date, firstDayOfWeek), 6);
+}
+function getCalendarMonthGrid(year, month, firstDayOfWeek = 0) {
+  const normalizedStart = (firstDayOfWeek % 7 + 7) % 7;
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const leading = (firstDow - normalizedStart + 7) % 7;
+  const totalDays = daysInMonth(year, month);
+  const weekCount = Math.ceil((leading + totalDays) / 7);
+  const weeks = [];
+  let offset2 = 1 - leading;
+  for (let w3 = 0; w3 < weekCount; w3 += 1) {
+    const week = [];
+    for (let d3 = 0; d3 < 7; d3 += 1) {
+      const utc = new Date(Date.UTC(year, month - 1, offset2));
+      const cy = utc.getUTCFullYear();
+      const cm = utc.getUTCMonth() + 1;
+      const cd = utc.getUTCDate();
+      week.push({
+        year: cy,
+        month: cm,
+        day: cd,
+        iso: formatISODate({ year: cy, month: cm, day: cd }),
+        inMonth: cy === year && cm === month
+      });
+      offset2 += 1;
+    }
+    weeks.push(week);
+  }
+  return weeks;
+}
+function getFirstDayOfWeek(locale) {
+  if (!locale || typeof Intl === "undefined" || typeof Intl.Locale !== "function") return 0;
+  try {
+    const loc = new Intl.Locale(locale);
+    const info = typeof loc.getWeekInfo === "function" ? loc.getWeekInfo() : loc.weekInfo;
+    if (info && typeof info.firstDay === "number") {
+      return info.firstDay % 7;
+    }
+  } catch (_error) {
+  }
+  return 0;
+}
+function getLocalizedWeekdays(locale, firstDayOfWeek) {
+  const shortFmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const longFmt = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
+  const out = [];
+  for (let i4 = 0; i4 < 7; i4 += 1) {
+    const dayIndex = (firstDayOfWeek + i4) % 7;
+    const sample = new Date(Date.UTC(2024, 0, 7 + dayIndex));
+    out.push({ short: shortFmt.format(sample), long: longFmt.format(sample) });
+  }
+  return out;
+}
+function getLocalizedMonths(locale) {
+  const fmt = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  const out = [];
+  for (let m3 = 0; m3 < 12; m3 += 1) {
+    out.push(fmt.format(new Date(Date.UTC(2024, m3, 15))));
+  }
+  return out;
+}
+function getLocalizedMonthLabel(year, month, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(year, month - 1, 15)));
+}
+function getLocalizedDayAriaLabel(date, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(date.year, date.month - 1, date.day)));
+}
+function getTzFormatter(timezone) {
+  let fmt = tzFormatterCache.get(timezone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+    tzFormatterCache.set(timezone, fmt);
+  }
+  return fmt;
+}
+function getZonedParts(epochMs, timezone) {
+  const parts = {};
+  for (const part of getTzFormatter(timezone).formatToParts(new Date(epochMs))) {
+    if (part.type === "year" || part.type === "month" || part.type === "day" || part.type === "hour" || part.type === "minute" || part.type === "second") {
+      parts[part.type] = Number(part.value);
+    }
+  }
+  return {
+    year: parts.year || 0,
+    month: parts.month || 1,
+    day: parts.day || 1,
+    hour: parts.hour || 0,
+    minute: parts.minute || 0,
+    second: parts.second || 0
+  };
+}
+function getTodayInTimezone(timezone, now = /* @__PURE__ */ new Date()) {
+  try {
+    const p3 = getZonedParts(now.getTime(), timezone);
+    return { year: p3.year, month: p3.month, day: p3.day };
+  } catch (_error) {
+    return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
+  }
+}
+function isoToCalendarParts(value, mode, timezone) {
+  if (!value) return null;
+  if (mode === "date") {
+    const parsed = parseISODate(value);
+    if (!parsed) return null;
+    return { ...parsed, hour: 0, minute: 0, second: 0 };
+  }
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) {
+    const parsed = parseISODate(value);
+    if (!parsed) return null;
+    return { ...parsed, hour: 0, minute: 0, second: 0 };
+  }
+  try {
+    return getZonedParts(ms, timezone);
+  } catch (_error) {
+    const d3 = new Date(ms);
+    return {
+      year: d3.getUTCFullYear(),
+      month: d3.getUTCMonth() + 1,
+      day: d3.getUTCDate(),
+      hour: d3.getUTCHours(),
+      minute: d3.getUTCMinutes(),
+      second: d3.getUTCSeconds()
+    };
+  }
+}
+function calendarPartsToUTCISO(parts, timezone, millisecond = 0) {
+  try {
+    const desiredAsUTC = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+      0
+    );
+    let guess = desiredAsUTC;
+    for (let i4 = 0; i4 < 3; i4 += 1) {
+      const baseMs = Math.trunc(guess / 1e3) * 1e3;
+      const z3 = getZonedParts(baseMs, timezone);
+      const offsetMs = Date.UTC(z3.year, z3.month - 1, z3.day, z3.hour, z3.minute, z3.second) - baseMs;
+      const next = desiredAsUTC - offsetMs;
+      if (next === guess) break;
+      guess = next;
+    }
+    const finalEpoch = guess + millisecond;
+    const check = getZonedParts(finalEpoch, timezone);
+    if (check.year !== parts.year || check.month !== parts.month || check.day !== parts.day || check.hour !== parts.hour || check.minute !== parts.minute || check.second !== parts.second) {
+      return { iso: null, dstGap: true };
+    }
+    return { iso: new Date(finalEpoch).toISOString(), dstGap: false };
+  } catch (_error) {
+    return {
+      iso: new Date(
+        Date.UTC(
+          parts.year,
+          parts.month - 1,
+          parts.day,
+          parts.hour,
+          parts.minute,
+          parts.second,
+          millisecond
+        )
+      ).toISOString(),
+      dstGap: false
+    };
+  }
+}
+function isCalendarDateAllowed(date, opts) {
+  const { minDate, maxDate, bounds, mode, minValue, maxValue, timezone } = opts;
+  if (mode === "date") {
+    if (minDate) {
+      const cmp = compareDates(date, minDate);
+      if (bounds === "exclusive" ? cmp <= 0 : cmp < 0) return false;
+    }
+    if (maxDate) {
+      const cmp = compareDates(date, maxDate);
+      if (bounds === "exclusive" ? cmp >= 0 : cmp > 0) return false;
+    }
+    return true;
+  }
+  const minMs = minValue ? Date.parse(minValue) : Number.NaN;
+  const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
+  if (Number.isNaN(minMs) && Number.isNaN(maxMs)) return true;
+  const dayStart = calendarPartsToUTCISO({ ...date, hour: 0, minute: 0, second: 0 }, timezone, 0).iso || calendarPartsToUTCISO({ ...date, hour: 1, minute: 0, second: 0 }, timezone, 0).iso;
+  const dayEnd = calendarPartsToUTCISO(
+    { ...date, hour: 23, minute: 59, second: 59 },
+    timezone,
+    999
+  ).iso;
+  const startMs = dayStart ? Date.parse(dayStart) : Number.NaN;
+  const endMs = dayEnd ? Date.parse(dayEnd) : Number.NaN;
+  if (!Number.isNaN(minMs) && !Number.isNaN(endMs)) {
+    if (bounds === "exclusive" ? endMs <= minMs : endMs < minMs) return false;
+  }
+  if (!Number.isNaN(maxMs) && !Number.isNaN(startMs)) {
+    if (bounds === "exclusive" ? startMs >= maxMs : startMs > maxMs) return false;
+  }
+  return true;
+}
+
+// lib/PreactCalendar.jsx
+var HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+var SIXTY_UNITS = Array.from({ length: 60 }, (_3, i4) => i4);
+function parseRangeValue(value) {
+  if (!value) return { start: null, end: null };
+  const [rawStart, rawEnd] = value.split("/");
+  return {
+    start: parseISODate(rawStart || ""),
+    end: parseISODate(rawEnd || "")
+  };
+}
+function PreactCalendar({
+  id: idProp,
+  className = "",
+  mode = "date",
+  selectionMode = "single",
+  value = "",
+  onChange,
+  onClose,
+  timeFavor = "start",
+  timezone: timezoneProp,
+  locale: localeProp,
+  firstDayOfWeek: firstDayProp,
+  allowSeconds = false,
+  minValue,
+  maxValue,
+  bounds = "inclusive",
+  months: monthsProp = 1,
+  theme = "system",
+  autoFocus = false,
+  now
+}) {
+  const autoId = g2();
+  const id = idProp || autoId;
+  const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
+  const firstDayOfWeek = firstDayProp ?? getFirstDayOfWeek(locale);
+  const monthCount = monthsProp >= 2 ? 2 : 1;
+  const today = T2(() => getTodayInTimezone(timezone, now), [timezone, now]);
+  const parsedSingle = T2(
+    () => selectionMode === "single" ? isoToCalendarParts(value, mode, timezone) : null,
+    [selectionMode, value, mode, timezone]
+  );
+  const parsedRange = T2(
+    () => selectionMode === "range" ? parseRangeValue(value) : { start: null, end: null },
+    [selectionMode, value]
+  );
+  const initialAnchor = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : parsedRange.start || today;
+  const [viewMonth, setViewMonth] = h2(() => ({
+    year: initialAnchor.year,
+    month: initialAnchor.month
+  }));
+  const [focusedDate, setFocusedDate] = h2(
+    /** @type {PlainDate} */
+    initialAnchor
+  );
+  const [pendingRangeStart, setPendingRangeStart] = h2(
+    /** @type {PlainDate | null} */
+    null
+  );
+  const [hoveredDate, setHoveredDate] = h2(
+    /** @type {PlainDate | null} */
+    null
+  );
+  const [announcement, setAnnouncement] = h2("");
+  const [timeError, setTimeError] = h2("");
+  const defaultHour = timeFavor === "end" ? 23 : 0;
+  const defaultMinute = timeFavor === "end" ? 59 : 0;
+  const defaultSecond = timeFavor === "end" ? 59 : 0;
+  const [timeParts, setTimeParts] = h2(() => ({
+    hour: parsedSingle ? parsedSingle.hour : defaultHour,
+    minute: parsedSingle ? parsedSingle.minute : defaultMinute,
+    second: parsedSingle ? parsedSingle.second : defaultSecond
+  }));
+  y2(() => {
+    if (selectionMode === "single" && parsedSingle) {
+      setTimeParts({
+        hour: parsedSingle.hour,
+        minute: parsedSingle.minute,
+        second: parsedSingle.second
+      });
+      setFocusedDate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day });
+      setViewMonth({ year: parsedSingle.year, month: parsedSingle.month });
+      setTimeError("");
+    }
+  }, [selectionMode, parsedSingle]);
+  const dayButtonRefs = A2(
+    /** @type {Map<string, HTMLButtonElement>} */
+    /* @__PURE__ */ new Map()
+  );
+  const shouldFocusGridRef = A2(autoFocus);
+  y2(() => {
+    if (!shouldFocusGridRef.current) return;
+    shouldFocusGridRef.current = false;
+    const btn = dayButtonRefs.current.get(formatISODate(focusedDate));
+    btn?.focus({ preventScroll: true });
+  }, [focusedDate]);
+  const minDate = T2(
+    () => minValue ? isoToCalendarParts(minValue, mode, timezone) : null,
+    [minValue, mode, timezone]
+  );
+  const maxDate = T2(
+    () => maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null,
+    [maxValue, mode, timezone]
+  );
+  const isDateDisabled = q2(
+    /** @param {PlainDate} date */
+    (date) => !isCalendarDateAllowed(date, {
+      minDate,
+      maxDate,
+      bounds,
+      mode,
+      minValue,
+      maxValue,
+      timezone
+    }),
+    [minDate, maxDate, bounds, mode, minValue, maxValue, timezone]
+  );
+  const weekdays = T2(
+    () => getLocalizedWeekdays(locale, firstDayOfWeek),
+    [locale, firstDayOfWeek]
+  );
+  const monthNames = T2(() => getLocalizedMonths(locale), [locale]);
+  const yearOptions = T2(() => {
+    const minY = minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100;
+    const maxY = maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20;
+    const start2 = Math.min(minY, viewMonth.year);
+    const end2 = Math.max(maxY, viewMonth.year);
+    const list = [];
+    for (let y3 = start2; y3 <= end2; y3 += 1) list.push(y3);
+    return list;
+  }, [minDate, maxDate, today.year, viewMonth.year]);
+  const displayedMonths = T2(() => {
+    const out = [];
+    for (let offset2 = 0; offset2 < monthCount; offset2 += 1) {
+      const m3 = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, offset2);
+      out.push({
+        offset: offset2,
+        year: m3.year,
+        month: m3.month,
+        label: getLocalizedMonthLabel(m3.year, m3.month, locale),
+        weeks: getCalendarMonthGrid(m3.year, m3.month, firstDayOfWeek)
+      });
+    }
+    return out;
+  }, [viewMonth, monthCount, locale, firstDayOfWeek]);
+  const moveFocusTo = q2(
+    /** @param {PlainDate} target */
+    (target) => {
+      shouldFocusGridRef.current = true;
+      setFocusedDate(target);
+      const firstVisible = viewMonth.year * 12 + (viewMonth.month - 1);
+      const lastVisible = firstVisible + monthCount - 1;
+      const targetIndex = target.year * 12 + (target.month - 1);
+      if (targetIndex < firstVisible || targetIndex > lastVisible) {
+        setViewMonth({ year: target.year, month: target.month });
+        setAnnouncement(getLocalizedMonthLabel(target.year, target.month, locale));
+      }
+    },
+    [viewMonth, monthCount, locale]
+  );
+  const shiftViewMonth = q2(
+    /** @param {number} deltaMonths */
+    (deltaMonths) => {
+      const next = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, deltaMonths);
+      setViewMonth({ year: next.year, month: next.month });
+      setFocusedDate((prev) => addMonths(prev, deltaMonths));
+      setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
+    },
+    [viewMonth, locale]
+  );
+  const commitDateTime = q2(
+    /**
+     * @param {PlainDate} date
+     * @param {{ hour: number, minute: number, second: number }} time
+     */
+    (date, time) => {
+      const millisecond = timeFavor === "end" && time.hour === 23 && time.minute === 59 && time.second === 59 ? 999 : 0;
+      const resolved = calendarPartsToUTCISO({ ...date, ...time }, timezone, millisecond);
+      if (!resolved.iso) {
+        setTimeError(
+          resolved.dstGap ? `Invalid time (skipped for daylight saving in ${timezone})` : "Invalid time"
+        );
+        return false;
+      }
+      const ms = Date.parse(resolved.iso);
+      const minMs = minValue ? Date.parse(minValue) : Number.NaN;
+      const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
+      if (!Number.isNaN(minMs) && (bounds === "exclusive" ? ms <= minMs : ms < minMs) || !Number.isNaN(maxMs) && (bounds === "exclusive" ? ms >= maxMs : ms > maxMs)) {
+        setTimeError("Outside allowed date range");
+        return false;
+      }
+      setTimeError("");
+      onChange(resolved.iso);
+      return true;
+    },
+    [timeFavor, timezone, minValue, maxValue, bounds, onChange]
+  );
+  const handleSelectDay = q2(
+    /** @param {PlainDate} date */
+    (date) => {
+      if (isDateDisabled(date)) return;
+      setFocusedDate(date);
+      if (selectionMode === "range") {
+        if (!pendingRangeStart) {
+          setPendingRangeStart(date);
+          setAnnouncement(
+            `Start date ${getLocalizedDayAriaLabel(date, locale)} selected. Choose an end date.`
+          );
+          return;
+        }
+        const [start2, end2] = compareDates(pendingRangeStart, date) <= 0 ? [pendingRangeStart, date] : [date, pendingRangeStart];
+        setPendingRangeStart(null);
+        setHoveredDate(null);
+        const rangeIso = `${formatISODate(start2)}/${formatISODate(end2)}`;
+        setAnnouncement(
+          `Range selected: ${getLocalizedDayAriaLabel(start2, locale)} to ${getLocalizedDayAriaLabel(end2, locale)}`
+        );
+        onChange(rangeIso);
+        onClose?.();
+        return;
+      }
+      if (mode === "date") {
+        onChange(formatISODate(date));
+        onClose?.();
+        return;
+      }
+      commitDateTime(date, timeParts);
+    },
+    [
+      isDateDisabled,
+      selectionMode,
+      pendingRangeStart,
+      locale,
+      mode,
+      onChange,
+      onClose,
+      commitDateTime,
+      timeParts
+    ]
+  );
+  const handleGridKeyDown = q2(
+    /** @param {import("preact/compat").KeyboardEvent<HTMLElement>} e */
+    (e3) => {
+      let next = null;
+      if (e3.key === "ArrowLeft") next = addDays(focusedDate, -1);
+      else if (e3.key === "ArrowRight") next = addDays(focusedDate, 1);
+      else if (e3.key === "ArrowUp") next = addDays(focusedDate, -7);
+      else if (e3.key === "ArrowDown") next = addDays(focusedDate, 7);
+      else if (e3.key === "Home") next = startOfWeek(focusedDate, firstDayOfWeek);
+      else if (e3.key === "End") next = endOfWeek(focusedDate, firstDayOfWeek);
+      else if (e3.key === "PageUp") {
+        next = e3.shiftKey ? addYears(focusedDate, -1) : addMonths(focusedDate, -1);
+      } else if (e3.key === "PageDown") {
+        next = e3.shiftKey ? addYears(focusedDate, 1) : addMonths(focusedDate, 1);
+      }
+      if (next) {
+        e3.preventDefault();
+        moveFocusTo(next);
+      }
+    },
+    [focusedDate, firstDayOfWeek, moveFocusTo]
+  );
+  const updateTime = q2(
+    /** @param {{ hour: number, minute: number, second: number }} nextTime */
+    (nextTime) => {
+      setTimeParts(nextTime);
+      const targetDate = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : focusedDate;
+      if (!isDateDisabled(targetDate)) {
+        commitDateTime(targetDate, nextTime);
+      }
+    },
+    [parsedSingle, focusedDate, isDateDisabled, commitDateTime]
+  );
+  const activeRange = T2(() => {
+    if (selectionMode !== "range") return { start: null, end: null };
+    if (pendingRangeStart) {
+      const previewEnd = hoveredDate || focusedDate;
+      if (previewEnd) {
+        return compareDates(pendingRangeStart, previewEnd) <= 0 ? { start: pendingRangeStart, end: previewEnd } : { start: previewEnd, end: pendingRangeStart };
+      }
+      return { start: pendingRangeStart, end: pendingRangeStart };
+    }
+    return parsedRange;
+  }, [selectionMode, pendingRangeStart, hoveredDate, focusedDate, parsedRange]);
+  const focusedIso = formatISODate(focusedDate);
+  const todayIso = formatISODate(today);
+  const selectedSingleIso = parsedSingle ? formatISODate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day }) : "";
+  const isTodayDisabled = isDateDisabled(today);
+  const hour12 = timeParts.hour % 12 || 12;
+  const isPM = timeParts.hour >= 12;
+  return /* @__PURE__ */ u3(
+    "div",
+    {
+      id: `${id}-calendar`,
+      className: ["PreactCalendar", `PreactDatefield--${theme}`, className].filter(Boolean).join(" "),
+      role: "dialog",
+      "aria-label": "Calendar",
+      onKeyDown: (e3) => {
+        if (e3.key === "Escape") {
+          e3.preventDefault();
+          onClose?.();
+        }
+      },
+      children: [
+        /* @__PURE__ */ u3("div", { className: "PreactDatefield-srOnly", "aria-live": "polite", "aria-atomic": "true", children: announcement }),
+        /* @__PURE__ */ u3("div", { className: "PreactCalendar-header", children: [
+          /* @__PURE__ */ u3(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-navButton",
+              "aria-label": "Previous month",
+              onClick: () => shiftViewMonth(-1),
+              children: "\u2039"
+            }
+          ),
+          /* @__PURE__ */ u3("div", { className: "PreactCalendar-selectors", children: [
+            /* @__PURE__ */ u3(
+              "select",
+              {
+                className: "PreactCalendar-select",
+                "aria-label": "Month",
+                value: viewMonth.month,
+                onChange: (e3) => {
+                  const nextMonth = Number(e3.currentTarget.value);
+                  setViewMonth((v3) => ({ ...v3, month: nextMonth }));
+                  setFocusedDate((d3) => ({
+                    year: viewMonth.year,
+                    month: nextMonth,
+                    day: Math.min(d3.day, new Date(Date.UTC(viewMonth.year, nextMonth, 0)).getUTCDate())
+                  }));
+                },
+                children: monthNames.map((name, idx) => /* @__PURE__ */ u3("option", { value: idx + 1, children: name }, name))
+              }
+            ),
+            /* @__PURE__ */ u3(
+              "select",
+              {
+                className: "PreactCalendar-select",
+                "aria-label": "Year",
+                value: viewMonth.year,
+                onChange: (e3) => {
+                  const nextYear = Number(e3.currentTarget.value);
+                  setViewMonth((v3) => ({ ...v3, year: nextYear }));
+                  setFocusedDate((d3) => ({
+                    year: nextYear,
+                    month: viewMonth.month,
+                    day: Math.min(d3.day, new Date(Date.UTC(nextYear, viewMonth.month, 0)).getUTCDate())
+                  }));
+                },
+                children: yearOptions.map((y3) => /* @__PURE__ */ u3("option", { value: y3, children: y3 }, y3))
+              }
+            )
+          ] }),
+          /* @__PURE__ */ u3(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-navButton",
+              "aria-label": "Next month",
+              onClick: () => shiftViewMonth(1),
+              children: "\u203A"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ u3(
+          "div",
+          {
+            className: `PreactCalendar-months ${monthCount > 1 ? "PreactCalendar-months--multi" : ""}`,
+            children: displayedMonths.map((monthObj) => {
+              const headingId = `${id}-calendar-heading-${monthObj.offset}`;
+              return /* @__PURE__ */ u3("div", { className: "PreactCalendar-month", children: [
+                monthCount > 1 ? /* @__PURE__ */ u3("div", { id: headingId, className: "PreactCalendar-monthHeading", children: monthObj.label }) : /* @__PURE__ */ u3("div", { id: headingId, className: "PreactDatefield-srOnly", children: monthObj.label }),
+                /* @__PURE__ */ u3(
+                  "table",
+                  {
+                    className: "PreactCalendar-grid",
+                    role: "grid",
+                    "aria-labelledby": headingId,
+                    onKeyDown: handleGridKeyDown,
+                    children: [
+                      /* @__PURE__ */ u3("thead", { children: /* @__PURE__ */ u3("tr", { children: weekdays.map((wd) => /* @__PURE__ */ u3(
+                        "th",
+                        {
+                          scope: "col",
+                          abbr: wd.long,
+                          className: "PreactCalendar-weekday",
+                          children: wd.short
+                        },
+                        wd.long
+                      )) }) }),
+                      /* @__PURE__ */ u3("tbody", { children: monthObj.weeks.map((week, wIdx) => /* @__PURE__ */ u3("tr", { children: week.map((cell) => {
+                        const disabled = isDateDisabled(cell);
+                        const isToday = cell.iso === todayIso;
+                        const isFocused = cell.inMonth && cell.iso === focusedIso;
+                        const isSingleSelected = selectionMode === "single" && cell.iso === selectedSingleIso;
+                        const isRangeStart = selectionMode === "range" && activeRange.start !== null && cell.iso === formatISODate(activeRange.start);
+                        const isRangeEnd = selectionMode === "range" && activeRange.end !== null && cell.iso === formatISODate(activeRange.end);
+                        const isInRange = selectionMode === "range" && activeRange.start !== null && activeRange.end !== null && compareDates(cell, activeRange.start) > 0 && compareDates(cell, activeRange.end) < 0;
+                        const isSelected = isSingleSelected || isRangeStart || isRangeEnd;
+                        const classes = [
+                          "PreactCalendar-day",
+                          !cell.inMonth ? "PreactCalendar-day--outside" : "",
+                          isToday ? "PreactCalendar-day--today" : "",
+                          isSelected ? "PreactCalendar-day--selected" : "",
+                          isRangeStart ? "PreactCalendar-day--rangeStart" : "",
+                          isRangeEnd ? "PreactCalendar-day--rangeEnd" : "",
+                          isInRange ? "PreactCalendar-day--inRange" : "",
+                          disabled ? "PreactCalendar-day--disabled" : ""
+                        ].filter(Boolean).join(" ");
+                        return /* @__PURE__ */ u3("td", { className: "PreactCalendar-cell", children: /* @__PURE__ */ u3(
+                          "button",
+                          {
+                            type: "button",
+                            ref: (el) => {
+                              if (cell.inMonth) {
+                                if (el) dayButtonRefs.current.set(cell.iso, el);
+                                else dayButtonRefs.current.delete(cell.iso);
+                              }
+                            },
+                            className: classes,
+                            tabIndex: isFocused ? 0 : -1,
+                            disabled,
+                            "aria-label": getLocalizedDayAriaLabel(cell, locale),
+                            "aria-current": isToday ? "date" : void 0,
+                            "aria-pressed": isSelected ? "true" : "false",
+                            "data-date": cell.iso,
+                            onClick: () => handleSelectDay(cell),
+                            onMouseEnter: () => {
+                              if (selectionMode === "range" && pendingRangeStart && !disabled) {
+                                setHoveredDate(cell);
+                              }
+                            },
+                            children: cell.day
+                          }
+                        ) }, cell.iso);
+                      }) }, `${monthObj.year}-${monthObj.month}-w${wIdx}`)) })
+                    ]
+                  }
+                )
+              ] }, monthObj.offset);
+            })
+          }
+        ),
+        mode === "datetime" && selectionMode === "single" ? /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeSection", children: [
+          /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeRow", children: [
+            /* @__PURE__ */ u3("span", { className: "PreactCalendar-timeLabel", children: "Time" }),
+            /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeControls", children: [
+              /* @__PURE__ */ u3(
+                "select",
+                {
+                  className: "PreactCalendar-timeSelect",
+                  "aria-label": "Hour",
+                  value: hour12,
+                  onChange: (e3) => {
+                    const h12 = Number(e3.currentTarget.value);
+                    const h24 = isPM ? h12 % 12 + 12 : h12 % 12;
+                    updateTime({ ...timeParts, hour: h24 });
+                  },
+                  children: HOURS_12.map((h3) => /* @__PURE__ */ u3("option", { value: h3, children: String(h3).padStart(2, "0") }, h3))
+                }
+              ),
+              /* @__PURE__ */ u3("span", { className: "PreactCalendar-timeColon", "aria-hidden": "true", children: ":" }),
+              /* @__PURE__ */ u3(
+                "select",
+                {
+                  className: "PreactCalendar-timeSelect",
+                  "aria-label": "Minute",
+                  value: timeParts.minute,
+                  onChange: (e3) => {
+                    updateTime({ ...timeParts, minute: Number(e3.currentTarget.value) });
+                  },
+                  children: SIXTY_UNITS.map((m3) => /* @__PURE__ */ u3("option", { value: m3, children: String(m3).padStart(2, "0") }, m3))
+                }
+              ),
+              allowSeconds ? /* @__PURE__ */ u3(k, { children: [
+                /* @__PURE__ */ u3("span", { className: "PreactCalendar-timeColon", "aria-hidden": "true", children: ":" }),
+                /* @__PURE__ */ u3(
+                  "select",
+                  {
+                    className: "PreactCalendar-timeSelect",
+                    "aria-label": "Second",
+                    value: timeParts.second,
+                    onChange: (e3) => {
+                      updateTime({ ...timeParts, second: Number(e3.currentTarget.value) });
+                    },
+                    children: SIXTY_UNITS.map((s3) => /* @__PURE__ */ u3("option", { value: s3, children: String(s3).padStart(2, "0") }, s3))
+                  }
+                )
+              ] }) : null,
+              /* @__PURE__ */ u3(
+                "button",
+                {
+                  type: "button",
+                  className: "PreactCalendar-meridiemButton",
+                  "aria-label": `Switch to ${isPM ? "AM" : "PM"}`,
+                  onClick: () => {
+                    const nextHour = isPM ? timeParts.hour - 12 : timeParts.hour + 12;
+                    updateTime({ ...timeParts, hour: nextHour });
+                  },
+                  children: isPM ? "PM" : "AM"
+                }
+              )
+            ] })
+          ] }),
+          timeError ? /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeError", role: "alert", children: timeError }) : null
+        ] }) : null,
+        /* @__PURE__ */ u3("div", { className: "PreactCalendar-footer", children: [
+          /* @__PURE__ */ u3(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-footerButton",
+              disabled: isTodayDisabled,
+              onClick: () => {
+                setViewMonth({ year: today.year, month: today.month });
+                handleSelectDay(today);
+              },
+              children: "Today"
+            }
+          ),
+          mode === "datetime" && onClose ? /* @__PURE__ */ u3(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-footerButton PreactCalendar-footerButton--primary",
+              onClick: () => onClose(),
+              children: "Done"
+            }
+          ) : null
+        ] })
+      ]
+    }
+  );
+}
+
 // lib/hooks.js
 function useLive(initialValue) {
   const [refreshValue, forceRefresh] = h2(0);
@@ -2421,6 +3229,7 @@ var TraySearchList = ({
   onInputChange,
   initialInputValue = "",
   onKeyDown,
+  onOpenCalendar,
   activeDescendantId,
   children
 }) => {
@@ -2553,28 +3362,59 @@ var TraySearchList = ({
               }
             ),
             /* @__PURE__ */ u3(
-              "input",
+              "div",
               {
-                id: `${id}-tray-input`,
-                ref: trayInputRef,
-                type: "text",
-                value: trayInputValue,
-                placeholder: translations.searchPlaceholder,
-                onChange: handleTrayInputChange,
-                onKeyDown: (e3) => {
-                  onKeyDown?.(e3);
-                  if (e3.key === "Escape" && !e3.defaultPrevented) {
-                    onClose();
-                  }
-                },
-                className: `PreactDatefield-trayInput ${!trayLabel ? "PreactDatefield-trayInput--noLabel" : ""}`,
-                role: "combobox",
-                "aria-expanded": "true",
-                "aria-haspopup": "listbox",
-                "aria-controls": `${id}-options-listbox`,
-                "aria-activedescendant": activeDescendantId || void 0,
-                "aria-label": trayLabel || translations.searchPlaceholder,
-                autoComplete: "off"
+                className: `PreactDatefield-trayInputWrap ${!trayLabel ? "PreactDatefield-trayInputWrap--noLabel" : ""}`,
+                children: [
+                  /* @__PURE__ */ u3(
+                    "input",
+                    {
+                      id: `${id}-tray-input`,
+                      ref: trayInputRef,
+                      type: "text",
+                      value: trayInputValue,
+                      placeholder: translations.searchPlaceholder,
+                      onChange: handleTrayInputChange,
+                      onKeyDown: (e3) => {
+                        onKeyDown?.(e3);
+                        if (e3.key === "Escape" && !e3.defaultPrevented) {
+                          onClose();
+                        }
+                      },
+                      className: "PreactDatefield-trayInput",
+                      role: "combobox",
+                      "aria-expanded": "true",
+                      "aria-haspopup": "listbox",
+                      "aria-controls": `${id}-options-listbox`,
+                      "aria-activedescendant": activeDescendantId || void 0,
+                      "aria-label": trayLabel || translations.searchPlaceholder,
+                      autoComplete: "off"
+                    }
+                  ),
+                  onOpenCalendar ? /* @__PURE__ */ u3(
+                    "button",
+                    {
+                      type: "button",
+                      className: "PreactDatefield-calendarButton PreactDatefield-trayCalendarButton",
+                      "aria-label": "Open calendar",
+                      onClick: (e3) => {
+                        e3.stopPropagation();
+                        onOpenCalendar();
+                      },
+                      children: /* @__PURE__ */ u3(
+                        "svg",
+                        {
+                          className: "PreactDatefield-calendarIcon",
+                          viewBox: "0 0 24 24",
+                          width: "18",
+                          height: "18",
+                          "aria-hidden": "true",
+                          children: /* @__PURE__ */ u3("path", { d: "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" })
+                        }
+                      )
+                    }
+                  ) : null
+                ]
               }
             )
           ] }),
@@ -2686,7 +3526,7 @@ function toDayNumber(token) {
   if (Number.isNaN(day) || day < 1 || day > 31) return null;
   return day;
 }
-function pad(value, size = 2) {
+function pad2(value, size = 2) {
   return String(value).padStart(size, "0");
 }
 function isValidDate(year, month, day) {
@@ -2694,7 +3534,7 @@ function isValidDate(year, month, day) {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
-function daysInMonth(year, month) {
+function daysInMonth2(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 function monthMatches(token) {
@@ -2959,7 +3799,7 @@ function buildYearOnlyDate(timeFavor) {
 }
 function getCalendarDateInTimeZone(date, timezone) {
   try {
-    const parts = getZonedParts(date.getTime(), timezone);
+    const parts = getZonedParts2(date.getTime(), timezone);
     if (parts.year && parts.month && parts.day) {
       const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
       return { year: parts.year, month: parts.month, day: parts.day, weekday };
@@ -2991,7 +3831,7 @@ function shiftDate(date, delta) {
   shifted.setUTCFullYear(shifted.getUTCFullYear() + years);
   shifted.setUTCMonth(shifted.getUTCMonth() + months);
   shifted.setUTCDate(
-    Math.min(date.day, daysInMonth(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1))
+    Math.min(date.day, daysInMonth2(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1))
   );
   if (days) {
     shifted.setUTCDate(shifted.getUTCDate() + days);
@@ -3260,7 +4100,7 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       continue;
     }
     if (a3 >= 1e3 && a3 <= 9999 && b2 >= 1 && b2 <= 12) {
-      const day = timeFavor === "end" ? daysInMonth(a3, b2) : 1;
+      const day = timeFavor === "end" ? daysInMonth2(a3, b2) : 1;
       pushCandidate(
         a3,
         b2,
@@ -3473,10 +4313,10 @@ function scoreCandidate(candidate, explicitTime, assumedMeridiem, ignoredTokenCo
 function toTimeLabel(hour, minute, second, millisecond, includeSeconds, includeMilliseconds) {
   const meridiem = hour >= 12 ? "PM" : "AM";
   const clockHour = hour % 12 || 12;
-  let text = `${clockHour}:${pad(minute)} ${meridiem}`;
-  if (includeSeconds) text = `${clockHour}:${pad(minute)}:${pad(second)} ${meridiem}`;
+  let text = `${clockHour}:${pad2(minute)} ${meridiem}`;
+  if (includeSeconds) text = `${clockHour}:${pad2(minute)}:${pad2(second)} ${meridiem}`;
   if (includeMilliseconds)
-    text = `${clockHour}:${pad(minute)}:${pad(second)}.${pad(millisecond, 3)} ${meridiem}`;
+    text = `${clockHour}:${pad2(minute)}:${pad2(second)}.${pad2(millisecond, 3)} ${meridiem}`;
   return text;
 }
 function toDateLabel(year, month, day) {
@@ -3493,7 +4333,7 @@ function toParsedDateLabel(parsedDate, today) {
   return `${prefix} ${weekday}, ${base}`;
 }
 function toDateValue(year, month, day) {
-  return `${year}-${pad(month)}-${pad(day)}`;
+  return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 function getTimeZoneFormatter(timezone) {
   const cached = timeZoneFormatterCache.get(timezone);
@@ -3513,7 +4353,7 @@ function getTimeZoneFormatter(timezone) {
   timeZoneFormatterCache.set(timezone, formatter);
   return formatter;
 }
-function getZonedParts(epochMs, timezone) {
+function getZonedParts2(epochMs, timezone) {
   const formatter = getTimeZoneFormatter(timezone);
   const parts = {};
   for (const part of formatter.formatToParts(new Date(epochMs))) {
@@ -3535,7 +4375,7 @@ function getZonedParts(epochMs, timezone) {
 }
 function getOffsetMs(epochMs, timezone) {
   const baseMs = Math.trunc(epochMs / 1e3) * 1e3;
-  const parts = getZonedParts(baseMs, timezone);
+  const parts = getZonedParts2(baseMs, timezone);
   const asUTC = Date.UTC(
     parts.year,
     parts.month - 1,
@@ -3555,7 +4395,7 @@ function zonedDateTimeToUTCISOString(year, month, day, hour, minute, second, mil
     guess = next;
   }
   const finalEpoch = guess + millisecond;
-  const resolved = getZonedParts(finalEpoch, timezone);
+  const resolved = getZonedParts2(finalEpoch, timezone);
   const isExact = resolved.year === year && resolved.month === month && resolved.day === day && resolved.hour === hour && resolved.minute === minute && resolved.second === second;
   if (!isExact) return null;
   return new Date(finalEpoch).toISOString();
@@ -3587,7 +4427,7 @@ function resolveZonedDateTime(year, month, day, hour, minute, second, millisecon
     const desiredLocalAsUTC = Date.UTC(year, month - 1, day, hour, minute, second, 0);
     const offsetBefore = getOffsetMs(desiredLocalAsUTC - 6 * 3600 * 1e3, timezone);
     const shiftedEpoch = desiredLocalAsUTC - offsetBefore + millisecond;
-    const resolved = getZonedParts(shiftedEpoch, timezone);
+    const resolved = getZonedParts2(shiftedEpoch, timezone);
     return {
       iso: new Date(shiftedEpoch).toISOString(),
       dstGap: false,
@@ -3832,7 +4672,7 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
       offsetMs = sign * (offsetHours * 60 + offsetMinutes) * 60 * 1e3;
     }
     const epochMs = Date.UTC(year, month - 1, day, hour, minute, second, millisecond) - offsetMs;
-    const zoned = getZonedParts(epochMs, timezone);
+    const zoned = getZonedParts2(epochMs, timezone);
     const ms = new Date(epochMs).getUTCMilliseconds();
     if (mode === "date") {
       suggestion = {
@@ -4123,7 +4963,7 @@ function parsePointInput(input, options) {
         if (sourceTimezone !== timezone) {
           const epochMs = Date.parse(value2);
           if (!Number.isNaN(epochMs)) {
-            const zoned = getZonedParts(epochMs, timezone);
+            const zoned = getZonedParts2(epochMs, timezone);
             displayYear2 = zoned.year;
             displayMonth2 = zoned.month;
             displayDay2 = zoned.day;
@@ -4202,7 +5042,7 @@ function parsePointInput(input, options) {
     if (sourceTimezone !== timezone) {
       const epochMs = Date.parse(value);
       if (!Number.isNaN(epochMs)) {
-        const zoned = getZonedParts(epochMs, timezone);
+        const zoned = getZonedParts2(epochMs, timezone);
         displayYear = zoned.year;
         displayMonth = zoned.month;
         displayDay = zoned.day;
@@ -4806,7 +5646,7 @@ function isoToDisplayLabel(value, options = {}) {
     }
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
-    const zonedParts = getZonedParts(date.getTime(), timezone);
+    const zonedParts = getZonedParts2(date.getTime(), timezone);
     const ms = date.getUTCMilliseconds();
     const parts = {
       year: zonedParts.year,
@@ -4940,6 +5780,26 @@ var dropdownPopperModifiers = [
     }
   }
 ];
+var calendarPopperModifiers = [
+  {
+    name: "flip",
+    enabled: true
+  },
+  {
+    name: "offset",
+    options: {
+      offset: [0, 4]
+    }
+  },
+  {
+    name: "eventListeners",
+    enabled: true,
+    options: {
+      scroll: true,
+      resize: true
+    }
+  }
+];
 function renderChevronIcon(isOpen) {
   return /* @__PURE__ */ u3(
     "svg",
@@ -4950,6 +5810,19 @@ function renderChevronIcon(isOpen) {
       height: "24",
       "aria-hidden": "true",
       children: /* @__PURE__ */ u3("path", { d: "M7 10l5 5 5-5z" })
+    }
+  );
+}
+function renderCalendarIcon() {
+  return /* @__PURE__ */ u3(
+    "svg",
+    {
+      className: "PreactDatefield-calendarIcon",
+      viewBox: "0 0 24 24",
+      width: "18",
+      height: "18",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ u3("path", { d: "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" })
     }
   );
 }
@@ -4991,8 +5864,12 @@ var PreactDatefield = ({
   portal,
   rootElementProps,
   inputProps = {},
-  maxSuggestions = 10
+  maxSuggestions = 10,
+  showCalendar = true,
+  calendar: calendarProp,
+  firstDayOfWeek
 }) => {
+  const CalendarComponent = showCalendar ? calendarProp || PreactCalendar : null;
   const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
   const resolvedTimeFavor = (
@@ -5003,6 +5880,7 @@ var PreactDatefield = ({
   const id = idProp || autoId;
   const [inputValue, setInputValue] = h2("");
   const [getIsDropdownOpen, setIsDropdownOpen] = useLive(false);
+  const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
   const [hasUserNavigated, setHasUserNavigated] = h2(false);
   const [announcement, setAnnouncement] = h2("");
@@ -5023,6 +5901,11 @@ var PreactDatefield = ({
     /** @type {HTMLUListElement | null} */
     null
   );
+  const calendarPopperRef = A2(
+    /** @type {HTMLDivElement | null} */
+    null
+  );
+  const suppressFocusOpenRef = A2(false);
   const dropdownClosedExplicitlyRef = A2(false);
   const readonlyResetTimeoutRef = A2(
     /** @type {ReturnType<typeof setTimeout> | null} */
@@ -5161,7 +6044,7 @@ var PreactDatefield = ({
     },
     [setIsDropdownOpen]
   );
-  y2(() => {
+  _2(() => {
     if (getIsDropdownOpen() && !shouldUseTray && rootElementRef.current && dropdownPopperRef.current) {
       const computedDir = window.getComputedStyle(rootElementRef.current).direction;
       const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
@@ -5177,6 +6060,37 @@ var PreactDatefield = ({
       dropdownPopperRef.current.style.display = "none";
     }
   }, [getIsDropdownOpen, shouldUseTray]);
+  _2(() => {
+    if (!getIsCalendarOpen() || !CalendarComponent) return;
+    let popperInstance = null;
+    if (!shouldUseTray && rootElementRef.current && calendarPopperRef.current) {
+      const computedDir = window.getComputedStyle(rootElementRef.current).direction;
+      const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
+      popperInstance = createPopper(rootElementRef.current, calendarPopperRef.current, {
+        placement,
+        // @ts-ignore
+        modifiers: calendarPopperModifiers
+      });
+    }
+    const handleOutsideInteraction = (e3) => {
+      const target = (
+        /** @type {Node | null} */
+        e3.target
+      );
+      if (!target) return;
+      if (rootElementRef.current?.contains(target) || calendarPopperRef.current?.contains(target)) {
+        return;
+      }
+      setIsCalendarOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideInteraction);
+    document.addEventListener("focusin", handleOutsideInteraction);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideInteraction);
+      document.removeEventListener("focusin", handleOutsideInteraction);
+      popperInstance?.destroy();
+    };
+  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
   const handleOptionSelect = q2(
     /** @param {string} selectedValue */
     (selectedValue) => {
@@ -5314,6 +6228,13 @@ var PreactDatefield = ({
   const handleInputFocus = q2(() => {
     setIsFocused(true);
     setHasUserNavigated(false);
+    if (suppressFocusOpenRef.current) {
+      suppressFocusOpenRef.current = false;
+      return;
+    }
+    if (getIsCalendarOpen()) {
+      setIsCalendarOpen(false);
+    }
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
       trayClosedExplicitlyRef.current = false;
@@ -5331,9 +6252,17 @@ var PreactDatefield = ({
         });
       }
     }
-  }, [setIsFocused, setIsDropdownOpen, openTray, shouldUseTray, value]);
+  }, [
+    setIsFocused,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    setIsDropdownOpen,
+    openTray,
+    shouldUseTray,
+    value
+  ]);
   const handleInputBlur = q2(() => {
-    if (getIsTrayOpen()) return;
+    if (getIsTrayOpen() || getIsCalendarOpen()) return;
     setIsFocused(false);
     closeDropdown();
     dropdownClosedExplicitlyRef.current = false;
@@ -5401,6 +6330,7 @@ var PreactDatefield = ({
     }
   }, [
     getIsTrayOpen,
+    getIsCalendarOpen,
     setIsFocused,
     closeDropdown,
     shouldUseTray,
@@ -5530,11 +6460,74 @@ var PreactDatefield = ({
       closeDropdown
     ]
   );
+  const closeCalendar = q2(
+    (restoreFocus = true) => {
+      setIsCalendarOpen(false);
+      if (restoreFocus && !shouldUseTray && inputRef.current) {
+        suppressFocusOpenRef.current = true;
+        inputRef.current.focus();
+      }
+    },
+    [setIsCalendarOpen, shouldUseTray]
+  );
+  const handleOpenCalendarFromTray = q2(() => {
+    if (disabled || !CalendarComponent) return;
+    setIsTrayOpen(false);
+    setTrayActiveInputValue("");
+    setIsCalendarOpen(true);
+  }, [disabled, CalendarComponent, setIsTrayOpen, setIsCalendarOpen]);
+  const handleCalendarToggle = q2(
+    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+    (e3) => {
+      e3.stopPropagation();
+      if (disabled || !CalendarComponent) return;
+      if (getIsCalendarOpen()) {
+        closeCalendar(true);
+      } else {
+        closeDropdown();
+        if (getIsTrayOpen()) setIsTrayOpen(false);
+        setIsCalendarOpen(true);
+      }
+    },
+    [
+      disabled,
+      CalendarComponent,
+      getIsCalendarOpen,
+      closeCalendar,
+      closeDropdown,
+      getIsTrayOpen,
+      setIsTrayOpen,
+      setIsCalendarOpen
+    ]
+  );
+  const handleCalendarSelect = q2(
+    /** @param {string} nextValue */
+    (nextValue) => {
+      const canonicalLabel = isoToDisplayLabel(nextValue, {
+        mode,
+        timezone,
+        allowSeconds,
+        allowMilliseconds,
+        labelFormatter
+      }) || nextValue;
+      previousValidValueRef.current = nextValue;
+      lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
+      setInputValue(canonicalLabel);
+      if (inputRef.current) {
+        inputRef.current.value = canonicalLabel;
+        inputRef.current.setCustomValidity("");
+      }
+      setAnnouncement(`Selected ${canonicalLabel}`);
+      onChange(nextValue);
+    },
+    [mode, timezone, allowSeconds, allowMilliseconds, labelFormatter, onChange]
+  );
   const handleChevronClick = q2(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
     (e3) => {
       e3.stopPropagation();
       if (disabled) return;
+      if (getIsCalendarOpen()) setIsCalendarOpen(false);
       if (shouldUseTray) {
         if (getIsTrayOpen()) closeTray();
         else openTray();
@@ -5552,6 +6545,8 @@ var PreactDatefield = ({
     },
     [
       disabled,
+      getIsCalendarOpen,
+      setIsCalendarOpen,
       shouldUseTray,
       getIsTrayOpen,
       closeTray,
@@ -5586,6 +6581,7 @@ var PreactDatefield = ({
   );
   const handleRootElementClick = q2(() => {
     if (disabled) return;
+    if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
       openTray();
     } else {
@@ -5595,7 +6591,15 @@ var PreactDatefield = ({
       setIsDropdownOpen(true);
       dropdownClosedExplicitlyRef.current = false;
     }
-  }, [disabled, shouldUseTray, openTray, focusInput, setIsDropdownOpen]);
+  }, [
+    disabled,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    shouldUseTray,
+    openTray,
+    focusInput,
+    setIsDropdownOpen
+  ]);
   y2(() => {
     if (!getIsFocused()) {
       setInputValue(displayLabel);
@@ -5693,6 +6697,20 @@ var PreactDatefield = ({
                   children: /* @__PURE__ */ u3("span", { "aria-hidden": "true", children: "\u2715" })
                 }
               ) : null,
+              CalendarComponent ? /* @__PURE__ */ u3(
+                "button",
+                {
+                  type: "button",
+                  disabled,
+                  className: `PreactDatefield-calendarButton ${getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : ""}`,
+                  "aria-label": "Open calendar",
+                  "aria-expanded": getIsCalendarOpen(),
+                  "aria-haspopup": "dialog",
+                  onMouseDown: (e3) => e3.preventDefault(),
+                  onClick: handleCalendarToggle,
+                  children: renderCalendarIcon()
+                }
+              ) : null,
               /* @__PURE__ */ u3(
                 "button",
                 {
@@ -5710,22 +6728,77 @@ var PreactDatefield = ({
             ]
           }
         ),
-        /* @__PURE__ */ u3(Portal, { parent: portal, rootElementRef, children: shouldUseTray ? /* @__PURE__ */ u3(
-          TraySearchList_default,
-          {
-            id,
-            isOpen: getIsTrayOpen(),
-            onClose: closeTray,
-            trayLabel: getTrayLabel() || "",
-            theme,
-            translations: listboxTranslations,
-            onInputChange: handleTrayInputChange,
-            initialInputValue: displayLabel,
-            onKeyDown: handleTrayKeyDown,
-            activeDescendantId: activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
-            children: optionsListbox
-          }
-        ) : optionsListbox })
+        /* @__PURE__ */ u3(Portal, { parent: portal, rootElementRef, children: /* @__PURE__ */ u3(k, { children: [
+          shouldUseTray ? /* @__PURE__ */ u3(
+            TraySearchList_default,
+            {
+              id,
+              isOpen: getIsTrayOpen(),
+              onClose: closeTray,
+              trayLabel: getTrayLabel() || "",
+              theme,
+              translations: listboxTranslations,
+              onInputChange: handleTrayInputChange,
+              initialInputValue: displayLabel,
+              onKeyDown: handleTrayKeyDown,
+              onOpenCalendar: CalendarComponent ? handleOpenCalendarFromTray : void 0,
+              activeDescendantId: activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
+              children: optionsListbox
+            }
+          ) : optionsListbox,
+          CalendarComponent && getIsCalendarOpen() ? shouldUseTray ? (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled by PreactCalendar dialog
+            /* @__PURE__ */ u3(
+              "div",
+              {
+                ref: calendarPopperRef,
+                className: `PreactDatefield-modal PreactDatefield-calendarModal PreactDatefield--${theme}`,
+                onClick: (e3) => {
+                  if (e3.target === e3.currentTarget) closeCalendar(true);
+                },
+                children: /* @__PURE__ */ u3(
+                  CalendarComponent,
+                  {
+                    id,
+                    mode,
+                    value: value || "",
+                    onChange: handleCalendarSelect,
+                    onClose: () => closeCalendar(true),
+                    timeFavor: resolvedTimeFavor,
+                    timezone,
+                    locale,
+                    firstDayOfWeek,
+                    allowSeconds,
+                    minValue,
+                    maxValue,
+                    bounds,
+                    theme,
+                    autoFocus: true
+                  }
+                )
+              }
+            )
+          ) : /* @__PURE__ */ u3("div", { ref: calendarPopperRef, className: "PreactDatefield-calendarPopper", children: /* @__PURE__ */ u3(
+            CalendarComponent,
+            {
+              id,
+              mode,
+              value: value || "",
+              onChange: handleCalendarSelect,
+              onClose: () => closeCalendar(true),
+              timeFavor: resolvedTimeFavor,
+              timezone,
+              locale,
+              firstDayOfWeek,
+              allowSeconds,
+              minValue,
+              maxValue,
+              bounds,
+              theme,
+              autoFocus: true
+            }
+          ) }) : null
+        ] }) })
       ]
     }
   );

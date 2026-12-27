@@ -7,11 +7,11 @@ const html = htm.bind(createElement);
 const dateFieldClass = "example-field example-field--date";
 const datetimeFieldClass = "example-field example-field--datetime";
 
-function ValueDisplay({ value }) {
+function ValueDisplay({ value, label = "Output Value" }) {
   return html`
     <div class="value-display">
       <div class="value-display-inner">
-        <span>Output Value</span>
+        <span>${label}</span>
         ${value 
           ? html`<code>${value}</code>` 
           : html`<span class="empty-value">(empty)</span>`
@@ -44,7 +44,7 @@ function DateRangeExample({ theme }) {
   const [fromValue, setFromValue] = useState("");
   const [toValue, setToValue] = useState("");
   return html`
-    <div class="section" style="grid-column: 1 / -1;">
+    <div class="section">
       <div class="section-title">Date Range (linked min/max)</div>
       <div class="range-grid">
         <div>
@@ -60,7 +60,7 @@ function DateRangeExample({ theme }) {
             bounds="inclusive"
             placeholder="Select start date"
           />
-          <${ValueDisplay} value=${fromValue} />
+          <${ValueDisplay} value=${fromValue} label="Output" />
         </div>
         <div>
           <label class="range-sub-label" for="range-to">End Date</label>
@@ -75,7 +75,7 @@ function DateRangeExample({ theme }) {
             bounds="inclusive"
             placeholder="Select end date"
           />
-          <${ValueDisplay} value=${toValue} />
+          <${ValueDisplay} value=${toValue} label="Output" />
         </div>
       </div>
     </div>
@@ -86,7 +86,7 @@ function DatetimeRangeExample({ theme }) {
   const [fromValue, setFromValue] = useState("");
   const [toValue, setToValue] = useState("");
   return html`
-    <div class="section" style="grid-column: 1 / -1;">
+    <div class="section">
       <div class="section-title">Datetime Range (start/end + bounds)</div>
       <div class="range-grid">
         <div>
@@ -104,7 +104,7 @@ function DatetimeRangeExample({ theme }) {
             bounds="inclusive"
             placeholder="e.g. Monday 9am"
           />
-          <${ValueDisplay} value=${fromValue} />
+          <${ValueDisplay} value=${fromValue} label="Output" />
         </div>
         <div>
           <label class="range-sub-label" for="dt-to">End Time</label>
@@ -121,7 +121,7 @@ function DatetimeRangeExample({ theme }) {
             bounds="inclusive"
             placeholder="e.g. Friday 5pm"
           />
-          <${ValueDisplay} value=${toValue} />
+          <${ValueDisplay} value=${toValue} label="Output" />
         </div>
       </div>
     </div>
@@ -332,11 +332,13 @@ function App() {
         <${DateOnlyExample} theme=${theme} />
         <${SecondsExample} theme=${theme} />
         <${TrayExample} theme=${theme} />
-        <${DatetimeRangeExample} theme=${theme} />
+        <div class="range-row">
+          <${DateRangeExample} theme=${theme} />
+          <${DatetimeRangeExample} theme=${theme} />
+        </div>
         <${DMYExample} theme=${theme} />
         <${FormIntegrationExample} theme=${theme} />
         <${ProgrammaticExample} theme=${theme} />
-        <${DateRangeExample} theme=${theme} />
         <${DisabledExample} theme=${theme} />
         <${CustomFormatterExample} theme=${theme} />
         <${DarkThemeExample} />

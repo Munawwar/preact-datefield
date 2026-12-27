@@ -1,0 +1,422 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { h, render } from "preact";
+import { useState } from "preact/hooks";
+import PreactCalendar, { getCalendarMonthGrid } from "../dist/esm/PreactCalendar.js";
+import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import { setupMiniDom } from "./helpers/miniDom.mjs";
+
+const FIXED_NOW = new Date("2026-03-24T12:00:00+04:00");
+
+test("U3: getCalendarMonthGrid generates accurate UTC grids across week starts, leap years, and year boundaries", () => {
+  // March 2026 starts on Sunday (2026-03-01)
+  const marSun = getCalendarMonthGrid(2026, 3, 0);
+  assert.equal(marSun.length, 5);
+  assert.equal(marSun[0][0].iso, "2026-03-01");
+  assert.equal(marSun[0][0].inMonth, true);
+  assert.equal(marSun[4][2].iso, "2026-03-31");
+  assert.equal(marSun[4][3].iso, "2026-04-01");
+  assert.equal(marSun[4][3].inMonth, false);
+
+  // March 2026 starting on Monday puts Feb 23..28 before Mar 1
+  const marMon = getCalendarMonthGrid(2026, 3, 1);
+  assert.equal(marMon[0][0].iso, "2026-02-23");
+  assert.equal(marMon[0][0].inMonth, false);
+  assert.equal(marMon[0][6].iso, "2026-03-01");
+  assert.equal(marMon[0][6].inMonth, true);
+
+  // Leap year Feb 2024 vs non-leap Feb 2025
+  const feb2024 = getCalendarMonthGrid(2024, 2, 0).flat().filter((c) => c.inMonth);
+  const feb2025 = getCalendarMonthGrid(2025, 2, 0).flat().filter((c) => c.inMonth);
+  assert.equal(feb2024.length, 29);
+  assert.equal(feb2024[28].iso, "2024-02-29");
+  assert.equal(feb2025.length, 28);
+
+  // January 2026 starts on Thursday -> leading cells belong to December 2025
+  const jan2026 = getCalendarMonthGrid(2026, 1, 0);
+  assert.equal(jan2026[0][0].iso, "2025-12-28");
+  assert.equal(jan2026[0][0].inMonth, false);
+  assert.equal(jan2026[0][4].iso, "2026-01-01");
+});
+
+test("U3: PreactCalendar roving-tabindex ARIA keyboard navigation and selection", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+  let closedCount = 0;
+
+  try {
+    render(
+      h(PreactCalendar, {
+        id: "cal",
+        mode: "date",
+        value: "2026-03-15",
+        timezone: "Asia/Dubai",
+        locale: "en-US",
+        firstDayOfWeek: 0,
+        now: FIXED_NOW,
+        autoFocus: true,
+        onChange: (v) => changes.push(v),
+        onClose: () => {
+          closedCount += 1;
+        },
+      }),
+      container,
+    );
+    await dom.flush();
+
+    const getDayBtn = (iso) => container.querySelector(`button[data-date="${iso}"]`);
+    const mar15 = getDayBtn("2026-03-15");
+    assert.ok(mar15);
+    assert.equal(mar15.getAttribute("aria-pressed"), "true");
+    assert.equal(mar15.tabIndex, 0);
+    assert.equal(getDayBtn("2026-03-16").tabIndex, -1);
+    assert.equal(dom.document.activeElement, mar15, "autoFocus focuses active day cell");
+
+    const pressGridKey = async (key, extra = {}) => {
+      const target = dom.document.activeElement || container.querySelector('[role="grid"]');
+      const ev = new dom.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+      target.dispatchEvent(ev);
+      await dom.flush();
+      return ev;
+    };
+
+    // ArrowRight -> Mar 16
+    await pressGridKey("ArrowRight");
+    assert.equal(getDayBtn("2026-03-16").tabIndex, 0);
+    assert.equal(dom.document.activeElement, getDayBtn("2026-03-16"));
+
+    // ArrowDown -> Mar 23
+    await pressGridKey("ArrowDown");
+    assert.equal(getDayBtn("2026-03-23").tabIndex, 0);
+
+    // Home -> Sunday Mar 22; End -> Saturday Mar 28
+    await pressGridKey("Home");
+    assert.equal(getDayBtn("2026-03-22").tabIndex, 0);
+    await pressGridKey("End");
+    assert.equal(getDayBtn("2026-03-28").tabIndex, 0);
+
+    // PageDown -> Apr 28, 2026
+    await pressGridKey("PageDown");
+    assert.equal(getDayBtn("2026-04-28")?.tabIndex, 0);
+
+    // Shift+PageUp -> Apr 28, 2025
+    await pressGridKey("PageUp", { shiftKey: true });
+    assert.equal(getDayBtn("2025-04-28")?.tabIndex, 0);
+
+    // Click Apr 28, 2025
+    getDayBtn("2025-04-28").dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.deepEqual(changes, ["2025-04-28"]);
+    assert.equal(closedCount, 1);
+
+    // Escape calls onClose
+    await pressGridKey("Escape");
+    assert.equal(closedCount, 2);
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("U3: PreactCalendar enforces minValue/maxValue bounds and disables Today when out of bounds", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  try {
+    render(
+      h(PreactCalendar, {
+        id: "cal-bounds",
+        mode: "date",
+        value: "2026-03-10",
+        minValue: "2026-03-05",
+        maxValue: "2026-03-20",
+        timezone: "Asia/Dubai",
+        locale: "en-US",
+        now: FIXED_NOW, // Mar 24 -> outside maxValue!
+        onChange: (v) => changes.push(v),
+      }),
+      container,
+    );
+    await dom.flush();
+
+    const mar4 = container.querySelector('button[data-date="2026-03-04"]');
+    const mar5 = container.querySelector('button[data-date="2026-03-05"]');
+    const mar21 = container.querySelector('button[data-date="2026-03-21"]');
+    assert.equal(mar4.disabled, true);
+    assert.equal(mar5.disabled, false);
+    assert.equal(mar21.disabled, true);
+
+    mar4.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.deepEqual(changes, [], "disabled date cannot be selected");
+
+    mar5.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.deepEqual(changes, ["2026-03-05"]);
+
+    const todayBtn = container.querySelector(".PreactCalendar-footerButton");
+    assert.equal(todayBtn.disabled, true, "Today button disabled when outside bounds");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("U3: PreactCalendar range mode supports dual months and auto-orders reversed clicks", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  try {
+    render(
+      h(PreactCalendar, {
+        id: "cal-range",
+        mode: "date",
+        selectionMode: "range",
+        months: 2,
+        timezone: "Asia/Dubai",
+        locale: "en-US",
+        now: FIXED_NOW,
+        onChange: (v) => changes.push(v),
+      }),
+      container,
+    );
+    await dom.flush();
+
+    // Two grids rendered (March 2026 and April 2026)
+    assert.equal(container.querySelectorAll('[role="grid"]').length, 2);
+
+    // Click April 5 first, then March 26 -> should emit ordered "2026-03-26/2026-04-05"
+    const apr5 = container.querySelector('button[data-date="2026-04-05"]');
+    const mar26 = container.querySelector('button[data-date="2026-03-26"]');
+    assert.ok(apr5 && mar26);
+
+    apr5.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.deepEqual(changes, [], "first click only sets pending range start");
+
+    mar26.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.deepEqual(changes, ["2026-03-26/2026-04-05"]);
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("U3: PreactCalendar datetime mode updates time controls and rejects DST spring-forward gaps", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  try {
+    function Wrapper() {
+      const [val, setVal] = useState("2026-03-08T06:00:00.000Z"); // 1:00 AM EST
+      return h(PreactCalendar, {
+        id: "cal-dt",
+        mode: "datetime",
+        value: val,
+        timezone: "America/New_York",
+        locale: "en-US",
+        now: FIXED_NOW,
+        onChange: (next) => {
+          changes.push(next);
+          setVal(next);
+        },
+      });
+    }
+
+    render(h(Wrapper, null), container);
+    await dom.flush();
+
+    const hourSelect = container.querySelector('select[aria-label="Hour"]');
+    const minuteSelect = container.querySelector('select[aria-label="Minute"]');
+    assert.ok(hourSelect && minuteSelect);
+
+    // Change to 2:30 AM on 2026-03-08 in America/New_York (spring-forward gap!)
+    minuteSelect.value = "30";
+    minuteSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    assert.equal(changes.at(-1), "2026-03-08T06:30:00.000Z");
+
+    hourSelect.value = "2";
+    hourSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    const alert = container.querySelector('[role="alert"]');
+    assert.ok(alert?.textContent.includes("daylight saving"), "DST gap error shown");
+    assert.equal(changes.at(-1), "2026-03-08T06:30:00.000Z", "DST gap did not emit invalid ISO");
+
+    // Switch to PM -> 2:30 PM EDT is valid (18:30Z)
+    const meridiemBtn = container.querySelector(".PreactCalendar-meridiemButton");
+    meridiemBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.equal(container.querySelector('[role="alert"]'), null);
+    assert.equal(changes.at(-1), "2026-03-08T18:30:00.000Z");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows showCalendar=false, and supports mobile tray switch", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  try {
+    // 1. With showCalendar={false}, no calendar button exists
+    render(
+      h(PreactDatefield, {
+        id: "no-cal",
+        mode: "date",
+        showCalendar: false,
+        value: "",
+        onChange: () => {},
+      }),
+      container,
+    );
+    await dom.flush();
+    assert.equal(container.querySelector(".PreactDatefield-calendarButton"), null);
+    render(null, container);
+    await dom.flush();
+
+    // 2. By default (showCalendar=true), calendar button renders and calendar mounts lazily on click
+    function Wrapper() {
+      const [val, setVal] = useState("2026-03-10");
+      return h(PreactDatefield, {
+        id: "with-cal",
+        mode: "date",
+        timezone: "Asia/Dubai",
+        locale: "en-US",
+        value: val,
+        onChange: (next) => {
+          changes.push(next);
+          setVal(next);
+        },
+      });
+    }
+
+    render(h(Wrapper, null), container);
+    await dom.flush();
+
+    const calBtn = container.querySelector(".PreactDatefield-calendarButton");
+    assert.ok(calBtn, "calendar toggle button rendered by default");
+    assert.equal(dom.document.querySelector("#with-cal-calendar"), null, "calendar not mounted yet");
+
+    // Open calendar
+    calBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    const calEl = dom.document.querySelector("#with-cal-calendar");
+    assert.ok(calEl, "calendar mounted when opened");
+    assert.equal(dom.document.querySelector("#with-cal-options-listbox"), null);
+
+    // Click Mar 18, 2026 -> commits, closes calendar, does NOT reopen autocomplete listbox
+    const mar18 = calEl.querySelector('button[data-date="2026-03-18"]');
+    mar18.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+
+    assert.deepEqual(changes, ["2026-03-18"]);
+    assert.equal(container.querySelector("#with-cal").value, "Mar 18, 2026");
+    assert.equal(dom.document.querySelector("#with-cal-calendar"), null, "calendar closed on pick");
+    assert.equal(
+      dom.document.querySelector("#with-cal-options-listbox"),
+      null,
+      "autocomplete listbox stays closed after picking from calendar",
+    );
+
+    // Reopen calendar, then click outside on document.body -> dismisses calendar
+    calBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.ok(dom.document.querySelector("#with-cal-calendar"));
+
+    dom.document.body.dispatchEvent(new dom.MouseEvent("mousedown", { bubbles: true }));
+    await dom.flush();
+    assert.equal(
+      dom.document.querySelector("#with-cal-calendar"),
+      null,
+      "outside click closes calendar",
+    );
+
+    // Reopen calendar, then focus another element outside -> dismisses calendar
+    calBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.ok(dom.document.querySelector("#with-cal-calendar"));
+
+    const otherInput = dom.document.createElement("input");
+    dom.document.body.appendChild(otherInput);
+    otherInput.focus();
+    await dom.flush();
+    assert.equal(
+      dom.document.querySelector("#with-cal-calendar"),
+      null,
+      "focusing another element outside closes calendar",
+    );
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+
+  // 3. Mobile tray mode: switch from tray search to centered calendar modal
+  const mobileDom = setupMiniDom({ matchMedia: (q) => q === "(max-width: 768px)" });
+  const mobileContainer = mobileDom.document.createElement("div");
+  mobileDom.document.body.appendChild(mobileContainer);
+  const mobileChanges = [];
+  try {
+    function MobileWrapper() {
+      const [val, setVal] = useState("2026-03-10");
+      return h(PreactDatefield, {
+        id: "mob-cal",
+        mode: "date",
+        tray: "auto",
+        timezone: "Asia/Dubai",
+        locale: "en-US",
+        value: val,
+        onChange: (next) => {
+          mobileChanges.push(next);
+          setVal(next);
+        },
+      });
+    }
+
+    render(h(MobileWrapper, null), mobileContainer);
+    await mobileDom.flush();
+
+    // Open mobile tray via input focus
+    mobileContainer.querySelector("#mob-cal").focus();
+    await mobileDom.flush();
+    assert.ok(mobileDom.document.querySelector("#mob-cal-tray-input"), "mobile tray opens");
+
+    // Click calendar icon inside mobile tray -> closes tray and opens centered calendar modal
+    const trayCalBtn = mobileDom.document.querySelector(".PreactDatefield-trayCalendarButton");
+    assert.ok(trayCalBtn, "calendar button present inside mobile tray");
+    trayCalBtn.dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
+    await mobileDom.flush();
+
+    assert.equal(mobileDom.document.querySelector("#mob-cal-tray-input"), null, "tray closed");
+    const modal = mobileDom.document.querySelector(".PreactDatefield-calendarModal");
+    assert.ok(modal, "mobile calendar modal opened");
+
+    modal
+      .querySelector('button[data-date="2026-03-21"]')
+      .dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
+    await mobileDom.flush();
+    assert.deepEqual(mobileChanges, ["2026-03-21"]);
+    assert.equal(mobileDom.document.querySelector(".PreactDatefield-calendarModal"), null);
+  } finally {
+    render(null, mobileContainer);
+    await mobileDom.flush();
+    mobileDom.teardown();
+  }
+});

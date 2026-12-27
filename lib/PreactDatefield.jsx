@@ -10,6 +10,7 @@ import {
   useState,
 } from "preact/hooks";
 import OptionsListbox from "./OptionsListbox.jsx";
+import PreactCalendar from "./PreactCalendar.jsx";
 import TraySearchList from "./TraySearchList.jsx";
 import {
   buildDateSuggestions,
@@ -63,6 +64,9 @@ import "./PreactDatefield.css";
  * @property {Record<string, any>} [rootElementProps] Root element props
  * @property {Record<string, any>} [inputProps] Input element props
  * @property {number} [maxSuggestions=10] Maximum number of suggestions
+ * @property {boolean} [showCalendar=true] Show calendar picker toggle button (mounted lazily on open)
+ * @property {import("preact").ComponentType<any>} [calendar] Optional custom calendar component override (defaults to PreactCalendar)
+ * @property {number} [firstDayOfWeek] First day of week (0 = Sunday .. 6 = Saturday) forwarded to calendar
  */
 
 // --- end of types ---
@@ -149,6 +153,27 @@ const dropdownPopperModifiers = [
   },
 ];
 
+const calendarPopperModifiers = [
+  {
+    name: "flip",
+    enabled: true,
+  },
+  {
+    name: "offset",
+    options: {
+      offset: [0, 4],
+    },
+  },
+  {
+    name: "eventListeners",
+    enabled: true,
+    options: {
+      scroll: true,
+      resize: true,
+    },
+  },
+];
+
 /**
  * @param {boolean} isOpen
  */
@@ -162,6 +187,20 @@ function renderChevronIcon(isOpen) {
       aria-hidden="true"
     >
       <path d="M7 10l5 5 5-5z" />
+    </svg>
+  );
+}
+
+function renderCalendarIcon() {
+  return (
+    <svg
+      className="PreactDatefield-calendarIcon"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" />
     </svg>
   );
 }
@@ -216,7 +255,11 @@ const PreactDatefield = ({
   rootElementProps,
   inputProps = {},
   maxSuggestions = 10,
+  showCalendar = true,
+  calendar: calendarProp,
+  firstDayOfWeek,
 }) => {
+  const CalendarComponent = showCalendar ? calendarProp || PreactCalendar : null;
   const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const locale =
     localeProp || (typeof navigator !== "undefined" ? navigator.language : undefined) || undefined;
@@ -230,6 +273,7 @@ const PreactDatefield = ({
   // Input text state
   const [inputValue, setInputValue] = useState("");
   const [getIsDropdownOpen, setIsDropdownOpen] = useLive(false);
+  const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
   const [hasUserNavigated, setHasUserNavigated] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -239,6 +283,8 @@ const PreactDatefield = ({
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const rootElementRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const dropdownPopperRef = useRef(/** @type {HTMLUListElement | null} */ (null));
+  const calendarPopperRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const suppressFocusOpenRef = useRef(false);
   const dropdownClosedExplicitlyRef = useRef(false);
   const readonlyResetTimeoutRef = useRef(
     /** @type {ReturnType<typeof setTimeout> | null} */ (null),
@@ -409,7 +455,7 @@ const PreactDatefield = ({
   );
 
   // Setup popper
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (
       getIsDropdownOpen() &&
       !shouldUseTray &&
@@ -430,6 +476,41 @@ const PreactDatefield = ({
       dropdownPopperRef.current.style.display = "none";
     }
   }, [getIsDropdownOpen, shouldUseTray]);
+
+  // Setup popper and outside-click / outside-focus dismissal for optional calendar panel.
+  // Use useLayoutEffect so Popper positions the calendar synchronously before paint and
+  // before child autoFocus runs, preventing unwanted page scrolling.
+  useLayoutEffect(() => {
+    if (!getIsCalendarOpen() || !CalendarComponent) return;
+
+    let popperInstance = null;
+    if (!shouldUseTray && rootElementRef.current && calendarPopperRef.current) {
+      const computedDir = window.getComputedStyle(rootElementRef.current).direction;
+      const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
+      popperInstance = createPopper(rootElementRef.current, calendarPopperRef.current, {
+        placement,
+        // @ts-ignore
+        modifiers: calendarPopperModifiers,
+      });
+    }
+
+    const handleOutsideInteraction = (/** @type {Event} */ e) => {
+      const target = /** @type {Node | null} */ (e.target);
+      if (!target) return;
+      if (rootElementRef.current?.contains(target) || calendarPopperRef.current?.contains(target)) {
+        return;
+      }
+      setIsCalendarOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleOutsideInteraction);
+    document.addEventListener("focusin", handleOutsideInteraction);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideInteraction);
+      document.removeEventListener("focusin", handleOutsideInteraction);
+      popperInstance?.destroy();
+    };
+  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
 
   /** Handle selecting a suggestion */
   const handleOptionSelect = useCallback(
@@ -583,6 +664,15 @@ const PreactDatefield = ({
     setIsFocused(true);
     setHasUserNavigated(false);
 
+    if (suppressFocusOpenRef.current) {
+      suppressFocusOpenRef.current = false;
+      return;
+    }
+
+    if (getIsCalendarOpen()) {
+      setIsCalendarOpen(false);
+    }
+
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
       trayClosedExplicitlyRef.current = false;
@@ -601,11 +691,19 @@ const PreactDatefield = ({
         });
       }
     }
-  }, [setIsFocused, setIsDropdownOpen, openTray, shouldUseTray, value]);
+  }, [
+    setIsFocused,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    setIsDropdownOpen,
+    openTray,
+    shouldUseTray,
+    value,
+  ]);
 
   // Blur normalization
   const handleInputBlur = useCallback(() => {
-    if (getIsTrayOpen()) return;
+    if (getIsTrayOpen() || getIsCalendarOpen()) return;
     setIsFocused(false);
     closeDropdown();
     dropdownClosedExplicitlyRef.current = false;
@@ -685,6 +783,7 @@ const PreactDatefield = ({
     }
   }, [
     getIsTrayOpen,
+    getIsCalendarOpen,
     setIsFocused,
     closeDropdown,
     shouldUseTray,
@@ -823,11 +922,79 @@ const PreactDatefield = ({
     ],
   );
 
+  const closeCalendar = useCallback(
+    (restoreFocus = true) => {
+      setIsCalendarOpen(false);
+      if (restoreFocus && !shouldUseTray && inputRef.current) {
+        suppressFocusOpenRef.current = true;
+        inputRef.current.focus();
+      }
+    },
+    [setIsCalendarOpen, shouldUseTray],
+  );
+
+  const handleOpenCalendarFromTray = useCallback(() => {
+    if (disabled || !CalendarComponent) return;
+    setIsTrayOpen(false);
+    setTrayActiveInputValue("");
+    setIsCalendarOpen(true);
+  }, [disabled, CalendarComponent, setIsTrayOpen, setIsCalendarOpen]);
+
+  const handleCalendarToggle = useCallback(
+    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+    (e) => {
+      e.stopPropagation();
+      if (disabled || !CalendarComponent) return;
+      if (getIsCalendarOpen()) {
+        closeCalendar(true);
+      } else {
+        closeDropdown();
+        if (getIsTrayOpen()) setIsTrayOpen(false);
+        setIsCalendarOpen(true);
+      }
+    },
+    [
+      disabled,
+      CalendarComponent,
+      getIsCalendarOpen,
+      closeCalendar,
+      closeDropdown,
+      getIsTrayOpen,
+      setIsTrayOpen,
+      setIsCalendarOpen,
+    ],
+  );
+
+  const handleCalendarSelect = useCallback(
+    /** @param {string} nextValue */
+    (nextValue) => {
+      const canonicalLabel =
+        isoToDisplayLabel(nextValue, {
+          mode,
+          timezone,
+          allowSeconds,
+          allowMilliseconds,
+          labelFormatter,
+        }) || nextValue;
+      previousValidValueRef.current = nextValue;
+      lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
+      setInputValue(canonicalLabel);
+      if (inputRef.current) {
+        inputRef.current.value = canonicalLabel;
+        inputRef.current.setCustomValidity("");
+      }
+      setAnnouncement(`Selected ${canonicalLabel}`);
+      onChange(nextValue);
+    },
+    [mode, timezone, allowSeconds, allowMilliseconds, labelFormatter, onChange],
+  );
+
   const handleChevronClick = useCallback(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
     (e) => {
       e.stopPropagation();
       if (disabled) return;
+      if (getIsCalendarOpen()) setIsCalendarOpen(false);
       if (shouldUseTray) {
         if (getIsTrayOpen()) closeTray();
         else openTray();
@@ -845,6 +1012,8 @@ const PreactDatefield = ({
     },
     [
       disabled,
+      getIsCalendarOpen,
+      setIsCalendarOpen,
       shouldUseTray,
       getIsTrayOpen,
       closeTray,
@@ -884,6 +1053,7 @@ const PreactDatefield = ({
 
   const handleRootElementClick = useCallback(() => {
     if (disabled) return;
+    if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
       openTray();
     } else {
@@ -893,7 +1063,15 @@ const PreactDatefield = ({
       setIsDropdownOpen(true);
       dropdownClosedExplicitlyRef.current = false;
     }
-  }, [disabled, shouldUseTray, openTray, focusInput, setIsDropdownOpen]);
+  }, [
+    disabled,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    shouldUseTray,
+    openTray,
+    focusInput,
+    setIsDropdownOpen,
+  ]);
 
   // When value changes externally, update the input display
   useEffect(() => {
@@ -1003,6 +1181,20 @@ const PreactDatefield = ({
             <span aria-hidden="true">&#x2715;</span>
           </button>
         ) : null}
+        {CalendarComponent ? (
+          <button
+            type="button"
+            disabled={disabled}
+            className={`PreactDatefield-calendarButton ${getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : ""}`}
+            aria-label="Open calendar"
+            aria-expanded={getIsCalendarOpen()}
+            aria-haspopup="dialog"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleCalendarToggle}
+          >
+            {renderCalendarIcon()}
+          </button>
+        ) : null}
         <button
           type="button"
           tabIndex={-1}
@@ -1019,26 +1211,81 @@ const PreactDatefield = ({
       </div>
 
       <Portal parent={portal} rootElementRef={rootElementRef}>
-        {shouldUseTray ? (
-          <TraySearchList
-            id={id}
-            isOpen={getIsTrayOpen()}
-            onClose={closeTray}
-            trayLabel={getTrayLabel() || ""}
-            theme={theme}
-            translations={listboxTranslations}
-            onInputChange={handleTrayInputChange}
-            initialInputValue={displayLabel}
-            onKeyDown={handleTrayKeyDown}
-            activeDescendantId={
-              activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : undefined
-            }
-          >
-            {optionsListbox}
-          </TraySearchList>
-        ) : (
-          optionsListbox
-        )}
+        <>
+          {shouldUseTray ? (
+            <TraySearchList
+              id={id}
+              isOpen={getIsTrayOpen()}
+              onClose={closeTray}
+              trayLabel={getTrayLabel() || ""}
+              theme={theme}
+              translations={listboxTranslations}
+              onInputChange={handleTrayInputChange}
+              initialInputValue={displayLabel}
+              onKeyDown={handleTrayKeyDown}
+              onOpenCalendar={CalendarComponent ? handleOpenCalendarFromTray : undefined}
+              activeDescendantId={
+                activeDescendantValue
+                  ? `${id}-option-${toHTMLId(activeDescendantValue)}`
+                  : undefined
+              }
+            >
+              {optionsListbox}
+            </TraySearchList>
+          ) : (
+            optionsListbox
+          )}
+          {CalendarComponent && getIsCalendarOpen() ? (
+            shouldUseTray ? (
+              // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled by PreactCalendar dialog
+              <div
+                ref={calendarPopperRef}
+                className={`PreactDatefield-modal PreactDatefield-calendarModal PreactDatefield--${theme}`}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) closeCalendar(true);
+                }}
+              >
+                <CalendarComponent
+                  id={id}
+                  mode={mode}
+                  value={value || ""}
+                  onChange={handleCalendarSelect}
+                  onClose={() => closeCalendar(true)}
+                  timeFavor={resolvedTimeFavor}
+                  timezone={timezone}
+                  locale={locale}
+                  firstDayOfWeek={firstDayOfWeek}
+                  allowSeconds={allowSeconds}
+                  minValue={minValue}
+                  maxValue={maxValue}
+                  bounds={bounds}
+                  theme={theme}
+                  autoFocus={true}
+                />
+              </div>
+            ) : (
+              <div ref={calendarPopperRef} className="PreactDatefield-calendarPopper">
+                <CalendarComponent
+                  id={id}
+                  mode={mode}
+                  value={value || ""}
+                  onChange={handleCalendarSelect}
+                  onClose={() => closeCalendar(true)}
+                  timeFavor={resolvedTimeFavor}
+                  timezone={timezone}
+                  locale={locale}
+                  firstDayOfWeek={firstDayOfWeek}
+                  allowSeconds={allowSeconds}
+                  minValue={minValue}
+                  maxValue={maxValue}
+                  bounds={bounds}
+                  theme={theme}
+                  autoFocus={true}
+                />
+              </div>
+            )
+          ) : null}
+        </>
       </Portal>
     </div>
   );
@@ -1051,4 +1298,5 @@ export {
   isoToDisplayLabel,
   validateDateInput,
 } from "./dateParser.js";
+export { PreactCalendar };
 export default PreactDatefield;

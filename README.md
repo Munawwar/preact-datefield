@@ -22,6 +22,7 @@ This project is not published to npm yet.
 - Min/max range constraints (`minValue`, `maxValue`, `bounds`)
 - Specific invalid-input feedback (`Invalid calendar date`, `Outside allowed date range`, DST gap)
 - Mobile tray mode with configurable `trayBreakpoint`
+- Built-in lightweight calendar & time picker (enabled by default, lazily mounted on open, zero extra dependencies)
 - Form-compatible hidden input support
 
 ## Local Usage (from repo)
@@ -83,7 +84,28 @@ function App() {
 | `rootElementProps` | `Record<string, any>` | `undefined` | Root div props |
 | `inputProps` | `Record<string, any>` | `undefined` | Input props |
 | `maxSuggestions` | `number` | `10` | Suggestion limit |
+| `showCalendar` | `boolean` | `true` | Show calendar picker toggle button (calendar DOM mounts lazily on open) |
+| `calendar` | `ComponentType` | `PreactCalendar` | Optional custom calendar component override |
+| `firstDayOfWeek` | `number` | locale default | First day of week (`0` Sun .. `6` Sat) for calendar |
 | `onBlur` | `(event: FocusEvent) => void` | `undefined` | Blur callback |
+
+## Calendar Picker (`PreactCalendar` / `preact-datefield/calendar`)
+
+The built-in zero-dependency calendar & time picker is enabled by default (`showCalendar={true}`) and lazily mounted only when opened — pass `showCalendar={false}` to hide it. Only a single CSS import (`preact-datefield/style.css`) is needed.
+
+You can also import `PreactCalendar` standalone (from `preact-datefield` or `preact-datefield/calendar`) for inline single-date or dual-month date-range selection (`selectionMode="range"`, `months={2}`, emitting `"YYYY-MM-DD/YYYY-MM-DD"`):
+
+```jsx
+import PreactCalendar from "preact-datefield/calendar";
+import "preact-datefield/calendar.css";
+
+<PreactCalendar
+  selectionMode="range"
+  months={2}
+  value={range}
+  onChange={setRange}
+/>;
+```
 
 ## Parser API
 

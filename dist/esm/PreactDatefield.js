@@ -2,13 +2,13 @@
 import { createPopper } from "@popperjs/core";
 import { createPortal } from "preact/compat";
 import {
-  useCallback as useCallback4,
-  useEffect as useEffect3,
-  useId,
+  useCallback as useCallback5,
+  useEffect as useEffect4,
+  useId as useId2,
   useLayoutEffect,
-  useMemo as useMemo3,
-  useRef as useRef4,
-  useState as useState4
+  useMemo as useMemo4,
+  useRef as useRef5,
+  useState as useState5
 } from "preact/hooks";
 
 // lib/OptionsListbox.jsx
@@ -263,20 +263,831 @@ var OptionsListbox = forwardRef(
 );
 var OptionsListbox_default = OptionsListbox;
 
+// lib/PreactCalendar.jsx
+import { useCallback as useCallback2, useEffect as useEffect2, useId, useMemo as useMemo2, useRef as useRef2, useState as useState2 } from "preact/hooks";
+
+// lib/calendarUtils.js
+var tzFormatterCache = /* @__PURE__ */ new Map();
+function pad(n, size = 2) {
+  return String(n).padStart(size, "0");
+}
+function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+function formatISODate(date) {
+  return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
+}
+function parseISODate(str) {
+  if (!str) return null;
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+  return { year, month, day };
+}
+function compareDates(a, b) {
+  if (a.year !== b.year) return a.year < b.year ? -1 : 1;
+  if (a.month !== b.month) return a.month < b.month ? -1 : 1;
+  if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+  return 0;
+}
+function addDays(date, deltaDays) {
+  const d = new Date(Date.UTC(date.year, date.month - 1, date.day + deltaDays));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+function addMonths(date, deltaMonths) {
+  const probe = new Date(Date.UTC(date.year, date.month - 1 + deltaMonths, 1));
+  const year = probe.getUTCFullYear();
+  const month = probe.getUTCMonth() + 1;
+  return { year, month, day: Math.min(date.day, daysInMonth(year, month)) };
+}
+function addYears(date, deltaYears) {
+  const year = date.year + deltaYears;
+  return { year, month: date.month, day: Math.min(date.day, daysInMonth(year, date.month)) };
+}
+function startOfWeek(date, firstDayOfWeek) {
+  const dow = new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
+  const offset = (dow - firstDayOfWeek + 7) % 7;
+  return addDays(date, -offset);
+}
+function endOfWeek(date, firstDayOfWeek) {
+  return addDays(startOfWeek(date, firstDayOfWeek), 6);
+}
+function getCalendarMonthGrid(year, month, firstDayOfWeek = 0) {
+  const normalizedStart = (firstDayOfWeek % 7 + 7) % 7;
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const leading = (firstDow - normalizedStart + 7) % 7;
+  const totalDays = daysInMonth(year, month);
+  const weekCount = Math.ceil((leading + totalDays) / 7);
+  const weeks = [];
+  let offset = 1 - leading;
+  for (let w = 0; w < weekCount; w += 1) {
+    const week = [];
+    for (let d = 0; d < 7; d += 1) {
+      const utc = new Date(Date.UTC(year, month - 1, offset));
+      const cy = utc.getUTCFullYear();
+      const cm = utc.getUTCMonth() + 1;
+      const cd = utc.getUTCDate();
+      week.push({
+        year: cy,
+        month: cm,
+        day: cd,
+        iso: formatISODate({ year: cy, month: cm, day: cd }),
+        inMonth: cy === year && cm === month
+      });
+      offset += 1;
+    }
+    weeks.push(week);
+  }
+  return weeks;
+}
+function getFirstDayOfWeek(locale) {
+  if (!locale || typeof Intl === "undefined" || typeof Intl.Locale !== "function") return 0;
+  try {
+    const loc = new Intl.Locale(locale);
+    const info = typeof loc.getWeekInfo === "function" ? loc.getWeekInfo() : loc.weekInfo;
+    if (info && typeof info.firstDay === "number") {
+      return info.firstDay % 7;
+    }
+  } catch (_error) {
+  }
+  return 0;
+}
+function getLocalizedWeekdays(locale, firstDayOfWeek) {
+  const shortFmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const longFmt = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
+  const out = [];
+  for (let i = 0; i < 7; i += 1) {
+    const dayIndex = (firstDayOfWeek + i) % 7;
+    const sample = new Date(Date.UTC(2024, 0, 7 + dayIndex));
+    out.push({ short: shortFmt.format(sample), long: longFmt.format(sample) });
+  }
+  return out;
+}
+function getLocalizedMonths(locale) {
+  const fmt = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  const out = [];
+  for (let m = 0; m < 12; m += 1) {
+    out.push(fmt.format(new Date(Date.UTC(2024, m, 15))));
+  }
+  return out;
+}
+function getLocalizedMonthLabel(year, month, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(year, month - 1, 15)));
+}
+function getLocalizedDayAriaLabel(date, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(date.year, date.month - 1, date.day)));
+}
+function getTzFormatter(timezone) {
+  let fmt = tzFormatterCache.get(timezone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+    tzFormatterCache.set(timezone, fmt);
+  }
+  return fmt;
+}
+function getZonedParts(epochMs, timezone) {
+  const parts = {};
+  for (const part of getTzFormatter(timezone).formatToParts(new Date(epochMs))) {
+    if (part.type === "year" || part.type === "month" || part.type === "day" || part.type === "hour" || part.type === "minute" || part.type === "second") {
+      parts[part.type] = Number(part.value);
+    }
+  }
+  return {
+    year: parts.year || 0,
+    month: parts.month || 1,
+    day: parts.day || 1,
+    hour: parts.hour || 0,
+    minute: parts.minute || 0,
+    second: parts.second || 0
+  };
+}
+function getTodayInTimezone(timezone, now = /* @__PURE__ */ new Date()) {
+  try {
+    const p = getZonedParts(now.getTime(), timezone);
+    return { year: p.year, month: p.month, day: p.day };
+  } catch (_error) {
+    return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
+  }
+}
+function isoToCalendarParts(value, mode, timezone) {
+  if (!value) return null;
+  if (mode === "date") {
+    const parsed = parseISODate(value);
+    if (!parsed) return null;
+    return { ...parsed, hour: 0, minute: 0, second: 0 };
+  }
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) {
+    const parsed = parseISODate(value);
+    if (!parsed) return null;
+    return { ...parsed, hour: 0, minute: 0, second: 0 };
+  }
+  try {
+    return getZonedParts(ms, timezone);
+  } catch (_error) {
+    const d = new Date(ms);
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hour: d.getUTCHours(),
+      minute: d.getUTCMinutes(),
+      second: d.getUTCSeconds()
+    };
+  }
+}
+function calendarPartsToUTCISO(parts, timezone, millisecond = 0) {
+  try {
+    const desiredAsUTC = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+      0
+    );
+    let guess = desiredAsUTC;
+    for (let i = 0; i < 3; i += 1) {
+      const baseMs = Math.trunc(guess / 1e3) * 1e3;
+      const z = getZonedParts(baseMs, timezone);
+      const offsetMs = Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute, z.second) - baseMs;
+      const next = desiredAsUTC - offsetMs;
+      if (next === guess) break;
+      guess = next;
+    }
+    const finalEpoch = guess + millisecond;
+    const check = getZonedParts(finalEpoch, timezone);
+    if (check.year !== parts.year || check.month !== parts.month || check.day !== parts.day || check.hour !== parts.hour || check.minute !== parts.minute || check.second !== parts.second) {
+      return { iso: null, dstGap: true };
+    }
+    return { iso: new Date(finalEpoch).toISOString(), dstGap: false };
+  } catch (_error) {
+    return {
+      iso: new Date(
+        Date.UTC(
+          parts.year,
+          parts.month - 1,
+          parts.day,
+          parts.hour,
+          parts.minute,
+          parts.second,
+          millisecond
+        )
+      ).toISOString(),
+      dstGap: false
+    };
+  }
+}
+function isCalendarDateAllowed(date, opts) {
+  const { minDate, maxDate, bounds, mode, minValue, maxValue, timezone } = opts;
+  if (mode === "date") {
+    if (minDate) {
+      const cmp = compareDates(date, minDate);
+      if (bounds === "exclusive" ? cmp <= 0 : cmp < 0) return false;
+    }
+    if (maxDate) {
+      const cmp = compareDates(date, maxDate);
+      if (bounds === "exclusive" ? cmp >= 0 : cmp > 0) return false;
+    }
+    return true;
+  }
+  const minMs = minValue ? Date.parse(minValue) : Number.NaN;
+  const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
+  if (Number.isNaN(minMs) && Number.isNaN(maxMs)) return true;
+  const dayStart = calendarPartsToUTCISO({ ...date, hour: 0, minute: 0, second: 0 }, timezone, 0).iso || calendarPartsToUTCISO({ ...date, hour: 1, minute: 0, second: 0 }, timezone, 0).iso;
+  const dayEnd = calendarPartsToUTCISO(
+    { ...date, hour: 23, minute: 59, second: 59 },
+    timezone,
+    999
+  ).iso;
+  const startMs = dayStart ? Date.parse(dayStart) : Number.NaN;
+  const endMs = dayEnd ? Date.parse(dayEnd) : Number.NaN;
+  if (!Number.isNaN(minMs) && !Number.isNaN(endMs)) {
+    if (bounds === "exclusive" ? endMs <= minMs : endMs < minMs) return false;
+  }
+  if (!Number.isNaN(maxMs) && !Number.isNaN(startMs)) {
+    if (bounds === "exclusive" ? startMs >= maxMs : startMs > maxMs) return false;
+  }
+  return true;
+}
+
+// lib/PreactCalendar.jsx
+import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "preact/jsx-runtime";
+var HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+var SIXTY_UNITS = Array.from({ length: 60 }, (_, i) => i);
+function parseRangeValue(value) {
+  if (!value) return { start: null, end: null };
+  const [rawStart, rawEnd] = value.split("/");
+  return {
+    start: parseISODate(rawStart || ""),
+    end: parseISODate(rawEnd || "")
+  };
+}
+function PreactCalendar({
+  id: idProp,
+  className = "",
+  mode = "date",
+  selectionMode = "single",
+  value = "",
+  onChange,
+  onClose,
+  timeFavor = "start",
+  timezone: timezoneProp,
+  locale: localeProp,
+  firstDayOfWeek: firstDayProp,
+  allowSeconds = false,
+  minValue,
+  maxValue,
+  bounds = "inclusive",
+  months: monthsProp = 1,
+  theme = "system",
+  autoFocus = false,
+  now
+}) {
+  const autoId = useId();
+  const id = idProp || autoId;
+  const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
+  const firstDayOfWeek = firstDayProp ?? getFirstDayOfWeek(locale);
+  const monthCount = monthsProp >= 2 ? 2 : 1;
+  const today = useMemo2(() => getTodayInTimezone(timezone, now), [timezone, now]);
+  const parsedSingle = useMemo2(
+    () => selectionMode === "single" ? isoToCalendarParts(value, mode, timezone) : null,
+    [selectionMode, value, mode, timezone]
+  );
+  const parsedRange = useMemo2(
+    () => selectionMode === "range" ? parseRangeValue(value) : { start: null, end: null },
+    [selectionMode, value]
+  );
+  const initialAnchor = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : parsedRange.start || today;
+  const [viewMonth, setViewMonth] = useState2(() => ({
+    year: initialAnchor.year,
+    month: initialAnchor.month
+  }));
+  const [focusedDate, setFocusedDate] = useState2(
+    /** @type {PlainDate} */
+    initialAnchor
+  );
+  const [pendingRangeStart, setPendingRangeStart] = useState2(
+    /** @type {PlainDate | null} */
+    null
+  );
+  const [hoveredDate, setHoveredDate] = useState2(
+    /** @type {PlainDate | null} */
+    null
+  );
+  const [announcement, setAnnouncement] = useState2("");
+  const [timeError, setTimeError] = useState2("");
+  const defaultHour = timeFavor === "end" ? 23 : 0;
+  const defaultMinute = timeFavor === "end" ? 59 : 0;
+  const defaultSecond = timeFavor === "end" ? 59 : 0;
+  const [timeParts, setTimeParts] = useState2(() => ({
+    hour: parsedSingle ? parsedSingle.hour : defaultHour,
+    minute: parsedSingle ? parsedSingle.minute : defaultMinute,
+    second: parsedSingle ? parsedSingle.second : defaultSecond
+  }));
+  useEffect2(() => {
+    if (selectionMode === "single" && parsedSingle) {
+      setTimeParts({
+        hour: parsedSingle.hour,
+        minute: parsedSingle.minute,
+        second: parsedSingle.second
+      });
+      setFocusedDate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day });
+      setViewMonth({ year: parsedSingle.year, month: parsedSingle.month });
+      setTimeError("");
+    }
+  }, [selectionMode, parsedSingle]);
+  const dayButtonRefs = useRef2(
+    /** @type {Map<string, HTMLButtonElement>} */
+    /* @__PURE__ */ new Map()
+  );
+  const shouldFocusGridRef = useRef2(autoFocus);
+  useEffect2(() => {
+    if (!shouldFocusGridRef.current) return;
+    shouldFocusGridRef.current = false;
+    const btn = dayButtonRefs.current.get(formatISODate(focusedDate));
+    btn?.focus({ preventScroll: true });
+  }, [focusedDate]);
+  const minDate = useMemo2(
+    () => minValue ? isoToCalendarParts(minValue, mode, timezone) : null,
+    [minValue, mode, timezone]
+  );
+  const maxDate = useMemo2(
+    () => maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null,
+    [maxValue, mode, timezone]
+  );
+  const isDateDisabled = useCallback2(
+    /** @param {PlainDate} date */
+    (date) => !isCalendarDateAllowed(date, {
+      minDate,
+      maxDate,
+      bounds,
+      mode,
+      minValue,
+      maxValue,
+      timezone
+    }),
+    [minDate, maxDate, bounds, mode, minValue, maxValue, timezone]
+  );
+  const weekdays = useMemo2(
+    () => getLocalizedWeekdays(locale, firstDayOfWeek),
+    [locale, firstDayOfWeek]
+  );
+  const monthNames = useMemo2(() => getLocalizedMonths(locale), [locale]);
+  const yearOptions = useMemo2(() => {
+    const minY = minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100;
+    const maxY = maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20;
+    const start = Math.min(minY, viewMonth.year);
+    const end = Math.max(maxY, viewMonth.year);
+    const list = [];
+    for (let y = start; y <= end; y += 1) list.push(y);
+    return list;
+  }, [minDate, maxDate, today.year, viewMonth.year]);
+  const displayedMonths = useMemo2(() => {
+    const out = [];
+    for (let offset = 0; offset < monthCount; offset += 1) {
+      const m = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, offset);
+      out.push({
+        offset,
+        year: m.year,
+        month: m.month,
+        label: getLocalizedMonthLabel(m.year, m.month, locale),
+        weeks: getCalendarMonthGrid(m.year, m.month, firstDayOfWeek)
+      });
+    }
+    return out;
+  }, [viewMonth, monthCount, locale, firstDayOfWeek]);
+  const moveFocusTo = useCallback2(
+    /** @param {PlainDate} target */
+    (target) => {
+      shouldFocusGridRef.current = true;
+      setFocusedDate(target);
+      const firstVisible = viewMonth.year * 12 + (viewMonth.month - 1);
+      const lastVisible = firstVisible + monthCount - 1;
+      const targetIndex = target.year * 12 + (target.month - 1);
+      if (targetIndex < firstVisible || targetIndex > lastVisible) {
+        setViewMonth({ year: target.year, month: target.month });
+        setAnnouncement(getLocalizedMonthLabel(target.year, target.month, locale));
+      }
+    },
+    [viewMonth, monthCount, locale]
+  );
+  const shiftViewMonth = useCallback2(
+    /** @param {number} deltaMonths */
+    (deltaMonths) => {
+      const next = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, deltaMonths);
+      setViewMonth({ year: next.year, month: next.month });
+      setFocusedDate((prev) => addMonths(prev, deltaMonths));
+      setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
+    },
+    [viewMonth, locale]
+  );
+  const commitDateTime = useCallback2(
+    /**
+     * @param {PlainDate} date
+     * @param {{ hour: number, minute: number, second: number }} time
+     */
+    (date, time) => {
+      const millisecond = timeFavor === "end" && time.hour === 23 && time.minute === 59 && time.second === 59 ? 999 : 0;
+      const resolved = calendarPartsToUTCISO({ ...date, ...time }, timezone, millisecond);
+      if (!resolved.iso) {
+        setTimeError(
+          resolved.dstGap ? `Invalid time (skipped for daylight saving in ${timezone})` : "Invalid time"
+        );
+        return false;
+      }
+      const ms = Date.parse(resolved.iso);
+      const minMs = minValue ? Date.parse(minValue) : Number.NaN;
+      const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
+      if (!Number.isNaN(minMs) && (bounds === "exclusive" ? ms <= minMs : ms < minMs) || !Number.isNaN(maxMs) && (bounds === "exclusive" ? ms >= maxMs : ms > maxMs)) {
+        setTimeError("Outside allowed date range");
+        return false;
+      }
+      setTimeError("");
+      onChange(resolved.iso);
+      return true;
+    },
+    [timeFavor, timezone, minValue, maxValue, bounds, onChange]
+  );
+  const handleSelectDay = useCallback2(
+    /** @param {PlainDate} date */
+    (date) => {
+      if (isDateDisabled(date)) return;
+      setFocusedDate(date);
+      if (selectionMode === "range") {
+        if (!pendingRangeStart) {
+          setPendingRangeStart(date);
+          setAnnouncement(
+            `Start date ${getLocalizedDayAriaLabel(date, locale)} selected. Choose an end date.`
+          );
+          return;
+        }
+        const [start, end] = compareDates(pendingRangeStart, date) <= 0 ? [pendingRangeStart, date] : [date, pendingRangeStart];
+        setPendingRangeStart(null);
+        setHoveredDate(null);
+        const rangeIso = `${formatISODate(start)}/${formatISODate(end)}`;
+        setAnnouncement(
+          `Range selected: ${getLocalizedDayAriaLabel(start, locale)} to ${getLocalizedDayAriaLabel(end, locale)}`
+        );
+        onChange(rangeIso);
+        onClose?.();
+        return;
+      }
+      if (mode === "date") {
+        onChange(formatISODate(date));
+        onClose?.();
+        return;
+      }
+      commitDateTime(date, timeParts);
+    },
+    [
+      isDateDisabled,
+      selectionMode,
+      pendingRangeStart,
+      locale,
+      mode,
+      onChange,
+      onClose,
+      commitDateTime,
+      timeParts
+    ]
+  );
+  const handleGridKeyDown = useCallback2(
+    /** @param {import("preact/compat").KeyboardEvent<HTMLElement>} e */
+    (e) => {
+      let next = null;
+      if (e.key === "ArrowLeft") next = addDays(focusedDate, -1);
+      else if (e.key === "ArrowRight") next = addDays(focusedDate, 1);
+      else if (e.key === "ArrowUp") next = addDays(focusedDate, -7);
+      else if (e.key === "ArrowDown") next = addDays(focusedDate, 7);
+      else if (e.key === "Home") next = startOfWeek(focusedDate, firstDayOfWeek);
+      else if (e.key === "End") next = endOfWeek(focusedDate, firstDayOfWeek);
+      else if (e.key === "PageUp") {
+        next = e.shiftKey ? addYears(focusedDate, -1) : addMonths(focusedDate, -1);
+      } else if (e.key === "PageDown") {
+        next = e.shiftKey ? addYears(focusedDate, 1) : addMonths(focusedDate, 1);
+      }
+      if (next) {
+        e.preventDefault();
+        moveFocusTo(next);
+      }
+    },
+    [focusedDate, firstDayOfWeek, moveFocusTo]
+  );
+  const updateTime = useCallback2(
+    /** @param {{ hour: number, minute: number, second: number }} nextTime */
+    (nextTime) => {
+      setTimeParts(nextTime);
+      const targetDate = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : focusedDate;
+      if (!isDateDisabled(targetDate)) {
+        commitDateTime(targetDate, nextTime);
+      }
+    },
+    [parsedSingle, focusedDate, isDateDisabled, commitDateTime]
+  );
+  const activeRange = useMemo2(() => {
+    if (selectionMode !== "range") return { start: null, end: null };
+    if (pendingRangeStart) {
+      const previewEnd = hoveredDate || focusedDate;
+      if (previewEnd) {
+        return compareDates(pendingRangeStart, previewEnd) <= 0 ? { start: pendingRangeStart, end: previewEnd } : { start: previewEnd, end: pendingRangeStart };
+      }
+      return { start: pendingRangeStart, end: pendingRangeStart };
+    }
+    return parsedRange;
+  }, [selectionMode, pendingRangeStart, hoveredDate, focusedDate, parsedRange]);
+  const focusedIso = formatISODate(focusedDate);
+  const todayIso = formatISODate(today);
+  const selectedSingleIso = parsedSingle ? formatISODate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day }) : "";
+  const isTodayDisabled = isDateDisabled(today);
+  const hour12 = timeParts.hour % 12 || 12;
+  const isPM = timeParts.hour >= 12;
+  return /* @__PURE__ */ jsxs2(
+    "div",
+    {
+      id: `${id}-calendar`,
+      className: ["PreactCalendar", `PreactDatefield--${theme}`, className].filter(Boolean).join(" "),
+      role: "dialog",
+      "aria-label": "Calendar",
+      onKeyDown: (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onClose?.();
+        }
+      },
+      children: [
+        /* @__PURE__ */ jsx2("div", { className: "PreactDatefield-srOnly", "aria-live": "polite", "aria-atomic": "true", children: announcement }),
+        /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-header", children: [
+          /* @__PURE__ */ jsx2(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-navButton",
+              "aria-label": "Previous month",
+              onClick: () => shiftViewMonth(-1),
+              children: "\u2039"
+            }
+          ),
+          /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-selectors", children: [
+            /* @__PURE__ */ jsx2(
+              "select",
+              {
+                className: "PreactCalendar-select",
+                "aria-label": "Month",
+                value: viewMonth.month,
+                onChange: (e) => {
+                  const nextMonth = Number(e.currentTarget.value);
+                  setViewMonth((v) => ({ ...v, month: nextMonth }));
+                  setFocusedDate((d) => ({
+                    year: viewMonth.year,
+                    month: nextMonth,
+                    day: Math.min(d.day, new Date(Date.UTC(viewMonth.year, nextMonth, 0)).getUTCDate())
+                  }));
+                },
+                children: monthNames.map((name, idx) => /* @__PURE__ */ jsx2("option", { value: idx + 1, children: name }, name))
+              }
+            ),
+            /* @__PURE__ */ jsx2(
+              "select",
+              {
+                className: "PreactCalendar-select",
+                "aria-label": "Year",
+                value: viewMonth.year,
+                onChange: (e) => {
+                  const nextYear = Number(e.currentTarget.value);
+                  setViewMonth((v) => ({ ...v, year: nextYear }));
+                  setFocusedDate((d) => ({
+                    year: nextYear,
+                    month: viewMonth.month,
+                    day: Math.min(d.day, new Date(Date.UTC(nextYear, viewMonth.month, 0)).getUTCDate())
+                  }));
+                },
+                children: yearOptions.map((y) => /* @__PURE__ */ jsx2("option", { value: y, children: y }, y))
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsx2(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-navButton",
+              "aria-label": "Next month",
+              onClick: () => shiftViewMonth(1),
+              children: "\u203A"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsx2(
+          "div",
+          {
+            className: `PreactCalendar-months ${monthCount > 1 ? "PreactCalendar-months--multi" : ""}`,
+            children: displayedMonths.map((monthObj) => {
+              const headingId = `${id}-calendar-heading-${monthObj.offset}`;
+              return /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-month", children: [
+                monthCount > 1 ? /* @__PURE__ */ jsx2("div", { id: headingId, className: "PreactCalendar-monthHeading", children: monthObj.label }) : /* @__PURE__ */ jsx2("div", { id: headingId, className: "PreactDatefield-srOnly", children: monthObj.label }),
+                /* @__PURE__ */ jsxs2(
+                  "table",
+                  {
+                    className: "PreactCalendar-grid",
+                    role: "grid",
+                    "aria-labelledby": headingId,
+                    onKeyDown: handleGridKeyDown,
+                    children: [
+                      /* @__PURE__ */ jsx2("thead", { children: /* @__PURE__ */ jsx2("tr", { children: weekdays.map((wd) => /* @__PURE__ */ jsx2(
+                        "th",
+                        {
+                          scope: "col",
+                          abbr: wd.long,
+                          className: "PreactCalendar-weekday",
+                          children: wd.short
+                        },
+                        wd.long
+                      )) }) }),
+                      /* @__PURE__ */ jsx2("tbody", { children: monthObj.weeks.map((week, wIdx) => /* @__PURE__ */ jsx2("tr", { children: week.map((cell) => {
+                        const disabled = isDateDisabled(cell);
+                        const isToday = cell.iso === todayIso;
+                        const isFocused = cell.inMonth && cell.iso === focusedIso;
+                        const isSingleSelected = selectionMode === "single" && cell.iso === selectedSingleIso;
+                        const isRangeStart = selectionMode === "range" && activeRange.start !== null && cell.iso === formatISODate(activeRange.start);
+                        const isRangeEnd = selectionMode === "range" && activeRange.end !== null && cell.iso === formatISODate(activeRange.end);
+                        const isInRange = selectionMode === "range" && activeRange.start !== null && activeRange.end !== null && compareDates(cell, activeRange.start) > 0 && compareDates(cell, activeRange.end) < 0;
+                        const isSelected = isSingleSelected || isRangeStart || isRangeEnd;
+                        const classes = [
+                          "PreactCalendar-day",
+                          !cell.inMonth ? "PreactCalendar-day--outside" : "",
+                          isToday ? "PreactCalendar-day--today" : "",
+                          isSelected ? "PreactCalendar-day--selected" : "",
+                          isRangeStart ? "PreactCalendar-day--rangeStart" : "",
+                          isRangeEnd ? "PreactCalendar-day--rangeEnd" : "",
+                          isInRange ? "PreactCalendar-day--inRange" : "",
+                          disabled ? "PreactCalendar-day--disabled" : ""
+                        ].filter(Boolean).join(" ");
+                        return /* @__PURE__ */ jsx2("td", { className: "PreactCalendar-cell", children: /* @__PURE__ */ jsx2(
+                          "button",
+                          {
+                            type: "button",
+                            ref: (el) => {
+                              if (cell.inMonth) {
+                                if (el) dayButtonRefs.current.set(cell.iso, el);
+                                else dayButtonRefs.current.delete(cell.iso);
+                              }
+                            },
+                            className: classes,
+                            tabIndex: isFocused ? 0 : -1,
+                            disabled,
+                            "aria-label": getLocalizedDayAriaLabel(cell, locale),
+                            "aria-current": isToday ? "date" : void 0,
+                            "aria-pressed": isSelected ? "true" : "false",
+                            "data-date": cell.iso,
+                            onClick: () => handleSelectDay(cell),
+                            onMouseEnter: () => {
+                              if (selectionMode === "range" && pendingRangeStart && !disabled) {
+                                setHoveredDate(cell);
+                              }
+                            },
+                            children: cell.day
+                          }
+                        ) }, cell.iso);
+                      }) }, `${monthObj.year}-${monthObj.month}-w${wIdx}`)) })
+                    ]
+                  }
+                )
+              ] }, monthObj.offset);
+            })
+          }
+        ),
+        mode === "datetime" && selectionMode === "single" ? /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-timeSection", children: [
+          /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-timeRow", children: [
+            /* @__PURE__ */ jsx2("span", { className: "PreactCalendar-timeLabel", children: "Time" }),
+            /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-timeControls", children: [
+              /* @__PURE__ */ jsx2(
+                "select",
+                {
+                  className: "PreactCalendar-timeSelect",
+                  "aria-label": "Hour",
+                  value: hour12,
+                  onChange: (e) => {
+                    const h12 = Number(e.currentTarget.value);
+                    const h24 = isPM ? h12 % 12 + 12 : h12 % 12;
+                    updateTime({ ...timeParts, hour: h24 });
+                  },
+                  children: HOURS_12.map((h) => /* @__PURE__ */ jsx2("option", { value: h, children: String(h).padStart(2, "0") }, h))
+                }
+              ),
+              /* @__PURE__ */ jsx2("span", { className: "PreactCalendar-timeColon", "aria-hidden": "true", children: ":" }),
+              /* @__PURE__ */ jsx2(
+                "select",
+                {
+                  className: "PreactCalendar-timeSelect",
+                  "aria-label": "Minute",
+                  value: timeParts.minute,
+                  onChange: (e) => {
+                    updateTime({ ...timeParts, minute: Number(e.currentTarget.value) });
+                  },
+                  children: SIXTY_UNITS.map((m) => /* @__PURE__ */ jsx2("option", { value: m, children: String(m).padStart(2, "0") }, m))
+                }
+              ),
+              allowSeconds ? /* @__PURE__ */ jsxs2(Fragment, { children: [
+                /* @__PURE__ */ jsx2("span", { className: "PreactCalendar-timeColon", "aria-hidden": "true", children: ":" }),
+                /* @__PURE__ */ jsx2(
+                  "select",
+                  {
+                    className: "PreactCalendar-timeSelect",
+                    "aria-label": "Second",
+                    value: timeParts.second,
+                    onChange: (e) => {
+                      updateTime({ ...timeParts, second: Number(e.currentTarget.value) });
+                    },
+                    children: SIXTY_UNITS.map((s) => /* @__PURE__ */ jsx2("option", { value: s, children: String(s).padStart(2, "0") }, s))
+                  }
+                )
+              ] }) : null,
+              /* @__PURE__ */ jsx2(
+                "button",
+                {
+                  type: "button",
+                  className: "PreactCalendar-meridiemButton",
+                  "aria-label": `Switch to ${isPM ? "AM" : "PM"}`,
+                  onClick: () => {
+                    const nextHour = isPM ? timeParts.hour - 12 : timeParts.hour + 12;
+                    updateTime({ ...timeParts, hour: nextHour });
+                  },
+                  children: isPM ? "PM" : "AM"
+                }
+              )
+            ] })
+          ] }),
+          timeError ? /* @__PURE__ */ jsx2("div", { className: "PreactCalendar-timeError", role: "alert", children: timeError }) : null
+        ] }) : null,
+        /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-footer", children: [
+          /* @__PURE__ */ jsx2(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-footerButton",
+              disabled: isTodayDisabled,
+              onClick: () => {
+                setViewMonth({ year: today.year, month: today.month });
+                handleSelectDay(today);
+              },
+              children: "Today"
+            }
+          ),
+          mode === "datetime" && onClose ? /* @__PURE__ */ jsx2(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-footerButton PreactCalendar-footerButton--primary",
+              onClick: () => onClose(),
+              children: "Done"
+            }
+          ) : null
+        ] })
+      ]
+    }
+  );
+}
+
 // lib/TraySearchList.jsx
-import { useCallback as useCallback3, useEffect as useEffect2, useRef as useRef3, useState as useState3 } from "preact/hooks";
+import { useCallback as useCallback4, useEffect as useEffect3, useRef as useRef4, useState as useState4 } from "preact/hooks";
 
 // lib/hooks.js
-import { useCallback as useCallback2, useMemo as useMemo2, useRef as useRef2, useState as useState2 } from "preact/hooks";
+import { useCallback as useCallback3, useMemo as useMemo3, useRef as useRef3, useState as useState3 } from "preact/hooks";
 function useLive(initialValue) {
-  const [refreshValue, forceRefresh] = useState2(0);
-  const ref = useRef2(initialValue);
+  const [refreshValue, forceRefresh] = useState3(0);
+  const ref = useRef3(initialValue);
   let hasValueChanged = false;
-  const getValue = useMemo2(() => {
+  const getValue = useMemo3(() => {
     hasValueChanged = true;
     return () => ref.current;
   }, [refreshValue]);
-  const setValue = useCallback2(
+  const setValue = useCallback3(
     /** @param {T} value */
     (value) => {
       if (value !== ref.current) {
@@ -310,7 +1121,7 @@ function subscribeToVirtualKeyboard({ visibleCallback, heightCallback }) {
 }
 
 // lib/TraySearchList.jsx
-import { jsx as jsx2, jsxs as jsxs2 } from "preact/jsx-runtime";
+import { jsx as jsx3, jsxs as jsxs3 } from "preact/jsx-runtime";
 var TraySearchList = ({
   id,
   isOpen,
@@ -321,33 +1132,34 @@ var TraySearchList = ({
   onInputChange,
   initialInputValue = "",
   onKeyDown,
+  onOpenCalendar,
   activeDescendantId,
   children
 }) => {
-  const [trayInputValue, setTrayInputValue] = useState3("");
-  const [virtualKeyboardHeight, setVirtualKeyboardHeight] = useState3(0);
-  const trayInputRef = useRef3(
+  const [trayInputValue, setTrayInputValue] = useState4("");
+  const [virtualKeyboardHeight, setVirtualKeyboardHeight] = useState4(0);
+  const trayInputRef = useRef4(
     /** @type {HTMLInputElement | null} */
     null
   );
-  const trayModalRef = useRef3(
+  const trayModalRef = useRef4(
     /** @type {HTMLDivElement | null} */
     null
   );
-  const initialInputValueRef = useRef3(initialInputValue);
+  const initialInputValueRef = useRef4(initialInputValue);
   initialInputValueRef.current = initialInputValue;
-  const originalOverflowRef = useRef3("");
-  const virtualKeyboardHeightAdjustSubscription = useRef3(
+  const originalOverflowRef = useRef4("");
+  const virtualKeyboardHeightAdjustSubscription = useRef4(
     /** @type {function | null} */
     null
   );
-  const virtualKeyboardExplicitlyClosedRef = useRef3(false);
-  const isMountRef = useRef3(true);
-  const readonlyResetTimeoutRef = useRef3(
+  const virtualKeyboardExplicitlyClosedRef = useRef4(false);
+  const isMountRef = useRef4(true);
+  const readonlyResetTimeoutRef = useRef4(
     /** @type {ReturnType<typeof setTimeout> | null} */
     null
   );
-  const handleTrayInputChange = useCallback3(
+  const handleTrayInputChange = useCallback4(
     /**
      * @param {import('preact/compat').ChangeEvent<HTMLInputElement>} e
      */
@@ -358,7 +1170,7 @@ var TraySearchList = ({
     },
     [onInputChange]
   );
-  const preventKeyboardReopenOnOptionTap = useCallback3(() => {
+  const preventKeyboardReopenOnOptionTap = useCallback4(() => {
     const input = trayInputRef.current;
     if (!input) return;
     const shouldTemporarilyDisableInput = virtualKeyboardExplicitlyClosedRef.current === true && document.activeElement === input;
@@ -372,7 +1184,7 @@ var TraySearchList = ({
       readonlyResetTimeoutRef.current = null;
     }, 10);
   }, []);
-  useEffect2(() => {
+  useEffect3(() => {
     if (isMountRef.current) {
       isMountRef.current = false;
       if (!isOpen) return;
@@ -421,7 +1233,7 @@ var TraySearchList = ({
   return (
     // I couldn't use native <dialog> element because trying to focus input right
     // after dialog.close() doesn't seem to work on Chrome (Android).
-    /* @__PURE__ */ jsx2(
+    /* @__PURE__ */ jsx3(
       "div",
       {
         ref: trayModalRef,
@@ -441,9 +1253,9 @@ var TraySearchList = ({
         "aria-modal": "true",
         "aria-labelledby": trayLabel ? `${id}-tray-label` : void 0,
         tabIndex: -1,
-        children: /* @__PURE__ */ jsxs2("div", { className: `PreactDatefield-tray ${`PreactDatefield--${theme}`}`, children: [
-          /* @__PURE__ */ jsxs2("div", { className: "PreactDatefield-trayHeader", children: [
-            trayLabel && /* @__PURE__ */ jsx2(
+        children: /* @__PURE__ */ jsxs3("div", { className: `PreactDatefield-tray ${`PreactDatefield--${theme}`}`, children: [
+          /* @__PURE__ */ jsxs3("div", { className: "PreactDatefield-trayHeader", children: [
+            trayLabel && /* @__PURE__ */ jsx3(
               "label",
               {
                 id: `${id}-tray-label`,
@@ -452,33 +1264,64 @@ var TraySearchList = ({
                 children: trayLabel
               }
             ),
-            /* @__PURE__ */ jsx2(
-              "input",
+            /* @__PURE__ */ jsxs3(
+              "div",
               {
-                id: `${id}-tray-input`,
-                ref: trayInputRef,
-                type: "text",
-                value: trayInputValue,
-                placeholder: translations.searchPlaceholder,
-                onChange: handleTrayInputChange,
-                onKeyDown: (e) => {
-                  onKeyDown?.(e);
-                  if (e.key === "Escape" && !e.defaultPrevented) {
-                    onClose();
-                  }
-                },
-                className: `PreactDatefield-trayInput ${!trayLabel ? "PreactDatefield-trayInput--noLabel" : ""}`,
-                role: "combobox",
-                "aria-expanded": "true",
-                "aria-haspopup": "listbox",
-                "aria-controls": `${id}-options-listbox`,
-                "aria-activedescendant": activeDescendantId || void 0,
-                "aria-label": trayLabel || translations.searchPlaceholder,
-                autoComplete: "off"
+                className: `PreactDatefield-trayInputWrap ${!trayLabel ? "PreactDatefield-trayInputWrap--noLabel" : ""}`,
+                children: [
+                  /* @__PURE__ */ jsx3(
+                    "input",
+                    {
+                      id: `${id}-tray-input`,
+                      ref: trayInputRef,
+                      type: "text",
+                      value: trayInputValue,
+                      placeholder: translations.searchPlaceholder,
+                      onChange: handleTrayInputChange,
+                      onKeyDown: (e) => {
+                        onKeyDown?.(e);
+                        if (e.key === "Escape" && !e.defaultPrevented) {
+                          onClose();
+                        }
+                      },
+                      className: "PreactDatefield-trayInput",
+                      role: "combobox",
+                      "aria-expanded": "true",
+                      "aria-haspopup": "listbox",
+                      "aria-controls": `${id}-options-listbox`,
+                      "aria-activedescendant": activeDescendantId || void 0,
+                      "aria-label": trayLabel || translations.searchPlaceholder,
+                      autoComplete: "off"
+                    }
+                  ),
+                  onOpenCalendar ? /* @__PURE__ */ jsx3(
+                    "button",
+                    {
+                      type: "button",
+                      className: "PreactDatefield-calendarButton PreactDatefield-trayCalendarButton",
+                      "aria-label": "Open calendar",
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        onOpenCalendar();
+                      },
+                      children: /* @__PURE__ */ jsx3(
+                        "svg",
+                        {
+                          className: "PreactDatefield-calendarIcon",
+                          viewBox: "0 0 24 24",
+                          width: "18",
+                          height: "18",
+                          "aria-hidden": "true",
+                          children: /* @__PURE__ */ jsx3("path", { d: "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" })
+                        }
+                      )
+                    }
+                  ) : null
+                ]
               }
             )
           ] }),
-          /* @__PURE__ */ jsx2(
+          /* @__PURE__ */ jsx3(
             "div",
             {
               onMouseDownCapture: preventKeyboardReopenOnOptionTap,
@@ -486,7 +1329,7 @@ var TraySearchList = ({
               children
             }
           ),
-          virtualKeyboardHeight > 0 && /* @__PURE__ */ jsx2(
+          virtualKeyboardHeight > 0 && /* @__PURE__ */ jsx3(
             "div",
             {
               className: "PreactDatefield-virtualKeyboardSpacer",
@@ -586,7 +1429,7 @@ function toDayNumber(token) {
   if (Number.isNaN(day) || day < 1 || day > 31) return null;
   return day;
 }
-function pad(value, size = 2) {
+function pad2(value, size = 2) {
   return String(value).padStart(size, "0");
 }
 function isValidDate(year, month, day) {
@@ -594,7 +1437,7 @@ function isValidDate(year, month, day) {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
-function daysInMonth(year, month) {
+function daysInMonth2(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 function monthMatches(token) {
@@ -859,7 +1702,7 @@ function buildYearOnlyDate(timeFavor) {
 }
 function getCalendarDateInTimeZone(date, timezone) {
   try {
-    const parts = getZonedParts(date.getTime(), timezone);
+    const parts = getZonedParts2(date.getTime(), timezone);
     if (parts.year && parts.month && parts.day) {
       const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
       return { year: parts.year, month: parts.month, day: parts.day, weekday };
@@ -891,7 +1734,7 @@ function shiftDate(date, delta) {
   shifted.setUTCFullYear(shifted.getUTCFullYear() + years);
   shifted.setUTCMonth(shifted.getUTCMonth() + months);
   shifted.setUTCDate(
-    Math.min(date.day, daysInMonth(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1))
+    Math.min(date.day, daysInMonth2(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1))
   );
   if (days) {
     shifted.setUTCDate(shifted.getUTCDate() + days);
@@ -1160,7 +2003,7 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       continue;
     }
     if (a >= 1e3 && a <= 9999 && b >= 1 && b <= 12) {
-      const day = timeFavor === "end" ? daysInMonth(a, b) : 1;
+      const day = timeFavor === "end" ? daysInMonth2(a, b) : 1;
       pushCandidate(
         a,
         b,
@@ -1373,10 +2216,10 @@ function scoreCandidate(candidate, explicitTime, assumedMeridiem, ignoredTokenCo
 function toTimeLabel(hour, minute, second, millisecond, includeSeconds, includeMilliseconds) {
   const meridiem = hour >= 12 ? "PM" : "AM";
   const clockHour = hour % 12 || 12;
-  let text = `${clockHour}:${pad(minute)} ${meridiem}`;
-  if (includeSeconds) text = `${clockHour}:${pad(minute)}:${pad(second)} ${meridiem}`;
+  let text = `${clockHour}:${pad2(minute)} ${meridiem}`;
+  if (includeSeconds) text = `${clockHour}:${pad2(minute)}:${pad2(second)} ${meridiem}`;
   if (includeMilliseconds)
-    text = `${clockHour}:${pad(minute)}:${pad(second)}.${pad(millisecond, 3)} ${meridiem}`;
+    text = `${clockHour}:${pad2(minute)}:${pad2(second)}.${pad2(millisecond, 3)} ${meridiem}`;
   return text;
 }
 function toDateLabel(year, month, day) {
@@ -1393,7 +2236,7 @@ function toParsedDateLabel(parsedDate, today) {
   return `${prefix} ${weekday}, ${base}`;
 }
 function toDateValue(year, month, day) {
-  return `${year}-${pad(month)}-${pad(day)}`;
+  return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 function getTimeZoneFormatter(timezone) {
   const cached = timeZoneFormatterCache.get(timezone);
@@ -1413,7 +2256,7 @@ function getTimeZoneFormatter(timezone) {
   timeZoneFormatterCache.set(timezone, formatter);
   return formatter;
 }
-function getZonedParts(epochMs, timezone) {
+function getZonedParts2(epochMs, timezone) {
   const formatter = getTimeZoneFormatter(timezone);
   const parts = {};
   for (const part of formatter.formatToParts(new Date(epochMs))) {
@@ -1435,7 +2278,7 @@ function getZonedParts(epochMs, timezone) {
 }
 function getOffsetMs(epochMs, timezone) {
   const baseMs = Math.trunc(epochMs / 1e3) * 1e3;
-  const parts = getZonedParts(baseMs, timezone);
+  const parts = getZonedParts2(baseMs, timezone);
   const asUTC = Date.UTC(
     parts.year,
     parts.month - 1,
@@ -1455,7 +2298,7 @@ function zonedDateTimeToUTCISOString(year, month, day, hour, minute, second, mil
     guess = next;
   }
   const finalEpoch = guess + millisecond;
-  const resolved = getZonedParts(finalEpoch, timezone);
+  const resolved = getZonedParts2(finalEpoch, timezone);
   const isExact = resolved.year === year && resolved.month === month && resolved.day === day && resolved.hour === hour && resolved.minute === minute && resolved.second === second;
   if (!isExact) return null;
   return new Date(finalEpoch).toISOString();
@@ -1487,7 +2330,7 @@ function resolveZonedDateTime(year, month, day, hour, minute, second, millisecon
     const desiredLocalAsUTC = Date.UTC(year, month - 1, day, hour, minute, second, 0);
     const offsetBefore = getOffsetMs(desiredLocalAsUTC - 6 * 3600 * 1e3, timezone);
     const shiftedEpoch = desiredLocalAsUTC - offsetBefore + millisecond;
-    const resolved = getZonedParts(shiftedEpoch, timezone);
+    const resolved = getZonedParts2(shiftedEpoch, timezone);
     return {
       iso: new Date(shiftedEpoch).toISOString(),
       dstGap: false,
@@ -1732,7 +2575,7 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
       offsetMs = sign * (offsetHours * 60 + offsetMinutes) * 60 * 1e3;
     }
     const epochMs = Date.UTC(year, month - 1, day, hour, minute, second, millisecond) - offsetMs;
-    const zoned = getZonedParts(epochMs, timezone);
+    const zoned = getZonedParts2(epochMs, timezone);
     const ms = new Date(epochMs).getUTCMilliseconds();
     if (mode === "date") {
       suggestion = {
@@ -2023,7 +2866,7 @@ function parsePointInput(input, options) {
         if (sourceTimezone !== timezone) {
           const epochMs = Date.parse(value2);
           if (!Number.isNaN(epochMs)) {
-            const zoned = getZonedParts(epochMs, timezone);
+            const zoned = getZonedParts2(epochMs, timezone);
             displayYear2 = zoned.year;
             displayMonth2 = zoned.month;
             displayDay2 = zoned.day;
@@ -2102,7 +2945,7 @@ function parsePointInput(input, options) {
     if (sourceTimezone !== timezone) {
       const epochMs = Date.parse(value);
       if (!Number.isNaN(epochMs)) {
-        const zoned = getZonedParts(epochMs, timezone);
+        const zoned = getZonedParts2(epochMs, timezone);
         displayYear = zoned.year;
         displayMonth = zoned.month;
         displayDay = zoned.day;
@@ -2706,7 +3549,7 @@ function isoToDisplayLabel(value, options = {}) {
     }
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
-    const zonedParts = getZonedParts(date.getTime(), timezone);
+    const zonedParts = getZonedParts2(date.getTime(), timezone);
     const ms = date.getUTCMilliseconds();
     const parts = {
       year: zonedParts.year,
@@ -2782,7 +3625,7 @@ function validateDateInput(input, options = {}) {
 }
 
 // lib/PreactDatefield.jsx
-import { jsx as jsx3, jsxs as jsxs3 } from "preact/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx4, jsxs as jsxs4 } from "preact/jsx-runtime";
 var defaultTranslations = {
   searchPlaceholder: 'Try "Mar 6", "tomorrow", "next Friday"',
   noOptionsFound: "No dates found",
@@ -2791,11 +3634,11 @@ var defaultTranslations = {
 };
 var Portal = ({ parent, children, rootElementRef }) => {
   const target = parent ?? (typeof document !== "undefined" ? document.body : null);
-  const [dir, setDir] = useState4(
+  const [dir, setDir] = useState5(
     /** @type {string|null} */
     null
   );
-  useEffect3(() => {
+  useEffect4(() => {
     if (rootElementRef?.current && target && typeof window !== "undefined") {
       const rootDir = window.getComputedStyle(rootElementRef.current).direction;
       const parentDir = window.getComputedStyle(target).direction;
@@ -2807,7 +3650,7 @@ var Portal = ({ parent, children, rootElementRef }) => {
     }
   }, [rootElementRef, target]);
   if (!target) return null;
-  const wrappedChildren = dir ? /* @__PURE__ */ jsx3("div", { dir: (
+  const wrappedChildren = dir ? /* @__PURE__ */ jsx4("div", { dir: (
     /** @type {"auto" | "rtl" | "ltr"} */
     dir
   ), style: { direction: dir }, children }) : children;
@@ -2841,8 +3684,28 @@ var dropdownPopperModifiers = [
     }
   }
 ];
+var calendarPopperModifiers = [
+  {
+    name: "flip",
+    enabled: true
+  },
+  {
+    name: "offset",
+    options: {
+      offset: [0, 4]
+    }
+  },
+  {
+    name: "eventListeners",
+    enabled: true,
+    options: {
+      scroll: true,
+      resize: true
+    }
+  }
+];
 function renderChevronIcon(isOpen) {
-  return /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsx4(
     "svg",
     {
       className: `PreactDatefield-chevron ${isOpen ? "PreactDatefield-chevron--open" : ""}`,
@@ -2850,7 +3713,20 @@ function renderChevronIcon(isOpen) {
       width: "24",
       height: "24",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx3("path", { d: "M7 10l5 5 5-5z" })
+      children: /* @__PURE__ */ jsx4("path", { d: "M7 10l5 5 5-5z" })
+    }
+  );
+}
+function renderCalendarIcon() {
+  return /* @__PURE__ */ jsx4(
+    "svg",
+    {
+      className: "PreactDatefield-calendarIcon",
+      viewBox: "0 0 24 24",
+      width: "18",
+      height: "18",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ jsx4("path", { d: "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" })
     }
   );
 }
@@ -2892,62 +3768,72 @@ var PreactDatefield = ({
   portal,
   rootElementProps,
   inputProps = {},
-  maxSuggestions = 10
+  maxSuggestions = 10,
+  showCalendar = true,
+  calendar: calendarProp,
+  firstDayOfWeek
 }) => {
+  const CalendarComponent = showCalendar ? calendarProp || PreactCalendar : null;
   const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
   const resolvedTimeFavor = (
     /** @type {DateBoundaryPreference} */
     timeFavor === "end" || timeFavor == null && favor === "end" ? "end" : "start"
   );
-  const autoId = useId();
+  const autoId = useId2();
   const id = idProp || autoId;
-  const [inputValue, setInputValue] = useState4("");
+  const [inputValue, setInputValue] = useState5("");
   const [getIsDropdownOpen, setIsDropdownOpen] = useLive(false);
+  const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
-  const [hasUserNavigated, setHasUserNavigated] = useState4(false);
-  const [announcement, setAnnouncement] = useState4("");
-  const optionsListboxRef = useRef4(
+  const [hasUserNavigated, setHasUserNavigated] = useState5(false);
+  const [announcement, setAnnouncement] = useState5("");
+  const optionsListboxRef = useRef5(
     /** @type {OptionsListboxRef | null} */
     null
   );
-  const [activeDescendantValue, setActiveDescendantValue] = useState4("");
-  const inputRef = useRef4(
+  const [activeDescendantValue, setActiveDescendantValue] = useState5("");
+  const inputRef = useRef5(
     /** @type {HTMLInputElement | null} */
     null
   );
-  const rootElementRef = useRef4(
+  const rootElementRef = useRef5(
     /** @type {HTMLDivElement | null} */
     null
   );
-  const dropdownPopperRef = useRef4(
+  const dropdownPopperRef = useRef5(
     /** @type {HTMLUListElement | null} */
     null
   );
-  const dropdownClosedExplicitlyRef = useRef4(false);
-  const readonlyResetTimeoutRef = useRef4(
+  const calendarPopperRef = useRef5(
+    /** @type {HTMLDivElement | null} */
+    null
+  );
+  const suppressFocusOpenRef = useRef5(false);
+  const dropdownClosedExplicitlyRef = useRef5(false);
+  const readonlyResetTimeoutRef = useRef5(
     /** @type {ReturnType<typeof setTimeout> | null} */
     null
   );
   const [getTrayLabel, setTrayLabel] = useLive(trayLabelProp);
-  const previousValidValueRef = useRef4(value || "");
-  const lastCommittedRef = useRef4({ value: value || "", label: "" });
-  useEffect3(() => {
+  const previousValidValueRef = useRef5(value || "");
+  const lastCommittedRef = useRef5({ value: value || "", label: "" });
+  useEffect4(() => {
     previousValidValueRef.current = value || "";
     if (!value) {
       lastCommittedRef.current = { value: "", label: "" };
     }
   }, [value]);
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
-  const trayClosedExplicitlyRef = useRef4(false);
-  const [isMobileScreen, setIsMobileScreen] = useState4(() => {
+  const trayClosedExplicitlyRef = useRef5(false);
+  const [isMobileScreen, setIsMobileScreen] = useState5(() => {
     if (tray === "auto" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
       return window.matchMedia(`(max-width: ${trayBreakpoint})`).matches;
     }
     return false;
   });
-  const [trayActiveInputValue, setTrayActiveInputValue] = useState4("");
-  useEffect3(() => {
+  const [trayActiveInputValue, setTrayActiveInputValue] = useState5("");
+  useEffect4(() => {
     if (tray === "auto" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
       const mediaQuery = window.matchMedia(`(max-width: ${trayBreakpoint})`);
       setIsMobileScreen(mediaQuery.matches);
@@ -2958,11 +3844,11 @@ var PreactDatefield = ({
   }, [tray, trayBreakpoint]);
   const shouldUseTray = tray === true || tray === "auto" && isMobileScreen;
   const activeInputValue = getIsTrayOpen() ? trayActiveInputValue : inputValue;
-  const displayLabel = useMemo3(
+  const displayLabel = useMemo4(
     () => isoToDisplayLabel(value, { mode, timezone, allowSeconds, allowMilliseconds, labelFormatter }),
     [value, mode, timezone, allowSeconds, allowMilliseconds, labelFormatter]
   );
-  const parserOptions = useMemo3(
+  const parserOptions = useMemo4(
     () => ({
       mode,
       timeFavor: resolvedTimeFavor,
@@ -2994,20 +3880,20 @@ var PreactDatefield = ({
   );
   const defaultSearchPlaceholder = mode === "datetime" ? 'Try "Mar 6 5pm", "tomorrow 9am", "6:30pm"' : 'Try "Mar 6", "tomorrow", "next Friday"';
   const effectivePlaceholder = placeholder || defaultSearchPlaceholder;
-  const suggestions = useMemo3(
+  const suggestions = useMemo4(
     () => buildDateSuggestions(activeInputValue, parserOptions),
     [activeInputValue, parserOptions]
   );
-  const filteredOptions = useMemo3(
+  const filteredOptions = useMemo4(
     () => suggestionsToOptions(suggestions, labelFormatter),
     [suggestions, labelFormatter]
   );
   const hasEditedInput = Boolean(inputValue.trim() && inputValue !== displayLabel);
-  const ghostTail = useMemo3(() => {
+  const ghostTail = useMemo4(() => {
     if (shouldUseTray || !getIsFocused() || !hasEditedInput) return "";
     return getDateGhostCompletion(inputValue);
   }, [shouldUseTray, getIsFocused, hasEditedInput, inputValue]);
-  const listboxTranslations = useMemo3(() => {
+  const listboxTranslations = useMemo4(() => {
     const base = { ...defaultTranslations, searchPlaceholder: effectivePlaceholder };
     if (suggestions.length > 0 || !activeInputValue.trim()) {
       return base;
@@ -3018,7 +3904,7 @@ var PreactDatefield = ({
     }
     return base;
   }, [effectivePlaceholder, suggestions.length, activeInputValue, parserOptions]);
-  const computeEffectiveTrayLabel = useCallback4(() => {
+  const computeEffectiveTrayLabel = useCallback5(() => {
     if (trayLabelProp) return trayLabelProp;
     if (typeof document === "undefined" || !inputRef.current) return "";
     const inputElement = inputRef.current;
@@ -3043,12 +3929,12 @@ var PreactDatefield = ({
     setTrayLabel(computeEffectiveTrayLabel());
   }, [setTrayLabel, computeEffectiveTrayLabel]);
   const isListOpen = shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen();
-  const handleActiveDescendantChange = useCallback4(
+  const handleActiveDescendantChange = useCallback5(
     /** @param {string} val */
     (val) => setActiveDescendantValue(val),
     []
   );
-  const closeDropdown = useCallback4(
+  const closeDropdown = useCallback5(
     (closedExplicitly = false) => {
       setIsDropdownOpen(false);
       setHasUserNavigated(false);
@@ -3062,7 +3948,7 @@ var PreactDatefield = ({
     },
     [setIsDropdownOpen]
   );
-  useEffect3(() => {
+  useLayoutEffect(() => {
     if (getIsDropdownOpen() && !shouldUseTray && rootElementRef.current && dropdownPopperRef.current) {
       const computedDir = window.getComputedStyle(rootElementRef.current).direction;
       const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
@@ -3078,7 +3964,38 @@ var PreactDatefield = ({
       dropdownPopperRef.current.style.display = "none";
     }
   }, [getIsDropdownOpen, shouldUseTray]);
-  const handleOptionSelect = useCallback4(
+  useLayoutEffect(() => {
+    if (!getIsCalendarOpen() || !CalendarComponent) return;
+    let popperInstance = null;
+    if (!shouldUseTray && rootElementRef.current && calendarPopperRef.current) {
+      const computedDir = window.getComputedStyle(rootElementRef.current).direction;
+      const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
+      popperInstance = createPopper(rootElementRef.current, calendarPopperRef.current, {
+        placement,
+        // @ts-ignore
+        modifiers: calendarPopperModifiers
+      });
+    }
+    const handleOutsideInteraction = (e) => {
+      const target = (
+        /** @type {Node | null} */
+        e.target
+      );
+      if (!target) return;
+      if (rootElementRef.current?.contains(target) || calendarPopperRef.current?.contains(target)) {
+        return;
+      }
+      setIsCalendarOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideInteraction);
+    document.addEventListener("focusin", handleOutsideInteraction);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideInteraction);
+      document.removeEventListener("focusin", handleOutsideInteraction);
+      popperInstance?.destroy();
+    };
+  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
+  const handleOptionSelect = useCallback5(
     /** @param {string} selectedValue */
     (selectedValue) => {
       const match = suggestions.find((s) => s.value === selectedValue);
@@ -3111,12 +4028,12 @@ var PreactDatefield = ({
       closeDropdown
     ]
   );
-  const virtualKeyboardExplicitlyClosedRef = useRef4(null);
-  const virtualKeyboardDismissSubscription = useRef4(
+  const virtualKeyboardExplicitlyClosedRef = useRef5(null);
+  const virtualKeyboardDismissSubscription = useRef5(
     /** @type {function | null} */
     null
   );
-  useEffect3(() => {
+  useEffect4(() => {
     return () => {
       virtualKeyboardDismissSubscription.current?.();
       virtualKeyboardDismissSubscription.current = null;
@@ -3126,7 +4043,7 @@ var PreactDatefield = ({
       }
     };
   }, []);
-  const focusInputWithVirtualKeyboardGuard = useCallback4(
+  const focusInputWithVirtualKeyboardGuard = useCallback5(
     /**
      * @param {Object} params
      * @param {HTMLInputElement | null} params.input
@@ -3153,7 +4070,7 @@ var PreactDatefield = ({
     },
     []
   );
-  const focusInput = useCallback4(
+  const focusInput = useCallback5(
     (forceOpenKeyboard = false) => {
       focusInputWithVirtualKeyboardGuard({
         input: inputRef.current,
@@ -3163,20 +4080,20 @@ var PreactDatefield = ({
     },
     [getIsFocused, focusInputWithVirtualKeyboardGuard]
   );
-  const openTray = useCallback4(() => {
+  const openTray = useCallback5(() => {
     if (!shouldUseTray) return;
     setTrayActiveInputValue(displayLabel);
     setIsTrayOpen(true);
     setIsDropdownOpen(false);
     trayClosedExplicitlyRef.current = false;
   }, [shouldUseTray, displayLabel, setIsDropdownOpen, setIsTrayOpen]);
-  const closeTray = useCallback4(() => {
+  const closeTray = useCallback5(() => {
     setIsTrayOpen(false);
     setTrayActiveInputValue("");
     trayClosedExplicitlyRef.current = true;
     focusInput(true);
   }, [setIsTrayOpen, focusInput]);
-  const handleInputChange = useCallback4(
+  const handleInputChange = useCallback5(
     /** @param {import('preact/compat').ChangeEvent<HTMLInputElement>} e */
     (e) => {
       if (shouldUseTray) {
@@ -3192,7 +4109,7 @@ var PreactDatefield = ({
     },
     [setIsDropdownOpen, shouldUseTray, openTray]
   );
-  const acceptGhostCompletion = useCallback4(() => {
+  const acceptGhostCompletion = useCallback5(() => {
     if (!ghostTail) return false;
     const nextValue = inputValue + ghostTail;
     lastCommittedRef.current = { value: "", label: "" };
@@ -3207,14 +4124,21 @@ var PreactDatefield = ({
     setIsDropdownOpen(true);
     return true;
   }, [ghostTail, inputValue, setIsDropdownOpen]);
-  const handleTrayInputChange = useCallback4(
+  const handleTrayInputChange = useCallback5(
     /** @param {string} val */
     (val) => setTrayActiveInputValue(val),
     []
   );
-  const handleInputFocus = useCallback4(() => {
+  const handleInputFocus = useCallback5(() => {
     setIsFocused(true);
     setHasUserNavigated(false);
+    if (suppressFocusOpenRef.current) {
+      suppressFocusOpenRef.current = false;
+      return;
+    }
+    if (getIsCalendarOpen()) {
+      setIsCalendarOpen(false);
+    }
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
       trayClosedExplicitlyRef.current = false;
@@ -3232,9 +4156,17 @@ var PreactDatefield = ({
         });
       }
     }
-  }, [setIsFocused, setIsDropdownOpen, openTray, shouldUseTray, value]);
-  const handleInputBlur = useCallback4(() => {
-    if (getIsTrayOpen()) return;
+  }, [
+    setIsFocused,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    setIsDropdownOpen,
+    openTray,
+    shouldUseTray,
+    value
+  ]);
+  const handleInputBlur = useCallback5(() => {
+    if (getIsTrayOpen() || getIsCalendarOpen()) return;
     setIsFocused(false);
     closeDropdown();
     dropdownClosedExplicitlyRef.current = false;
@@ -3302,6 +4234,7 @@ var PreactDatefield = ({
     }
   }, [
     getIsTrayOpen,
+    getIsCalendarOpen,
     setIsFocused,
     closeDropdown,
     shouldUseTray,
@@ -3317,7 +4250,7 @@ var PreactDatefield = ({
     allowMilliseconds,
     onBlurProp
   ]);
-  const handleTrayKeyDown = useCallback4(
+  const handleTrayKeyDown = useCallback5(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
     (e) => {
       if (e.key === "Tab" && !e.shiftKey) {
@@ -3358,7 +4291,7 @@ var PreactDatefield = ({
     },
     [trayActiveInputValue, value, onChange, closeTray]
   );
-  const handleKeyDown = useCallback4(
+  const handleKeyDown = useCallback5(
     /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
     (e) => {
       if (e.key === "ArrowRight") {
@@ -3431,11 +4364,74 @@ var PreactDatefield = ({
       closeDropdown
     ]
   );
-  const handleChevronClick = useCallback4(
+  const closeCalendar = useCallback5(
+    (restoreFocus = true) => {
+      setIsCalendarOpen(false);
+      if (restoreFocus && !shouldUseTray && inputRef.current) {
+        suppressFocusOpenRef.current = true;
+        inputRef.current.focus();
+      }
+    },
+    [setIsCalendarOpen, shouldUseTray]
+  );
+  const handleOpenCalendarFromTray = useCallback5(() => {
+    if (disabled || !CalendarComponent) return;
+    setIsTrayOpen(false);
+    setTrayActiveInputValue("");
+    setIsCalendarOpen(true);
+  }, [disabled, CalendarComponent, setIsTrayOpen, setIsCalendarOpen]);
+  const handleCalendarToggle = useCallback5(
+    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+    (e) => {
+      e.stopPropagation();
+      if (disabled || !CalendarComponent) return;
+      if (getIsCalendarOpen()) {
+        closeCalendar(true);
+      } else {
+        closeDropdown();
+        if (getIsTrayOpen()) setIsTrayOpen(false);
+        setIsCalendarOpen(true);
+      }
+    },
+    [
+      disabled,
+      CalendarComponent,
+      getIsCalendarOpen,
+      closeCalendar,
+      closeDropdown,
+      getIsTrayOpen,
+      setIsTrayOpen,
+      setIsCalendarOpen
+    ]
+  );
+  const handleCalendarSelect = useCallback5(
+    /** @param {string} nextValue */
+    (nextValue) => {
+      const canonicalLabel = isoToDisplayLabel(nextValue, {
+        mode,
+        timezone,
+        allowSeconds,
+        allowMilliseconds,
+        labelFormatter
+      }) || nextValue;
+      previousValidValueRef.current = nextValue;
+      lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
+      setInputValue(canonicalLabel);
+      if (inputRef.current) {
+        inputRef.current.value = canonicalLabel;
+        inputRef.current.setCustomValidity("");
+      }
+      setAnnouncement(`Selected ${canonicalLabel}`);
+      onChange(nextValue);
+    },
+    [mode, timezone, allowSeconds, allowMilliseconds, labelFormatter, onChange]
+  );
+  const handleChevronClick = useCallback5(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
     (e) => {
       e.stopPropagation();
       if (disabled) return;
+      if (getIsCalendarOpen()) setIsCalendarOpen(false);
       if (shouldUseTray) {
         if (getIsTrayOpen()) closeTray();
         else openTray();
@@ -3453,6 +4449,8 @@ var PreactDatefield = ({
     },
     [
       disabled,
+      getIsCalendarOpen,
+      setIsCalendarOpen,
       shouldUseTray,
       getIsTrayOpen,
       closeTray,
@@ -3463,7 +4461,7 @@ var PreactDatefield = ({
       setIsDropdownOpen
     ]
   );
-  const handleClearValue = useCallback4(
+  const handleClearValue = useCallback5(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
     (e) => {
       e.stopPropagation();
@@ -3478,15 +4476,16 @@ var PreactDatefield = ({
     },
     [onChange, required]
   );
-  const handleClearMouseDown = useCallback4(
+  const handleClearMouseDown = useCallback5(
     /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
     (e) => {
       e.preventDefault();
     },
     []
   );
-  const handleRootElementClick = useCallback4(() => {
+  const handleRootElementClick = useCallback5(() => {
     if (disabled) return;
+    if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
       openTray();
     } else {
@@ -3496,20 +4495,28 @@ var PreactDatefield = ({
       setIsDropdownOpen(true);
       dropdownClosedExplicitlyRef.current = false;
     }
-  }, [disabled, shouldUseTray, openTray, focusInput, setIsDropdownOpen]);
-  useEffect3(() => {
+  }, [
+    disabled,
+    getIsCalendarOpen,
+    setIsCalendarOpen,
+    shouldUseTray,
+    openTray,
+    focusInput,
+    setIsDropdownOpen
+  ]);
+  useEffect4(() => {
     if (!getIsFocused()) {
       setInputValue(displayLabel);
     }
   }, [displayLabel, getIsFocused]);
-  const setDropdownRef = useCallback4(
+  const setDropdownRef = useCallback5(
     /** @param {HTMLUListElement | null} el */
     (el) => {
       dropdownPopperRef.current = el;
     },
     []
   );
-  const optionsListbox = /* @__PURE__ */ jsx3(
+  const optionsListbox = /* @__PURE__ */ jsx4(
     OptionsListbox_default,
     {
       ref: optionsListboxRef,
@@ -3527,7 +4534,7 @@ var PreactDatefield = ({
       setDropdownRef
     }
   );
-  return /* @__PURE__ */ jsxs3(
+  return /* @__PURE__ */ jsxs4(
     "div",
     {
       className: [
@@ -3542,8 +4549,8 @@ var PreactDatefield = ({
       ref: rootElementRef,
       ...rootElementProps,
       children: [
-        /* @__PURE__ */ jsx3("div", { className: "PreactDatefield-srOnly", "aria-live": "polite", "aria-atomic": "true", children: getIsFocused() ? announcement : "" }),
-        /* @__PURE__ */ jsxs3(
+        /* @__PURE__ */ jsx4("div", { className: "PreactDatefield-srOnly", "aria-live": "polite", "aria-atomic": "true", children: getIsFocused() ? announcement : "" }),
+        /* @__PURE__ */ jsxs4(
           "div",
           {
             className: `PreactDatefield-field ${disabled ? "PreactDatefield-field--disabled" : ""}`,
@@ -3553,8 +4560,8 @@ var PreactDatefield = ({
               }
             },
             children: [
-              /* @__PURE__ */ jsxs3("div", { className: "PreactDatefield-inputWrap", children: [
-                /* @__PURE__ */ jsx3(
+              /* @__PURE__ */ jsxs4("div", { className: "PreactDatefield-inputWrap", children: [
+                /* @__PURE__ */ jsx4(
                   "input",
                   {
                     id,
@@ -3578,12 +4585,12 @@ var PreactDatefield = ({
                     ...inputProps
                   }
                 ),
-                ghostTail ? /* @__PURE__ */ jsxs3("span", { className: "PreactDatefield-ghost", "aria-hidden": "true", children: [
-                  /* @__PURE__ */ jsx3("span", { className: "PreactDatefield-ghostTyped", children: inputValue }),
-                  /* @__PURE__ */ jsx3("span", { className: "PreactDatefield-ghostTail", children: ghostTail })
+                ghostTail ? /* @__PURE__ */ jsxs4("span", { className: "PreactDatefield-ghost", "aria-hidden": "true", children: [
+                  /* @__PURE__ */ jsx4("span", { className: "PreactDatefield-ghostTyped", children: inputValue }),
+                  /* @__PURE__ */ jsx4("span", { className: "PreactDatefield-ghostTail", children: ghostTail })
                 ] }) : null
               ] }),
-              !disabled && showClearButton && value ? /* @__PURE__ */ jsx3(
+              !disabled && showClearButton && value ? /* @__PURE__ */ jsx4(
                 "button",
                 {
                   type: "button",
@@ -3591,10 +4598,24 @@ var PreactDatefield = ({
                   "aria-label": defaultTranslations.clearValue,
                   onMouseDown: handleClearMouseDown,
                   onClick: handleClearValue,
-                  children: /* @__PURE__ */ jsx3("span", { "aria-hidden": "true", children: "\u2715" })
+                  children: /* @__PURE__ */ jsx4("span", { "aria-hidden": "true", children: "\u2715" })
                 }
               ) : null,
-              /* @__PURE__ */ jsx3(
+              CalendarComponent ? /* @__PURE__ */ jsx4(
+                "button",
+                {
+                  type: "button",
+                  disabled,
+                  className: `PreactDatefield-calendarButton ${getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : ""}`,
+                  "aria-label": "Open calendar",
+                  "aria-expanded": getIsCalendarOpen(),
+                  "aria-haspopup": "dialog",
+                  onMouseDown: (e) => e.preventDefault(),
+                  onClick: handleCalendarToggle,
+                  children: renderCalendarIcon()
+                }
+              ) : null,
+              /* @__PURE__ */ jsx4(
                 "button",
                 {
                   type: "button",
@@ -3607,32 +4628,88 @@ var PreactDatefield = ({
                   children: renderChevronIcon(isListOpen)
                 }
               ),
-              formSubmitCompatible ? /* @__PURE__ */ jsx3("input", { type: "hidden", name, value: value || "" }) : null
+              formSubmitCompatible ? /* @__PURE__ */ jsx4("input", { type: "hidden", name, value: value || "" }) : null
             ]
           }
         ),
-        /* @__PURE__ */ jsx3(Portal, { parent: portal, rootElementRef, children: shouldUseTray ? /* @__PURE__ */ jsx3(
-          TraySearchList_default,
-          {
-            id,
-            isOpen: getIsTrayOpen(),
-            onClose: closeTray,
-            trayLabel: getTrayLabel() || "",
-            theme,
-            translations: listboxTranslations,
-            onInputChange: handleTrayInputChange,
-            initialInputValue: displayLabel,
-            onKeyDown: handleTrayKeyDown,
-            activeDescendantId: activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
-            children: optionsListbox
-          }
-        ) : optionsListbox })
+        /* @__PURE__ */ jsx4(Portal, { parent: portal, rootElementRef, children: /* @__PURE__ */ jsxs4(Fragment2, { children: [
+          shouldUseTray ? /* @__PURE__ */ jsx4(
+            TraySearchList_default,
+            {
+              id,
+              isOpen: getIsTrayOpen(),
+              onClose: closeTray,
+              trayLabel: getTrayLabel() || "",
+              theme,
+              translations: listboxTranslations,
+              onInputChange: handleTrayInputChange,
+              initialInputValue: displayLabel,
+              onKeyDown: handleTrayKeyDown,
+              onOpenCalendar: CalendarComponent ? handleOpenCalendarFromTray : void 0,
+              activeDescendantId: activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0,
+              children: optionsListbox
+            }
+          ) : optionsListbox,
+          CalendarComponent && getIsCalendarOpen() ? shouldUseTray ? (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled by PreactCalendar dialog
+            /* @__PURE__ */ jsx4(
+              "div",
+              {
+                ref: calendarPopperRef,
+                className: `PreactDatefield-modal PreactDatefield-calendarModal PreactDatefield--${theme}`,
+                onClick: (e) => {
+                  if (e.target === e.currentTarget) closeCalendar(true);
+                },
+                children: /* @__PURE__ */ jsx4(
+                  CalendarComponent,
+                  {
+                    id,
+                    mode,
+                    value: value || "",
+                    onChange: handleCalendarSelect,
+                    onClose: () => closeCalendar(true),
+                    timeFavor: resolvedTimeFavor,
+                    timezone,
+                    locale,
+                    firstDayOfWeek,
+                    allowSeconds,
+                    minValue,
+                    maxValue,
+                    bounds,
+                    theme,
+                    autoFocus: true
+                  }
+                )
+              }
+            )
+          ) : /* @__PURE__ */ jsx4("div", { ref: calendarPopperRef, className: "PreactDatefield-calendarPopper", children: /* @__PURE__ */ jsx4(
+            CalendarComponent,
+            {
+              id,
+              mode,
+              value: value || "",
+              onChange: handleCalendarSelect,
+              onClose: () => closeCalendar(true),
+              timeFavor: resolvedTimeFavor,
+              timezone,
+              locale,
+              firstDayOfWeek,
+              allowSeconds,
+              minValue,
+              maxValue,
+              bounds,
+              theme,
+              autoFocus: true
+            }
+          ) }) : null
+        ] }) })
       ]
     }
   );
 };
 var PreactDatefield_default = PreactDatefield;
 export {
+  PreactCalendar,
   buildDateRangeSuggestions,
   buildDateSuggestions,
   PreactDatefield_default as default,

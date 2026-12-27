@@ -39,6 +39,10 @@ export type TraySearchListProps = {
      */
     onKeyDown?: ((e: import("preact/compat").KeyboardEvent<HTMLInputElement>) => void) | undefined;
     /**
+     * - Optional callback to switch from tray search to visual calendar
+     */
+    onOpenCalendar?: (() => void) | undefined;
+    /**
      * - Active descendant option element ID
      */
     activeDescendantId?: string | undefined;
@@ -62,6 +66,7 @@ export type TraySearchListProps = {
  * @property {(value: string) => void} onInputChange - Handle input change
  * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
+ * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
  * @property {import("preact").ComponentChildren} children - The AutocompleteList component
  */
@@ -69,4 +74,4 @@ export type TraySearchListProps = {
  * TraySearchList component - handles mobile tray with search input and options list
  * @param {TraySearchListProps} props
  */
-declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, translations, onInputChange, initialInputValue, onKeyDown, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;
+declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, translations, onInputChange, initialInputValue, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;

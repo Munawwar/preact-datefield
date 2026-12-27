@@ -17,6 +17,7 @@ import { subscribeToVirtualKeyboard } from "./hooks.js";
  * @property {(value: string) => void} onInputChange - Handle input change
  * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
+ * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
  * @property {import("preact").ComponentChildren} children - The AutocompleteList component
  */
@@ -35,6 +36,7 @@ const TraySearchList = ({
   onInputChange,
   initialInputValue = "",
   onKeyDown,
+  onOpenCalendar,
   activeDescendantId,
   children,
 }) => {
@@ -169,28 +171,53 @@ const TraySearchList = ({
               {trayLabel}
             </label>
           )}
-          <input
-            id={`${id}-tray-input`}
-            ref={trayInputRef}
-            type="text"
-            value={trayInputValue}
-            placeholder={translations.searchPlaceholder}
-            onChange={handleTrayInputChange}
-            onKeyDown={(e) => {
-              onKeyDown?.(e);
-              if (e.key === "Escape" && !e.defaultPrevented) {
-                onClose();
-              }
-            }}
-            className={`PreactDatefield-trayInput ${!trayLabel ? "PreactDatefield-trayInput--noLabel" : ""}`}
-            role="combobox"
-            aria-expanded="true"
-            aria-haspopup="listbox"
-            aria-controls={`${id}-options-listbox`}
-            aria-activedescendant={activeDescendantId || undefined}
-            aria-label={trayLabel || translations.searchPlaceholder}
-            autoComplete="off"
-          />
+          <div
+            className={`PreactDatefield-trayInputWrap ${!trayLabel ? "PreactDatefield-trayInputWrap--noLabel" : ""}`}
+          >
+            <input
+              id={`${id}-tray-input`}
+              ref={trayInputRef}
+              type="text"
+              value={trayInputValue}
+              placeholder={translations.searchPlaceholder}
+              onChange={handleTrayInputChange}
+              onKeyDown={(e) => {
+                onKeyDown?.(e);
+                if (e.key === "Escape" && !e.defaultPrevented) {
+                  onClose();
+                }
+              }}
+              className="PreactDatefield-trayInput"
+              role="combobox"
+              aria-expanded="true"
+              aria-haspopup="listbox"
+              aria-controls={`${id}-options-listbox`}
+              aria-activedescendant={activeDescendantId || undefined}
+              aria-label={trayLabel || translations.searchPlaceholder}
+              autoComplete="off"
+            />
+            {onOpenCalendar ? (
+              <button
+                type="button"
+                className="PreactDatefield-calendarButton PreactDatefield-trayCalendarButton"
+                aria-label="Open calendar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenCalendar();
+                }}
+              >
+                <svg
+                  className="PreactDatefield-calendarIcon"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  aria-hidden="true"
+                >
+                  <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" />
+                </svg>
+              </button>
+            ) : null}
+          </div>
         </div>
         <div
           onMouseDownCapture={preventKeyboardReopenOnOptionTap}

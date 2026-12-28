@@ -5,6 +5,7 @@ import {
   addYears,
   calendarPartsToUTCISO,
   compareDates,
+  daysInMonth,
   endOfWeek,
   formatISODate,
   getCalendarMonthGrid,
@@ -37,9 +38,8 @@ import "./PreactCalendar.css";
  * @property {string} [locale] BCP 47 locale for month/weekday labels
  * @property {number} [firstDayOfWeek] 0 (Sun) .. 6 (Sat); auto-detected from locale if omitted
  * @property {boolean} [allowSeconds=false] Show seconds field in datetime mode
- * @property {string} [minValue] Minimum allowed ISO value
- * @property {string} [maxValue] Maximum allowed ISO value
- * @property {"inclusive" | "exclusive"} [bounds="inclusive"] Bounds behavior for min/max
+ * @property {string} [minValue] Minimum allowed ISO value (inclusive)
+ * @property {string} [maxValue] Maximum allowed ISO value (inclusive)
  * @property {number} [months=1] Number of months displayed side-by-side (1 or 2)
  * @property {"light" | "dark" | "system"} [theme="system"] Theme
  * @property {boolean} [autoFocus=false] Focus the active calendar day button on mount
@@ -84,7 +84,6 @@ export default function PreactCalendar({
   allowSeconds = false,
   minValue,
   maxValue,
-  bounds = "inclusive",
   months: monthsProp = 1,
   theme = "system",
   autoFocus = false,
@@ -174,13 +173,12 @@ export default function PreactCalendar({
       !isCalendarDateAllowed(date, {
         minDate,
         maxDate,
-        bounds,
         mode,
         minValue,
         maxValue,
         timezone,
       }),
-    [minDate, maxDate, bounds, mode, minValue, maxValue, timezone],
+    [minDate, maxDate, mode, minValue, maxValue, timezone],
   );
 
   const weekdays = useMemo(
@@ -263,10 +261,7 @@ export default function PreactCalendar({
       const ms = Date.parse(resolved.iso);
       const minMs = minValue ? Date.parse(minValue) : Number.NaN;
       const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
-      if (
-        (!Number.isNaN(minMs) && (bounds === "exclusive" ? ms <= minMs : ms < minMs)) ||
-        (!Number.isNaN(maxMs) && (bounds === "exclusive" ? ms >= maxMs : ms > maxMs))
-      ) {
+      if ((!Number.isNaN(minMs) && ms < minMs) || (!Number.isNaN(maxMs) && ms > maxMs)) {
         setTimeError("Outside allowed date range");
         return false;
       }
@@ -274,7 +269,7 @@ export default function PreactCalendar({
       onChange(resolved.iso);
       return true;
     },
-    [timeFavor, timezone, minValue, maxValue, bounds, onChange],
+    [timeFavor, timezone, minValue, maxValue, onChange],
   );
 
   const handleSelectDay = useCallback(
@@ -429,7 +424,7 @@ export default function PreactCalendar({
               setFocusedDate((d) => ({
                 year: viewMonth.year,
                 month: nextMonth,
-                day: Math.min(d.day, new Date(Date.UTC(viewMonth.year, nextMonth, 0)).getUTCDate()),
+                day: Math.min(d.day, daysInMonth(viewMonth.year, nextMonth)),
               }));
             }}
           >
@@ -449,7 +444,7 @@ export default function PreactCalendar({
               setFocusedDate((d) => ({
                 year: nextYear,
                 month: viewMonth.month,
-                day: Math.min(d.day, new Date(Date.UTC(nextYear, viewMonth.month, 0)).getUTCDate()),
+                day: Math.min(d.day, daysInMonth(nextYear, viewMonth.month)),
               }));
             }}
           >
@@ -690,5 +685,3 @@ export default function PreactCalendar({
     </div>
   );
 }
-
-export { getCalendarMonthGrid } from "./calendarUtils.js";

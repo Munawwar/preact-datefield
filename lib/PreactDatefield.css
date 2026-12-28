@@ -239,16 +239,11 @@
   color: var(--preact-datefield-text);
 }
 
-.PreactDatefield-clearButton:focus {
-  background-color: var(--preact-datefield-hover-clear-bg);
-  color: var(--preact-datefield-text);
-  outline: none;
-}
-
-/* Ensure there's still a visible focus indicator for accessibility */
+.PreactDatefield-clearButton:focus,
 .PreactDatefield-clearButton:focus-visible {
   background-color: var(--preact-datefield-hover-clear-bg);
   color: var(--preact-datefield-text);
+  outline: none;
 }
 
 .PreactDatefield-calendarButton {
@@ -352,9 +347,6 @@
   box-shadow: 0 2px 4px var(--preact-datefield-shadow);
   z-index: 100;
   scrollbar-width: thin;
-}
-.PreactDatefield-options[hidden] {
-  display: none;
 }
 
 .PreactDatefield-option {

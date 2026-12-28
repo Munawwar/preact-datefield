@@ -1,10 +1,8 @@
-export { PreactCalendar };
 export default PreactDatefield;
 export type DateSuggestion = import("./dateParser.js").DateSuggestion;
 export type DateParserMode = import("./dateParser.js").DateParserMode;
 export type DateBoundaryPreference = import("./dateParser.js").DateBoundaryPreference;
 export type DateDayPreference = import("./dateParser.js").DateDayPreference;
-export type DateBounds = import("./dateParser.js").DateBounds;
 export type DateOrder = import("./dateParser.js").DateOrder;
 export type PreactDatefieldProps = {
     /**
@@ -40,10 +38,6 @@ export type PreactDatefieldProps = {
      */
     timeFavor?: import("./dateParser.js").DateBoundaryPreference | undefined;
     /**
-     * Deprecated alias for timeFavor
-     */
-    favor?: import("./dateParser.js").DateBoundaryPreference | undefined;
-    /**
      * Direction preference for weekday-only input
      */
     dayFavor?: import("./dateParser.js").DateDayPreference | undefined;
@@ -68,17 +62,13 @@ export type PreactDatefieldProps = {
      */
     allowMilliseconds?: boolean | undefined;
     /**
-     * Minimum allowed ISO value
+     * Minimum allowed ISO value (inclusive)
      */
     minValue?: string | undefined;
     /**
-     * Maximum allowed ISO value
+     * Maximum allowed ISO value (inclusive)
      */
     maxValue?: string | undefined;
-    /**
-     * Range bounds behavior for min/max
-     */
-    bounds?: import("./dateParser.js").DateBounds | undefined;
     /**
      * Custom display label formatter
      */
@@ -165,10 +155,9 @@ export type Translations = {
     clearValue: string;
     tabSelectHint: string;
 };
-import PreactCalendar from "./PreactCalendar.jsx";
 /**
  * PreactDatefield component - a date input with autocomplete suggestions
  * @param {PreactDatefieldProps} props
  */
-declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, favor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, bounds, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, showCalendar, calendar: calendarProp, firstDayOfWeek, }: PreactDatefieldProps): import("preact").JSX.Element;
+declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, showCalendar, calendar: calendarProp, firstDayOfWeek, }: PreactDatefieldProps): import("preact").JSX.Element;
 export { buildDateRangeSuggestions, buildDateSuggestions, getDateGhostCompletion, isoToDisplayLabel, validateDateInput } from "./dateParser.js";

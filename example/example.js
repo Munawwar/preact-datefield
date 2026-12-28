@@ -57,7 +57,6 @@ function DateRangeExample({ theme }) {
             value=${fromValue}
             onChange=${setFromValue}
             maxValue=${toValue}
-            bounds="inclusive"
             placeholder="Select start date"
           />
           <${ValueDisplay} value=${fromValue} label="Output" />
@@ -72,7 +71,6 @@ function DateRangeExample({ theme }) {
             value=${toValue}
             onChange=${setToValue}
             minValue=${fromValue}
-            bounds="inclusive"
             placeholder="Select end date"
           />
           <${ValueDisplay} value=${toValue} label="Output" />
@@ -87,7 +85,7 @@ function DatetimeRangeExample({ theme }) {
   const [toValue, setToValue] = useState("");
   return html`
     <div class="section">
-      <div class="section-title">Datetime Range (start/end + bounds)</div>
+      <div class="section-title">Datetime Range (linked min/max)</div>
       <div class="range-grid">
         <div>
           <label class="range-sub-label" for="dt-from">Start Time</label>
@@ -101,7 +99,6 @@ function DatetimeRangeExample({ theme }) {
             value=${fromValue}
             onChange=${setFromValue}
             maxValue=${toValue}
-            bounds="inclusive"
             placeholder="e.g. Monday 9am"
           />
           <${ValueDisplay} value=${fromValue} label="Output" />
@@ -118,7 +115,6 @@ function DatetimeRangeExample({ theme }) {
             value=${toValue}
             onChange=${setToValue}
             minValue=${fromValue}
-            bounds="inclusive"
             placeholder="e.g. Friday 5pm"
           />
           <${ValueDisplay} value=${toValue} label="Output" />

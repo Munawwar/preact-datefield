@@ -62,7 +62,6 @@ export function validateDateInput(input: string, options?: ValidateDateInputOpti
 export type DateParserMode = "date" | "datetime";
 export type DateBoundaryPreference = "start" | "end";
 export type DateDayPreference = "past" | "future";
-export type DateBounds = "inclusive" | "exclusive";
 export type DateOrder = "auto" | "MDY" | "DMY" | "YMD";
 export type DateParserOptions = {
     mode?: DateParserMode | undefined;
@@ -78,7 +77,6 @@ export type DateParserOptions = {
     defaultDate?: Date | undefined;
     minValue?: string | undefined;
     maxValue?: string | undefined;
-    bounds?: DateBounds | undefined;
     maxOptions?: number | undefined;
 };
 export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
@@ -124,7 +122,6 @@ export type ResolvedDateParserOptions = {
     resolvedOrder: DateOrder;
     allowSeconds: boolean;
     allowMilliseconds: boolean;
-    bounds: DateBounds;
     minComparable: number | null;
     maxComparable: number | null;
     maxOptions: number;
@@ -142,7 +139,6 @@ export type ValidateDateInputOptions = {
     allowMilliseconds?: boolean | undefined;
     minValue?: string | undefined;
     maxValue?: string | undefined;
-    bounds?: DateBounds | undefined;
     maxOptions?: number | undefined;
 };
 export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;

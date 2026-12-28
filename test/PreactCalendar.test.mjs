@@ -1,10 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import * as esbuild from "esbuild";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
-import PreactCalendar, { getCalendarMonthGrid } from "../dist/esm/PreactCalendar.js";
 import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import { getCalendarMonthGrid } from "../lib/calendarUtils.js";
 import { setupMiniDom } from "./helpers/miniDom.mjs";
+
+// Load internal PreactCalendar directly in memory (not publicly exported)
+const calendarBuild = await esbuild.build({
+  entryPoints: [fileURLToPath(new URL("../lib/PreactCalendar.jsx", import.meta.url))],
+  bundle: true,
+  write: false,
+  format: "esm",
+  jsx: "automatic",
+  jsxFactory: "h",
+  jsxFragment: "Fragment",
+  plugins: [
+    {
+      name: "test-resolver",
+      setup(build) {
+        build.onResolve({ filter: /\.css$/ }, (args) => ({ path: args.path, namespace: "css" }));
+        build.onLoad({ filter: /.*/, namespace: "css" }, () => ({ contents: "", loader: "js" }));
+        build.onResolve({ filter: /^preact(\/.*)?$/ }, async (args) => ({
+          path: await import.meta.resolve(args.path),
+          external: true,
+        }));
+      },
+    },
+  ],
+});
+const { default: PreactCalendar } = await import(
+  `data:text/javascript;base64,${Buffer.from(calendarBuild.outputFiles[0].text).toString("base64")}`
+);
 
 const FIXED_NOW = new Date("2026-03-24T12:00:00+04:00");
 

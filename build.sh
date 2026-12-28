@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-ENTRIES="./lib/PreactDatefield.jsx ./lib/PreactCalendar.jsx"
+ENTRIES="./lib/PreactDatefield.jsx"
 ESM_OPTS="--format=esm --external:preact --external:@popperjs/core"
 CJS_OPTS="--format=cjs --external:react"
 COMMON_OPTS="--bundle --jsx-factory=h --jsx-fragment=Fragment --jsx=automatic --sourcemap"

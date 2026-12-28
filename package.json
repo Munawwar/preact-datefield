@@ -10,13 +10,7 @@
       "require": "./dist/cjs/PreactDatefield.js",
       "default": "./dist/esm/PreactDatefield.js"
     },
-    "./style.css": "./dist/esm/PreactDatefield.css",
-    "./calendar": {
-      "types": "./dist/esm/PreactCalendar.d.ts",
-      "require": "./dist/cjs/PreactCalendar.js",
-      "default": "./dist/esm/PreactCalendar.js"
-    },
-    "./calendar.css": "./dist/esm/PreactCalendar.css"
+    "./style.css": "./dist/esm/PreactDatefield.css"
   },
   "files": [
     "dist/"
@@ -32,7 +26,7 @@
     "test:parser": "node --test test/dateParser.test.mjs",
     "test:ui": "node --test test/PreactDatefield.test.mjs",
     "example": "browser-sync start --port 3050 --server --files 'example' --files 'dist' --startPath '/example/example.html'",
-    "watch": "esbuild ./lib/PreactDatefield.jsx ./lib/PreactCalendar.jsx --outdir=dist/esm --format=esm --bundle --jsx-factory=h --jsx-fragment=Fragment --jsx=automatic --sourcemap --external:preact --external:@popperjs/core --watch",
+    "watch": "esbuild ./lib/PreactDatefield.jsx --outdir=dist/esm --format=esm --bundle --jsx-factory=h --jsx-fragment=Fragment --jsx=automatic --sourcemap --external:preact --external:@popperjs/core --watch",
     "build": "bash build.sh",
     "prepare": "husky",
     "pretest": "npm run build"

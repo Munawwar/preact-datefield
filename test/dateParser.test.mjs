@@ -460,17 +460,11 @@ test("ranking: explicit time should not produce inferred start/end-of-day option
 
 test("min/max bounds filter suggestions for date mode", () => {
   assert.equal(first("Mar 6 2026", { mode: "date", minValue: "2026-03-06" })?.value, "2026-03-06");
-  assert.equal(
-    first("Mar 6 2026", { mode: "date", minValue: "2026-03-06", bounds: "exclusive" }),
-    null,
-  );
+  assert.equal(first("Mar 6 2026", { mode: "date", minValue: "2026-03-07" }), null);
   // Yearless passed date rolls cleanly to upcoming year when minValue excludes current year (A2)
-  assert.equal(
-    first("Mar 6", { mode: "date", minValue: "2026-03-06", bounds: "exclusive" })?.value,
-    "2027-03-06",
-  );
+  assert.equal(first("Mar 6", { mode: "date", minValue: "2026-03-07" })?.value, "2027-03-06");
   assert.equal(first("Mar 7", { mode: "date", maxValue: "2026-03-07" })?.value, "2026-03-07");
-  assert.equal(first("Mar 7", { mode: "date", maxValue: "2026-03-07", bounds: "exclusive" }), null);
+  assert.equal(first("Mar 7", { mode: "date", maxValue: "2026-03-06" }), null);
   assert.deepEqual(
     labels("Mar 6", { mode: "date", minValue: "2026-03-10", maxValue: "2026-03-01" }),
     [],
@@ -487,8 +481,7 @@ test("min/max bounds filter suggestions for datetime mode", () => {
     first("Mar 6 2026", {
       mode: "datetime",
       timeFavor: "start",
-      minValue: boundary,
-      bounds: "exclusive",
+      minValue: "2026-03-05T20:00:00.001Z",
     }),
     null,
   );

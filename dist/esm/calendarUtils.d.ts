@@ -1,4 +1,9 @@
 /**
+ * @param {number} n
+ * @param {number} [size=2]
+ */
+export function pad(n: number, size?: number): string;
+/**
  * @param {number} year
  * @param {number} month 1-12
  */
@@ -111,6 +116,14 @@ export function getTodayInTimezone(timezone: string, now?: Date): PlainDate;
  */
 export function isoToCalendarParts(value: string | undefined, mode: "date" | "datetime", timezone: string): ZonedDateTimeParts | null;
 /**
+ * Compute timezone offset in milliseconds (local - UTC) for an epoch timestamp.
+ *
+ * @param {number} epochMs
+ * @param {string} timezone
+ * @returns {number}
+ */
+export function getOffsetMs(epochMs: number, timezone: string): number;
+/**
  * Convert local wall-clock parts in an IANA timezone to a UTC ISO string.
  * Returns `{ iso: null, dstGap: true }` when the local time falls in a DST spring-forward gap.
  *
@@ -124,17 +137,16 @@ export function calendarPartsToUTCISO(parts: ZonedDateTimeParts, timezone: strin
     dstGap: boolean;
 };
 /**
- * Check whether a calendar date is allowed given min/max ISO bounds.
+ * Check whether a calendar date is allowed given inclusive min/max ISO bounds.
  * In datetime mode, a day is enabled as long as ANY instant on that day falls within bounds.
  *
  * @param {PlainDate} date
- * @param {{ minDate: PlainDate | null, maxDate: PlainDate | null, bounds: "inclusive" | "exclusive", mode: "date" | "datetime", minValue?: string, maxValue?: string, timezone: string }} opts
+ * @param {{ minDate: PlainDate | null, maxDate: PlainDate | null, mode: "date" | "datetime", minValue?: string, maxValue?: string, timezone: string }} opts
  * @returns {boolean}
  */
 export function isCalendarDateAllowed(date: PlainDate, opts: {
     minDate: PlainDate | null;
     maxDate: PlainDate | null;
-    bounds: "inclusive" | "exclusive";
     mode: "date" | "datetime";
     minValue?: string;
     maxValue?: string;

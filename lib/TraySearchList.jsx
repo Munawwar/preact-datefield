@@ -50,7 +50,6 @@ const TraySearchList = ({
   const originalOverflowRef = useRef("");
   const virtualKeyboardHeightAdjustSubscription = useRef(/** @type {function | null} */ (null));
   const virtualKeyboardExplicitlyClosedRef = useRef(false);
-  const isMountRef = useRef(true);
   const readonlyResetTimeoutRef = useRef(
     /** @type {ReturnType<typeof setTimeout> | null} */ (null),
   );
@@ -87,50 +86,44 @@ const TraySearchList = ({
   // Setup virtual keyboard subscription and overflow handling when tray opens
   // Also clear states on close
   useEffect(() => {
-    if (isMountRef.current) {
-      isMountRef.current = false;
-      if (!isOpen) return;
+    if (!isOpen) {
+      setTrayInputValue("");
+      setVirtualKeyboardHeight(0);
+      return;
     }
-    if (isOpen) {
-      const initial = initialInputValueRef.current || "";
-      setTrayInputValue(initial);
-      const scrollingElement = /** @type {HTMLElement} */ (
-        document.scrollingElement || document.documentElement
-      );
-      originalOverflowRef.current = scrollingElement.style.overflow;
-      scrollingElement.style.overflow = "hidden";
-      if (!virtualKeyboardHeightAdjustSubscription.current) {
-        virtualKeyboardHeightAdjustSubscription.current = subscribeToVirtualKeyboard({
-          heightCallback(keyboardHeight, isVisible) {
-            setVirtualKeyboardHeight(isVisible ? keyboardHeight : 0);
-            virtualKeyboardExplicitlyClosedRef.current = !isVisible;
-          },
-        });
-      }
-      if (trayInputRef.current) {
-        trayInputRef.current.focus();
-        if (initial) {
-          trayInputRef.current.select();
-        }
-      }
-      return () => {
-        scrollingElement.style.overflow = originalOverflowRef.current;
-        virtualKeyboardHeightAdjustSubscription.current?.();
-        virtualKeyboardHeightAdjustSubscription.current = null;
-        virtualKeyboardExplicitlyClosedRef.current = false;
-        if (readonlyResetTimeoutRef.current) {
-          clearTimeout(readonlyResetTimeoutRef.current);
-          readonlyResetTimeoutRef.current = null;
-        }
-        trayInputRef.current?.removeAttribute("readonly");
-      };
+    const initial = initialInputValueRef.current || "";
+    setTrayInputValue(initial);
+    const scrollingElement = /** @type {HTMLElement} */ (
+      document.scrollingElement || document.documentElement
+    );
+    originalOverflowRef.current = scrollingElement.style.overflow;
+    scrollingElement.style.overflow = "hidden";
+    if (!virtualKeyboardHeightAdjustSubscription.current) {
+      virtualKeyboardHeightAdjustSubscription.current = subscribeToVirtualKeyboard({
+        heightCallback(keyboardHeight, isVisible) {
+          setVirtualKeyboardHeight(isVisible ? keyboardHeight : 0);
+          virtualKeyboardExplicitlyClosedRef.current = !isVisible;
+        },
+      });
     }
-    // else on close, clear states
-    setTrayInputValue("");
-    setVirtualKeyboardHeight(0);
+    if (trayInputRef.current) {
+      trayInputRef.current.focus();
+      if (initial) {
+        trayInputRef.current.select();
+      }
+    }
+    return () => {
+      scrollingElement.style.overflow = originalOverflowRef.current;
+      virtualKeyboardHeightAdjustSubscription.current?.();
+      virtualKeyboardHeightAdjustSubscription.current = null;
+      virtualKeyboardExplicitlyClosedRef.current = false;
+      if (readonlyResetTimeoutRef.current) {
+        clearTimeout(readonlyResetTimeoutRef.current);
+        readonlyResetTimeoutRef.current = null;
+      }
+      trayInputRef.current?.removeAttribute("readonly");
+    };
   }, [isOpen]);
-
-  // Children contains the SearchableList component
 
   if (!isOpen) {
     return null;
@@ -141,8 +134,7 @@ const TraySearchList = ({
     // after dialog.close() doesn't seem to work on Chrome (Android).
     <div
       ref={trayModalRef}
-      className={`PreactDatefield-modal ${`PreactDatefield--${theme}`}`}
-      style={{ display: isOpen ? null : "none" }}
+      className={`PreactDatefield-modal PreactDatefield--${theme}`}
       onClick={(e) => {
         // Close modal when clicking backdrop
         if (e.target === trayModalRef.current) {
@@ -160,7 +152,7 @@ const TraySearchList = ({
       aria-labelledby={trayLabel ? `${id}-tray-label` : undefined}
       tabIndex={-1}
     >
-      <div className={`PreactDatefield-tray ${`PreactDatefield--${theme}`}`}>
+      <div className={`PreactDatefield-tray PreactDatefield--${theme}`}>
         <div className="PreactDatefield-trayHeader">
           {trayLabel && (
             <label

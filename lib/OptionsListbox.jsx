@@ -21,7 +21,6 @@ import { toHTMLId } from "./utils.js";
  * @typedef {Object} Translations
  * @property {string} searchPlaceholder
  * @property {string} noOptionsFound
- * @property {string} [selectedOption]
  * @property {string} [clearValue]
  * @property {string} [tabSelectHint]
  */
@@ -51,8 +50,6 @@ import { toHTMLId } from "./utils.js";
  * @property {() => void} navigatePageDown - Navigate down by one visible page of options
  * @property {() => void} navigatePageUp - Navigate up by one visible page of options
  * @property {() => boolean} selectActive - Select the currently active option, returns true if selection was made
- * @property {() => string} getActiveDescendant - Get the currently active descendant value
- * @property {(value: string) => void} setActiveDescendant - Set the active descendant value
  * @property {() => void} clearActiveDescendant - Clear the active descendant
  */
 
@@ -194,11 +191,6 @@ const OptionsListbox = forwardRef(
           }
           return false;
         },
-        getActiveDescendant: () => activeDescendant,
-        setActiveDescendant: (value) => {
-          setActiveDescendant(value);
-          scrollOptionIntoView(value);
-        },
         clearActiveDescendant: () => setActiveDescendant(""),
       }),
       [
@@ -294,16 +286,6 @@ const OptionsListbox = forwardRef(
                   <span className="PreactDatefield-optionTabIcon">⇥</span>
                   {translations.tabSelectHint || "Tab"}
                 </kbd>
-              ) : null}
-              {isSelected && translations.selectedOption ? (
-                <span
-                  className="PreactDatefield-srOnly"
-                  aria-atomic="true"
-                  data-reader="selected"
-                  aria-hidden={!isActive}
-                >
-                  {translations.selectedOption}
-                </span>
               ) : null}
             </li>
           );

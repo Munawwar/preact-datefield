@@ -8,7 +8,6 @@ export type Option = {
 export type Translations = {
     searchPlaceholder: string;
     noOptionsFound: string;
-    selectedOption?: string | undefined;
     clearValue?: string | undefined;
     tabSelectHint?: string | undefined;
 };
@@ -92,14 +91,6 @@ export type OptionsListboxRef = {
      */
     selectActive: () => boolean;
     /**
-     * - Get the currently active descendant value
-     */
-    getActiveDescendant: () => string;
-    /**
-     * - Set the active descendant value
-     */
-    setActiveDescendant: (value: string) => void;
-    /**
      * - Clear the active descendant
      */
     clearActiveDescendant: () => void;
@@ -115,7 +106,6 @@ export type OptionsListboxRef = {
  * @typedef {Object} Translations
  * @property {string} searchPlaceholder
  * @property {string} noOptionsFound
- * @property {string} [selectedOption]
  * @property {string} [clearValue]
  * @property {string} [tabSelectHint]
  */
@@ -143,8 +133,6 @@ export type OptionsListboxRef = {
  * @property {() => void} navigatePageDown - Navigate down by one visible page of options
  * @property {() => void} navigatePageUp - Navigate up by one visible page of options
  * @property {() => boolean} selectActive - Select the currently active option, returns true if selection was made
- * @property {() => string} getActiveDescendant - Get the currently active descendant value
- * @property {(value: string) => void} setActiveDescendant - Set the active descendant value
  * @property {() => void} clearActiveDescendant - Clear the active descendant
  */
 /**

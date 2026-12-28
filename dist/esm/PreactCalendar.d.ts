@@ -5,8 +5,7 @@
  *
  * @param {PreactCalendarProps} props
  */
-export default function PreactCalendar({ id: idProp, className, mode, selectionMode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, bounds, months: monthsProp, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
-export { getCalendarMonthGrid } from "./calendarUtils.js";
+export default function PreactCalendar({ id: idProp, className, mode, selectionMode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, months: monthsProp, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
 export type PlainDate = import("./calendarUtils.js").PlainDate;
 export type PreactCalendarProps = {
     /**
@@ -58,17 +57,13 @@ export type PreactCalendarProps = {
      */
     allowSeconds?: boolean | undefined;
     /**
-     * Minimum allowed ISO value
+     * Minimum allowed ISO value (inclusive)
      */
     minValue?: string | undefined;
     /**
-     * Maximum allowed ISO value
+     * Maximum allowed ISO value (inclusive)
      */
     maxValue?: string | undefined;
-    /**
-     * Bounds behavior for min/max
-     */
-    bounds?: "inclusive" | "exclusive" | undefined;
     /**
      * Number of months displayed side-by-side (1 or 2)
      */

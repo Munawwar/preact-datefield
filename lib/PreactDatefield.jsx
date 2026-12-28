@@ -214,6 +214,7 @@ function renderCalendarIcon() {
 function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s) => ({
     label: labelFormatter ? labelFormatter(s) : s.label,
+    hint: s.hint,
     value: s.value,
   }));
 }

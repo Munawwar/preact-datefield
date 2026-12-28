@@ -84,6 +84,7 @@ export type DateParserOptions = {
 export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
 export type DateSuggestion = {
     label: string;
+    hint: string;
     value: string;
     score: number;
     timezone: string;
@@ -103,6 +104,7 @@ export type DateSuggestion = {
 };
 export type DateRangeSuggestion = {
     label: string;
+    hint: string;
     startLabel: string;
     endLabel: string;
     startValue: string;

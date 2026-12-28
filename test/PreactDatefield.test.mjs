@@ -290,3 +290,21 @@ test("UI: tray='auto' respects custom trayBreakpoint and prefills existing displ
     await ctx.cleanup();
   }
 });
+
+test("UI: A3 renders relative distance hints in dropdown without polluting selected input label", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    await ctx.typeText("tomorrow");
+    const hintEl = ctx.getListbox().querySelector(".PreactDatefield-optionHint");
+    assert.equal(hintEl?.textContent, "tomorrow");
+
+    await ctx.pressKey("Enter");
+    assert.ok(!input.value.includes("tomorrow"), "hint is not appended into input display label");
+  } finally {
+    await ctx.cleanup();
+  }
+});

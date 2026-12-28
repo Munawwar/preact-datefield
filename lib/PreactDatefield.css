@@ -381,6 +381,14 @@
   min-width: 0;
 }
 
+.PreactDatefield-optionHint {
+  margin-inline-start: 10px;
+  font-size: 0.75rem;
+  color: var(--preact-datefield-placeholder);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .PreactDatefield-optionTabHint {
   margin-inline-start: 12px;
   min-width: 32px;

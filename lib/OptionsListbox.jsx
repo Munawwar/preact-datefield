@@ -12,6 +12,7 @@ import { toHTMLId } from "./utils.js";
 /**
  * @typedef {Object} Option
  * @property {string} label
+ * @property {string} [hint]
  * @property {string} value
  * @property {boolean} [disabled]
  */
@@ -285,6 +286,9 @@ const OptionsListbox = forwardRef(
               }}
             >
               <span className="PreactDatefield-optionLabel">{option.label}</span>
+              {option.hint ? (
+                <span className="PreactDatefield-optionHint">{option.hint}</span>
+              ) : null}
               {!shouldUseTray && showTabHint && isActive ? (
                 <kbd className="PreactDatefield-optionTabHint">
                   <span className="PreactDatefield-optionTabIcon">⇥</span>

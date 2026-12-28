@@ -29,7 +29,8 @@ function firstRange(input, options = {}) {
 }
 
 test("Case 1: month + day (date mode)", () => {
-  assert.deepEqual(labels("Mar 6", { mode: "date" }), ["Mar 6, 2026"]);
+  assert.deepEqual(labels("Mar 6", { mode: "date" }), ["Mar 6, 2026", "Mar 6, 2027"]);
+  assert.deepEqual(labels("May 6", { mode: "date" }), ["May 6, 2026"]);
 });
 
 test("Case 1: month + day (datetime favor start)", () => {
@@ -53,11 +54,11 @@ test("Case 1.1: any order and partial month token", () => {
   assert.equal(first("mar 6", { mode: "date" })?.label, "Mar 6, 2026");
 
   const out = labels("6 ma", { mode: "date" });
-  assert.deepEqual(out, ["Mar 6, 2026", "May 6, 2026"]);
+  assert.deepEqual(out, ["Mar 6, 2026", "May 6, 2026", "Mar 6, 2027"]);
 });
 
 test("Case 1.1: ambiguous partial month tokens ma / ju", () => {
-  assert.deepEqual(labels("ma 6", { mode: "date" }), ["Mar 6, 2026", "May 6, 2026"]);
+  assert.deepEqual(labels("ma 6", { mode: "date" }), ["Mar 6, 2026", "May 6, 2026", "Mar 6, 2027"]);
   assert.deepEqual(labels("ju 6", { mode: "date" }), ["Jun 6, 2026", "Jul 6, 2026"]);
 });
 
@@ -244,10 +245,11 @@ test("range parser handles shared-month, shared-year, and cross-year ranges", ()
   assert.equal(leapYearShared?.endValue, "2024-02-29");
 
   assert.deepEqual(buildDateRangeSuggestions("Feb 28 2025 to 29", { ...BASE, mode: "date" }), []);
-  assert.deepEqual(
-    buildDateRangeSuggestions("Mar 8 2026 to Mar 6 2026", { ...BASE, mode: "date" }),
-    [],
-  );
+  // M2: reversed explicit range now offers a swapped suggestion instead of empty
+  const reversedExplicit = firstRange("Mar 8 2026 to Mar 6 2026", { mode: "date" });
+  assert.equal(reversedExplicit?.startValue, "2026-03-06");
+  assert.equal(reversedExplicit?.endValue, "2026-03-08");
+  assert.equal(reversedExplicit?.hint, "3 days (swapped)");
 });
 
 test("short year ordering and 1900s/2000s pivot", () => {
@@ -366,16 +368,16 @@ test("seconds and milliseconds can be enabled", () => {
 
 test("numeric date ambiguity is controlled by dateOrder and locale", () => {
   const mdy = labels("3/6", { mode: "date", dateOrder: "MDY" });
-  assert.deepEqual(mdy, ["Mar 6, 2026", "Jun 3, 2026"]);
+  assert.deepEqual(mdy, ["Mar 6, 2026", "Jun 3, 2026", "Mar 6, 2027"]);
 
   const dmy = labels("3/6", { mode: "date", dateOrder: "DMY" });
-  assert.deepEqual(dmy, ["Jun 3, 2026", "Mar 6, 2026"]);
+  assert.deepEqual(dmy, ["Jun 3, 2026", "Mar 6, 2026", "Mar 6, 2027"]);
 
   const autoUS = labels("3/6", { mode: "date", dateOrder: "auto", locale: "en-US" });
-  assert.deepEqual(autoUS, ["Mar 6, 2026", "Jun 3, 2026"]);
+  assert.deepEqual(autoUS, ["Mar 6, 2026", "Jun 3, 2026", "Mar 6, 2027"]);
 
   const autoGB = labels("3/6", { mode: "date", dateOrder: "auto", locale: "en-GB" });
-  assert.deepEqual(autoGB, ["Jun 3, 2026", "Mar 6, 2026"]);
+  assert.deepEqual(autoGB, ["Jun 3, 2026", "Mar 6, 2026", "Mar 6, 2027"]);
 });
 
 test("DMY default and short year parsing", () => {
@@ -457,8 +459,16 @@ test("ranking: explicit time should not produce inferred start/end-of-day option
 });
 
 test("min/max bounds filter suggestions for date mode", () => {
-  assert.equal(first("Mar 6", { mode: "date", minValue: "2026-03-06" })?.value, "2026-03-06");
-  assert.equal(first("Mar 6", { mode: "date", minValue: "2026-03-06", bounds: "exclusive" }), null);
+  assert.equal(first("Mar 6 2026", { mode: "date", minValue: "2026-03-06" })?.value, "2026-03-06");
+  assert.equal(
+    first("Mar 6 2026", { mode: "date", minValue: "2026-03-06", bounds: "exclusive" }),
+    null,
+  );
+  // Yearless passed date rolls cleanly to upcoming year when minValue excludes current year (A2)
+  assert.equal(
+    first("Mar 6", { mode: "date", minValue: "2026-03-06", bounds: "exclusive" })?.value,
+    "2027-03-06",
+  );
   assert.equal(first("Mar 7", { mode: "date", maxValue: "2026-03-07" })?.value, "2026-03-07");
   assert.equal(first("Mar 7", { mode: "date", maxValue: "2026-03-07", bounds: "exclusive" }), null);
   assert.deepEqual(
@@ -470,11 +480,11 @@ test("min/max bounds filter suggestions for date mode", () => {
 test("min/max bounds filter suggestions for datetime mode", () => {
   const boundary = "2026-03-05T20:00:00.000Z";
   assert.equal(
-    first("Mar 6", { mode: "datetime", timeFavor: "start", minValue: boundary })?.value,
+    first("Mar 6 2026", { mode: "datetime", timeFavor: "start", minValue: boundary })?.value,
     boundary,
   );
   assert.equal(
-    first("Mar 6", {
+    first("Mar 6 2026", {
       mode: "datetime",
       timeFavor: "start",
       minValue: boundary,
@@ -674,7 +684,7 @@ test("validateDateInput reports specific invalidDetail/message for invalid calen
     assert.equal(res.message, "Invalid calendar date", input);
   }
 
-  const outOfBounds = validateDateInput("Mar 6", {
+  const outOfBounds = validateDateInput("Mar 6 2026", {
     ...BASE,
     mode: "date",
     minValue: "2026-03-10",
@@ -835,4 +845,287 @@ test("U5: concise range labels format cleanly and round-trip accurately", () => 
   );
   assert.equal(crossTzMultiDay?.startValue, "2026-03-06T05:00:00.000Z");
   assert.equal(crossTzMultiDay?.endValue, "2026-03-09T03:59:59.999Z");
+});
+
+test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguous multi-options", () => {
+  // NOW is Tue Mar 24, 2026
+  // "next friday" offers both this coming Friday (Mar 27) and next week's Friday (Apr 3)
+  assert.deepEqual(
+    buildDateSuggestions("next friday", { ...BASE, mode: "date" }).map((s) => [s.value, s.hint]),
+    [
+      ["2026-03-27", "in 3 days"],
+      ["2026-04-03", "in 10 days"],
+    ],
+  );
+  assert.equal(first("upcoming friday", { mode: "date" })?.value, "2026-03-27");
+  assert.equal(first("following friday", { mode: "date" })?.value, "2026-03-27");
+  assert.equal(first("upcming friday", { mode: "date" })?.value, "2026-03-27");
+
+  // "last monday" / "previous monday" / "prev monday" offer both most recent (Mar 23) and last week's (Mar 16)
+  assert.deepEqual(
+    buildDateSuggestions("last monday", { ...BASE, mode: "date" }).map((s) => [s.value, s.hint]),
+    [
+      ["2026-03-23", "yesterday"],
+      ["2026-03-16", "8 days ago"],
+    ],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("previous monday", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-23", "2026-03-16"],
+  );
+  assert.equal(first("prev monday", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(first("previus monday", { mode: "date" })?.value, "2026-03-23");
+
+  // "this <weekday>"
+  assert.deepEqual(
+    buildDateSuggestions("this tuesday", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-24"],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("this friday", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-27"],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("this monday", { ...BASE, mode: "date", dayFavor: "past" }).map(
+      (s) => s.value,
+    ),
+    ["2026-03-23", "2026-03-30"],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("this monday", { ...BASE, mode: "date", dayFavor: "future" }).map(
+      (s) => s.value,
+    ),
+    ["2026-03-30", "2026-03-23"],
+  );
+
+  // "next week" / "last week" in single-date mode offer both +/-7 days and Monday start of that week
+  assert.deepEqual(
+    buildDateSuggestions("next week", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-31", "2026-03-30"],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("last week", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-17", "2026-03-16"],
+  );
+});
+
+test("A2: yearless month+day that has passed offers both current and upcoming year ranked by dayFavor", () => {
+  // NOW is Mar 24, 2026 -> "Jan 5" has passed
+  assert.deepEqual(
+    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", dayFavor: "past" }).map((s) => [
+      s.value,
+      s.hint,
+    ]),
+    [
+      ["2026-01-05", "3 months ago"],
+      ["2027-01-05", "in 9 months"],
+    ],
+  );
+  assert.deepEqual(
+    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", dayFavor: "future" }).map((s) => s.value),
+    ["2027-01-05", "2026-01-05"],
+  );
+  // Filtered cleanly by minValue (future-only booking fields)
+  assert.deepEqual(
+    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", minValue: "2026-03-24" }).map(
+      (s) => s.value,
+    ),
+    ["2027-01-05"],
+  );
+  // Future month+day in current year only emits current year
+  assert.deepEqual(
+    buildDateSuggestions("Nov 15", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-11-15"],
+  );
+});
+
+test("A3: relative distance and range duration hints", () => {
+  assert.equal(first("today", { mode: "date" })?.hint, "today");
+  assert.equal(first("tomorrow", { mode: "date" })?.hint, "tomorrow");
+  assert.equal(first("yesterday", { mode: "date" })?.hint, "yesterday");
+  assert.equal(first("Mar 6", { mode: "date" })?.hint, "18 days ago");
+  assert.equal(first("6pm", { mode: "datetime" })?.hint, "in 6 hours");
+  assert.equal(first("6am", { mode: "datetime" })?.hint, "6 hours ago");
+  assert.equal(firstRange("Mar 6 to Mar 8", { mode: "date" })?.hint, "3 days");
+  assert.equal(firstRange("last 30 days", { mode: "date" })?.hint, "30 days");
+  assert.equal(firstRange("Mar 6 9am to 5pm", { mode: "datetime" })?.hint, "8 hours");
+  assert.equal(firstRange("Mar 6 9am to 10:30am", { mode: "datetime" })?.hint, "1h 30m");
+});
+
+test("M1: future offsets and hyphenated named dates", () => {
+  // Future offsets
+  assert.equal(first("in 3 days", { mode: "date" })?.value, "2026-03-27");
+  assert.equal(first("in 3d", { mode: "date" })?.value, "2026-03-27");
+  assert.equal(first("2 weeks from today", { mode: "date" })?.value, "2026-04-07");
+  assert.equal(first("2wk from now", { mode: "date" })?.value, "2026-04-07");
+  assert.equal(first("3 months from now", { mode: "date" })?.value, "2026-06-24");
+  assert.equal(first("1 year from now", { mode: "date" })?.value, "2027-03-24");
+  assert.equal(first("5 days later", { mode: "date" })?.value, "2026-03-29");
+  assert.equal(
+    first("in 3 days 5pm", { mode: "datetime" })?.label,
+    "Mar 27, 2026 - 5:00 PM (Asia/Dubai)",
+  );
+
+  // Hyphenated / slashed / dotted named dates
+  assert.equal(first("6-Mar-2026", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("06-Mar-26", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("2026-Mar-06", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("Mar-6-2026", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("6/Mar/2026", { mode: "date" })?.value, "2026-03-06");
+  assert.equal(first("6-Mar-2026 5pm", { mode: "datetime" })?.value, "2026-03-06T13:00:00.000Z");
+  assert.deepEqual(
+    buildDateSuggestions("6-Mar", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-06", "2027-03-06"],
+  );
+  assert.equal(validateDateInput("30-Feb-2026", { ...BASE, mode: "date" }).invalidDetail, "invalid_date");
+});
+
+test("M2: date-range presets, more separators, and reversed ranges", () => {
+  // NOW is Tue Mar 24, 2026 (ISO week: Mon Mar 23 – Sun Mar 29)
+  // Forward rolling presets
+  const next7 = firstRange("next 7 days", { mode: "date" });
+  assert.equal(next7?.startValue, "2026-03-24");
+  assert.equal(next7?.endValue, "2026-03-30");
+  assert.equal(next7?.hint, "7 days");
+
+  const next2w = firstRange("next 2 weeks", { mode: "date" });
+  assert.equal(next2w?.startValue, "2026-03-24");
+  assert.equal(next2w?.endValue, "2026-04-06");
+  assert.equal(next2w?.hint, "14 days");
+
+  // Calendar period presets
+  const thisWeek = firstRange("this week", { mode: "date" });
+  assert.equal(thisWeek?.startValue, "2026-03-23");
+  assert.equal(thisWeek?.endValue, "2026-03-29");
+
+  const lastWeek = firstRange("last week", { mode: "date" });
+  assert.equal(lastWeek?.startValue, "2026-03-16");
+  assert.equal(lastWeek?.endValue, "2026-03-22");
+
+  const nextWeek = firstRange("next week", { mode: "date" });
+  assert.equal(nextWeek?.startValue, "2026-03-30");
+  assert.equal(nextWeek?.endValue, "2026-04-05");
+
+  const thisWeekend = firstRange("this weekend", { mode: "date" });
+  assert.equal(thisWeekend?.startValue, "2026-03-28");
+  assert.equal(thisWeekend?.endValue, "2026-03-29");
+  assert.equal(thisWeekend?.hint, "2 days");
+
+  const thisMonth = firstRange("this month", { mode: "date" });
+  assert.equal(thisMonth?.startValue, "2026-03-01");
+  assert.equal(thisMonth?.endValue, "2026-03-31");
+
+  const lastMonth = firstRange("last month", { mode: "date" });
+  assert.equal(lastMonth?.startValue, "2026-02-01");
+  assert.equal(lastMonth?.endValue, "2026-02-28");
+
+  const nextYear = firstRange("next year", { mode: "date" });
+  assert.equal(nextYear?.startValue, "2027-01-01");
+  assert.equal(nextYear?.endValue, "2027-12-31");
+
+  // Quarters & to-date presets
+  const q1 = firstRange("Q1", { mode: "date" });
+  assert.equal(q1?.startValue, "2026-01-01");
+  assert.equal(q1?.endValue, "2026-03-31");
+
+  const q3_2025 = firstRange("Q3 2025", { mode: "date" });
+  assert.equal(q3_2025?.startValue, "2025-07-01");
+  assert.equal(q3_2025?.endValue, "2025-09-30");
+
+  const ytd = firstRange("YTD", { mode: "date" });
+  assert.equal(ytd?.startValue, "2026-01-01");
+  assert.equal(ytd?.endValue, "2026-03-24");
+
+  const mtd = firstRange("MTD", { mode: "date" });
+  assert.equal(mtd?.startValue, "2026-03-01");
+  assert.equal(mtd?.endValue, "2026-03-24");
+
+  const wtd = firstRange("WTD", { mode: "date" });
+  assert.equal(wtd?.startValue, "2026-03-23");
+  assert.equal(wtd?.endValue, "2026-03-24");
+
+  // Additional separators
+  for (const input of [
+    "from Mar 6 to Mar 8",
+    "between Mar 6 and Mar 8",
+    "Mar 6..Mar 8",
+    "Mar 6 .. Mar 8",
+    "Mar 6-8",
+    "6-8 Mar",
+  ]) {
+    const out = firstRange(input, { mode: "date" });
+    assert.equal(out?.startValue, "2026-03-06", input);
+    assert.equal(out?.endValue, "2026-03-08", input);
+  }
+
+  const compactWithYear = firstRange("Mar 6-8 2027", { mode: "date" });
+  assert.equal(compactWithYear?.startValue, "2027-03-06");
+  assert.equal(compactWithYear?.endValue, "2027-03-08");
+
+  const yearSpan = firstRange("2020-2022", { mode: "date" });
+  assert.equal(yearSpan?.startValue, "2020-01-01");
+  assert.equal(yearSpan?.endValue, "2022-12-31");
+
+  // Reversed same-month range offers swapped suggestion first
+  const reversedSameMonth = firstRange("Mar 8 to Mar 6", { mode: "date" });
+  assert.equal(reversedSameMonth?.startValue, "2026-03-06");
+  assert.equal(reversedSameMonth?.endValue, "2026-03-08");
+  assert.equal(reversedSameMonth?.hint, "3 days (swapped)");
+});
+
+test("M1: month-only inputs suggest start/end of month in point mode and full month in range mode", () => {
+  // Single-date mode with explicit year
+  const mar2027Start = buildDateSuggestions("March 2027", { ...BASE, mode: "date", timeFavor: "start" });
+  assert.deepEqual(
+    mar2027Start.map((s) => [s.value, s.inferredBoundary]),
+    [
+      ["2027-03-01", "startOfMonth"],
+      ["2027-03-31", "endOfMonth"],
+    ],
+  );
+  assert.ok(mar2027Start[0]?.hint.startsWith("start of month"));
+  assert.ok(mar2027Start[1]?.hint.startsWith("end of month"));
+
+  // timeFavor="end" puts end of month first
+  const mar2027End = buildDateSuggestions("Mar 2027", { ...BASE, mode: "date", timeFavor: "end" });
+  assert.deepEqual(
+    mar2027End.map((s) => s.value),
+    ["2027-03-31", "2027-03-01"],
+  );
+
+  // Datetime mode uses startOfMonth / endOfMonth boundaries
+  const dtMar2027 = buildDateSuggestions("March 2027", { ...BASE, mode: "datetime" });
+  assert.equal(dtMar2027[0]?.label, "Mar 1, 2027 - start of month (Asia/Dubai)");
+  assert.equal(dtMar2027[1]?.label, "Mar 31, 2027 - end of month (Asia/Dubai)");
+
+  // Yearless current/future month
+  assert.deepEqual(
+    buildDateSuggestions("March", { ...BASE, mode: "date" }).map((s) => s.value),
+    ["2026-03-01", "2026-03-31"],
+  );
+
+  // Yearless passed month offers both current and next year ranked by dayFavor
+  assert.deepEqual(
+    buildDateSuggestions("January", { ...BASE, mode: "date", dayFavor: "future" }).map((s) => s.value),
+    ["2027-01-01", "2027-01-31", "2026-01-01", "2026-01-31"],
+  );
+
+  // Partial mid-word prefix ("febr") does not trigger month-only (preserves ghost-text Tab completion)
+  assert.deepEqual(labels("febr", { mode: "date" }), []);
+
+  // Range mode resolves month-only directly to the full month span
+  const mar2027Range = firstRange("March 2027", { mode: "date" });
+  assert.equal(mar2027Range?.startValue, "2027-03-01");
+  assert.equal(mar2027Range?.endValue, "2027-03-31");
+  assert.equal(mar2027Range?.label, "Mar 1 – 31, 2027");
+  assert.equal(mar2027Range?.hint, "31 days");
+
+  const feb2024Range = firstRange("2024 Feb", { mode: "date" });
+  assert.equal(feb2024Range?.startValue, "2024-02-01");
+  assert.equal(feb2024Range?.endValue, "2024-02-29");
+  assert.equal(feb2024Range?.hint, "29 days");
+
+  const janFutureRange = firstRange("January", { mode: "date", dayFavor: "future" });
+  assert.equal(janFutureRange?.startValue, "2027-01-01");
+  assert.equal(janFutureRange?.endValue, "2027-01-31");
 });

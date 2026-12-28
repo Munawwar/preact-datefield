@@ -228,6 +228,7 @@ var OptionsListbox = forwardRef(
                   },
                   children: [
                     /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionLabel", children: option.label }),
+                    option.hint ? /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionHint", children: option.hint }) : null,
                     !shouldUseTray && showTabHint && isActive ? /* @__PURE__ */ jsxs("kbd", { className: "PreactDatefield-optionTabHint", children: [
                       /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
                       translations.tabSelectHint || "Tab"
@@ -1767,7 +1768,15 @@ var RELATIVE_DAY_SHORTHANDS = (
     yesturday: -1
   }
 );
-var WEEKDAY_DIRECTION_KEYS = ["last", "past", "next", "coming"];
+var WEEKDAY_DIRECTION_KEYS = [
+  "last",
+  "past",
+  "previous",
+  "next",
+  "coming",
+  "upcoming",
+  "following"
+];
 function matchRelativeDayKeyword(token) {
   if (!token) return null;
   if (Object.hasOwn(RELATIVE_DAY_SHORTHANDS, token)) {
@@ -1789,19 +1798,44 @@ function matchRelativeDayKeyword(token) {
   return null;
 }
 function matchWeekdayDirection(token) {
-  if (token === "last" || token === "past") return "past";
-  if (token === "next" || token === "coming") return "future";
+  if (token === "this") return "this";
+  if (token === "last" || token === "past" || token === "previous" || token === "prev") {
+    return "past";
+  }
+  if (token === "next" || token === "coming" || token === "upcoming" || token === "following") {
+    return "future";
+  }
   if (token.length >= 4 && /^[a-z]+$/.test(token)) {
     const fuzzy = fuzzyWordMatches(token, WEEKDAY_DIRECTION_KEYS)[0];
     if (fuzzy) {
       const matched = WEEKDAY_DIRECTION_KEYS[fuzzy.index];
-      if (matched === "last" || matched === "past") return "past";
-      if (matched === "next" || matched === "coming") return "future";
+      if (matched === "last" || matched === "past" || matched === "previous") return "past";
+      if (matched === "next" || matched === "coming" || matched === "upcoming" || matched === "following") {
+        return "future";
+      }
     }
   }
   return null;
 }
-function parseRelativeDateCandidates(tokens, consumedTimeIndices, today) {
+function parseDurationDelta(amount, unit, sign) {
+  if (Number.isNaN(amount) || amount < 0) return null;
+  if (unit === "d" || unit === "day" || unit === "days") return { days: sign * amount };
+  if (unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks") {
+    return { days: sign * amount * 7 };
+  }
+  if (unit === "mo" || unit === "mos" || unit === "month" || unit === "months") {
+    return { months: sign * amount };
+  }
+  if (unit === "y" || unit === "yr" || unit === "yrs" || unit === "year" || unit === "years") {
+    return { years: sign * amount };
+  }
+  return null;
+}
+function startOfIsoWeek(date) {
+  const mondayOffset = (date.weekday + 6) % 7;
+  return shiftDate(date, { days: -mondayOffset });
+}
+function parseRelativeDateCandidates(tokens, consumedTimeIndices, today, dayFavor) {
   const remainingTokens = [];
   for (let i = 0; i < tokens.length; i += 1) {
     if (consumedTimeIndices.has(i)) continue;
@@ -1809,6 +1843,7 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today) {
     if (token) remainingTokens.push({ index: i, token });
   }
   if (!remainingTokens.length) return [];
+  const allIndices = new Set(remainingTokens.map((item) => item.index));
   if (remainingTokens.length === 1 && remainingTokens[0]) {
     const keyword = matchRelativeDayKeyword(remainingTokens[0].token);
     if (keyword) {
@@ -1834,7 +1869,7 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today) {
     return [
       {
         ...shiftDate(today, { days }),
-        usedIndices: new Set(remainingTokens.map((item) => item.index)),
+        usedIndices: allIndices,
         explicitYear: true,
         explicitMonth: true,
         explicitDay: true,
@@ -1847,45 +1882,167 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today) {
     ];
   }
   if (remainingTokens.length === 2) {
-    const [modifier, weekdayToken] = remainingTokens;
+    const [modifier, targetToken] = remainingTokens;
     const direction = modifier ? matchWeekdayDirection(modifier.token) : null;
-    if (direction && modifier && weekdayToken) {
-      return weekdayMatches(weekdayToken.token).map((weekdayItem) => {
-        const candidate = weekdayItem.weekday === today.weekday ? shiftDate(today, { days: direction === "past" ? -7 : 7 }) : getWeekdayDate(today, weekdayItem.weekday, direction);
-        return {
-          ...candidate,
-          usedIndices: /* @__PURE__ */ new Set([modifier.index, weekdayToken.index]),
-          explicitYear: false,
-          explicitMonth: false,
-          explicitDay: false,
+    if (direction && modifier && targetToken) {
+      const unitToken = targetToken.token;
+      if (unitToken === "week" || unitToken === "wk" || unitToken === "month" || unitToken === "mo" || unitToken === "year" || unitToken === "yr") {
+        const dates = [];
+        const weekStart = startOfIsoWeek(today);
+        if (unitToken === "week" || unitToken === "wk") {
+          if (direction === "this") {
+            dates.push(weekStart);
+          } else if (direction === "future") {
+            dates.push(shiftDate(today, { days: 7 }), shiftDate(weekStart, { days: 7 }));
+          } else {
+            dates.push(shiftDate(today, { days: -7 }), shiftDate(weekStart, { days: -7 }));
+          }
+        } else if (unitToken === "month" || unitToken === "mo") {
+          if (direction === "this") {
+            dates.push({ year: today.year, month: today.month, day: 1 });
+          } else if (direction === "future") {
+            const plusOne = shiftDate(today, { months: 1 });
+            dates.push(plusOne, { year: plusOne.year, month: plusOne.month, day: 1 });
+          } else {
+            const minusOne = shiftDate(today, { months: -1 });
+            dates.push(minusOne, { year: minusOne.year, month: minusOne.month, day: 1 });
+          }
+        } else if (unitToken === "year" || unitToken === "yr") {
+          if (direction === "this") {
+            dates.push({ year: today.year, month: 1, day: 1 });
+          } else if (direction === "future") {
+            dates.push(shiftDate(today, { years: 1 }), { year: today.year + 1, month: 1, day: 1 });
+          } else {
+            dates.push(shiftDate(today, { years: -1 }), { year: today.year - 1, month: 1, day: 1 });
+          }
+        }
+        const deduped = [];
+        const seenDate = /* @__PURE__ */ new Set();
+        for (const d of dates) {
+          const key = toDateValue(d.year, d.month, d.day);
+          if (seenDate.has(key)) continue;
+          seenDate.add(key);
+          deduped.push(d);
+        }
+        return deduped.map((d, idx) => ({
+          ...d,
+          usedIndices: allIndices,
+          explicitYear: true,
+          explicitMonth: true,
+          explicitDay: true,
           ambiguousOrder: false,
-          orderPenalty: weekdayItem.matchPenalty,
-          partialMonth: weekdayItem.partial,
+          orderPenalty: idx,
+          partialMonth: false,
           boundary: "none",
-          weekday: weekdayItem.weekday
-        };
-      });
+          weekday: null
+        }));
+      }
+      const matches = weekdayMatches(targetToken.token);
+      if (matches.length) {
+        const out = [];
+        const todayIsoOffset = (today.weekday + 6) % 7;
+        for (const weekdayItem of matches) {
+          let candidates = [];
+          if (direction === "this") {
+            const targetIsoOffset = (weekdayItem.weekday + 6) % 7;
+            const sameWeek = shiftDate(today, { days: targetIsoOffset - todayIsoOffset });
+            if (weekdayItem.weekday === today.weekday) {
+              candidates = [today];
+            } else if (targetIsoOffset > todayIsoOffset) {
+              candidates = [sameWeek];
+            } else {
+              const upcoming = getWeekdayDate(today, weekdayItem.weekday, "future");
+              candidates = dayFavor === "future" ? [upcoming, sameWeek] : [sameWeek, upcoming];
+            }
+          } else if (direction === "future") {
+            if (weekdayItem.weekday === today.weekday) {
+              candidates = [shiftDate(today, { days: 7 })];
+            } else {
+              const nearest = getWeekdayDate(today, weekdayItem.weekday, "future");
+              candidates = [nearest, shiftDate(nearest, { days: 7 })];
+            }
+          } else if (weekdayItem.weekday === today.weekday) {
+            candidates = [shiftDate(today, { days: -7 })];
+          } else {
+            const nearest = getWeekdayDate(today, weekdayItem.weekday, "past");
+            candidates = [nearest, shiftDate(nearest, { days: -7 })];
+          }
+          for (let idx = 0; idx < candidates.length; idx += 1) {
+            const candidate = candidates[idx];
+            if (!candidate) continue;
+            out.push({
+              ...candidate,
+              usedIndices: /* @__PURE__ */ new Set([modifier.index, targetToken.index]),
+              explicitYear: false,
+              explicitMonth: false,
+              explicitDay: false,
+              ambiguousOrder: false,
+              orderPenalty: weekdayItem.matchPenalty + idx,
+              partialMonth: weekdayItem.partial,
+              boundary: "none",
+              weekday: weekdayItem.weekday
+            });
+          }
+        }
+        return out;
+      }
     }
   }
   let amount = null;
   let unit = "";
+  let sign = -1;
   if (remainingTokens.length === 2 && remainingTokens[1]?.token === "ago") {
     const match = remainingTokens[0]?.token.match(/^(\d+)([a-z]+)$/);
     if (match) {
       amount = Number(match[1]);
       unit = match[2] || "";
+      sign = -1;
     }
   } else if (remainingTokens.length === 3 && remainingTokens[2]?.token === "ago") {
     amount = toInt(remainingTokens[0]?.token || "");
     unit = remainingTokens[1]?.token || "";
+    sign = -1;
+  } else if (remainingTokens.length === 2 && remainingTokens[0]?.token === "in") {
+    const match = remainingTokens[1]?.token.match(/^(\d+)([a-z]+)$/);
+    if (match) {
+      amount = Number(match[1]);
+      unit = match[2] || "";
+      sign = 1;
+    }
+  } else if (remainingTokens.length === 3 && remainingTokens[0]?.token === "in") {
+    amount = toInt(remainingTokens[1]?.token || "");
+    unit = remainingTokens[2]?.token || "";
+    sign = 1;
+  } else if (remainingTokens.length === 3 && remainingTokens[1]?.token === "from" && (remainingTokens[2]?.token === "now" || remainingTokens[2]?.token === "today")) {
+    const match = remainingTokens[0]?.token.match(/^(\d+)([a-z]+)$/);
+    if (match) {
+      amount = Number(match[1]);
+      unit = match[2] || "";
+      sign = 1;
+    }
+  } else if (remainingTokens.length === 4 && remainingTokens[2]?.token === "from" && (remainingTokens[3]?.token === "now" || remainingTokens[3]?.token === "today")) {
+    amount = toInt(remainingTokens[0]?.token || "");
+    unit = remainingTokens[1]?.token || "";
+    sign = 1;
+  } else if (remainingTokens.length === 2 && (remainingTokens[1]?.token === "later" || remainingTokens[1]?.token === "ahead")) {
+    const match = remainingTokens[0]?.token.match(/^(\d+)([a-z]+)$/);
+    if (match) {
+      amount = Number(match[1]);
+      unit = match[2] || "";
+      sign = 1;
+    }
+  } else if (remainingTokens.length === 3 && (remainingTokens[2]?.token === "later" || remainingTokens[2]?.token === "ahead")) {
+    amount = toInt(remainingTokens[0]?.token || "");
+    unit = remainingTokens[1]?.token || "";
+    sign = 1;
   }
-  if (amount === null || Number.isNaN(amount) || amount < 0) return [];
-  const delta = unit === "d" || unit === "day" || unit === "days" ? { days: -amount } : unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks" ? { days: -amount * 7 } : unit === "mo" || unit === "mos" || unit === "month" || unit === "months" ? { months: -amount } : unit === "y" || unit === "yr" || unit === "yrs" || unit === "year" || unit === "years" ? { years: -amount } : null;
+  if (amount === null) return [];
+  const delta = parseDurationDelta(amount, unit, sign);
   if (!delta) return [];
   return [
     {
       ...shiftDate(today, delta),
-      usedIndices: new Set(remainingTokens.map((item) => item.index)),
+      usedIndices: allIndices,
       explicitYear: true,
       explicitMonth: true,
       explicitDay: true,
@@ -1918,9 +2075,15 @@ function addDateCandidate(list, year, month, day, usedIndices, explicitYear, exp
   });
 }
 function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, timeFavor, dayFavor, diagnostics = void 0) {
-  const relativeCandidates = parseRelativeDateCandidates(tokens, consumedTimeIndices, today);
+  const relativeCandidates = parseRelativeDateCandidates(
+    tokens,
+    consumedTimeIndices,
+    today,
+    dayFavor
+  );
   if (relativeCandidates.length) return relativeCandidates;
   const out = [];
+  const todayUTC = Date.UTC(today.year, today.month - 1, today.day);
   const pushCandidate = (year, month, day, usedIndices, explicitYear, explicitMonth, explicitDay, ambiguousOrder, orderPenalty, partialMonth, boundary, weekday = null) => {
     addDateCandidate(
       out,
@@ -1939,7 +2102,83 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       diagnostics
     );
   };
+  const pushYearlessMonthDay = (month, day, usedIndices, ambiguousOrder, basePenalty, partialMonth) => {
+    const validThisYear = isValidDate(today.year, month, day);
+    const hasPassed = validThisYear && Date.UTC(today.year, month - 1, day) < todayUTC;
+    if (!hasPassed) {
+      pushCandidate(
+        today.year,
+        month,
+        day,
+        usedIndices,
+        false,
+        true,
+        true,
+        ambiguousOrder,
+        basePenalty,
+        partialMonth,
+        "none"
+      );
+      return;
+    }
+    if (dayFavor === "future") {
+      pushCandidate(
+        today.year + 1,
+        month,
+        day,
+        usedIndices,
+        false,
+        true,
+        true,
+        ambiguousOrder,
+        basePenalty,
+        partialMonth,
+        "none"
+      );
+      pushCandidate(
+        today.year,
+        month,
+        day,
+        usedIndices,
+        false,
+        true,
+        true,
+        ambiguousOrder,
+        basePenalty + 1.5,
+        partialMonth,
+        "none"
+      );
+    } else {
+      pushCandidate(
+        today.year,
+        month,
+        day,
+        usedIndices,
+        false,
+        true,
+        true,
+        ambiguousOrder,
+        basePenalty,
+        partialMonth,
+        "none"
+      );
+      pushCandidate(
+        today.year + 1,
+        month,
+        day,
+        usedIndices,
+        false,
+        true,
+        true,
+        ambiguousOrder,
+        basePenalty + 1.5,
+        partialMonth,
+        "none"
+      );
+    }
+  };
   const separated = [];
+  const namedSeparated = [];
   const monthWordTokens = [];
   const numericTokens = [];
   const dayTokens = [];
@@ -1958,9 +2197,18 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       });
       continue;
     }
+    const namedSepMatch = token.match(/^([a-z0-9]+)[\/.-]([a-z0-9]+)(?:[\/.-]([a-z0-9]+))?$/);
+    if (namedSepMatch) {
+      const parts = [namedSepMatch[1] || "", namedSepMatch[2] || ""];
+      if (namedSepMatch[3]) parts.push(namedSepMatch[3]);
+      if (parts.some((p) => /^[a-z]+$/.test(p) && monthMatches(p).length > 0)) {
+        namedSeparated.push({ index: i, parts });
+        continue;
+      }
+    }
     const months = monthMatches(token);
     if (months.length) {
-      monthWordTokens.push({ index: i, months });
+      monthWordTokens.push({ index: i, tokenLength: token.length, months });
     }
     const weekdays = weekdayMatches(token);
     if (weekdays.length) {
@@ -2021,19 +2269,84 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
     }
     const pairs = getPairMonthDay(a, b, resolvedOrder);
     for (const pair of pairs) {
-      pushCandidate(
-        today.year,
+      pushYearlessMonthDay(
         pair.month,
         pair.day,
         /* @__PURE__ */ new Set([index]),
-        false,
-        true,
-        true,
         pair.ambiguousOrder,
         pair.orderPenalty,
-        false,
-        "none"
+        false
       );
+    }
+  }
+  for (const item of namedSeparated) {
+    const { parts, index } = item;
+    const monthPartIdx = parts.findIndex((p) => /^[a-z]+$/.test(p) && monthMatches(p).length > 0);
+    if (monthPartIdx === -1) continue;
+    const months = monthMatches(parts[monthPartIdx] || "");
+    const otherParts = parts.map((p, idx) => ({ raw: p, idx })).filter((entry) => entry.idx !== monthPartIdx);
+    const numEntries = otherParts.map((entry) => ({
+      idx: entry.idx,
+      raw: entry.raw,
+      num: toInt(entry.raw),
+      day: toDayNumber(entry.raw)
+    }));
+    if (numEntries.some((e) => e.num === null && e.day === null)) continue;
+    if (numEntries.length === 1 && numEntries[0]) {
+      const entry = numEntries[0];
+      if (entry.day !== null && entry.raw.length <= 4 && (entry.num === null || entry.num <= 31)) {
+        for (const m of months) {
+          pushYearlessMonthDay(
+            m.month,
+            entry.day,
+            /* @__PURE__ */ new Set([index]),
+            false,
+            m.matchPenalty,
+            m.partial
+          );
+        }
+      } else if (diagnostics && entry.num !== null && (entry.num === 0 || entry.num >= 32 && entry.num < 1e3)) {
+        diagnostics.sawInvalidCalendarDate = true;
+      }
+      continue;
+    }
+    if (numEntries.length === 2 && numEntries[0] && numEntries[1]) {
+      const [e1, e2] = numEntries;
+      const interpretations = [];
+      const addInterp = (dayEntry, yearEntry, penalty) => {
+        if (dayEntry.day === null || yearEntry.num === null) return;
+        const normalizedYear = yearEntry.raw.length === 4 || yearEntry.raw.length === 2 ? normalizeYear(yearEntry.num, today.year) : null;
+        if (normalizedYear === null) return;
+        interpretations.push({ day: dayEntry.day, year: normalizedYear, penalty });
+      };
+      if (e1.raw.length === 4 && e1.num !== null && e1.num >= 1e3) {
+        addInterp(e2, e1, 0);
+      } else if (e2.raw.length === 4 && e2.num !== null && e2.num >= 1e3) {
+        addInterp(e1, e2, 0);
+      } else {
+        addInterp(e1, e2, resolvedOrder === "YMD" ? 1 : 0);
+        addInterp(e2, e1, resolvedOrder === "YMD" ? 0 : 1);
+      }
+      if (!interpretations.length && diagnostics) {
+        diagnostics.sawInvalidCalendarDate = true;
+      }
+      for (const m of months) {
+        for (const interp of interpretations) {
+          pushCandidate(
+            interp.year,
+            m.month,
+            interp.day,
+            /* @__PURE__ */ new Set([index]),
+            true,
+            true,
+            true,
+            false,
+            m.matchPenalty + interp.penalty,
+            m.partial,
+            "none"
+          );
+        }
+      }
     }
   }
   const dayNumbers = dayTokens;
@@ -2077,30 +2390,103 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
             }
             continue;
           }
-          pushCandidate(
-            today.year,
+          pushYearlessMonthDay(
             monthItem.month,
             dayToken.value,
             /* @__PURE__ */ new Set([monthToken.index, dayToken.index]),
             false,
-            true,
-            true,
-            false,
             monthItem.matchPenalty,
-            monthItem.partial,
-            "none"
+            monthItem.partial
           );
         }
       }
     }
-  } else if (diagnostics && monthWordTokens.length && !dayNumbers.length) {
+  } else if (monthWordTokens.length && !dayNumbers.length) {
     const hasZero = numericTokens.some((token) => token.value === 0);
-    const hasOutOfRangeDayWithYear = yearNumbers.length > 0 && numericTokens.some((token) => token.value >= 32 && token.value < 1e3);
-    if (hasZero || hasOutOfRangeDayWithYear) {
-      diagnostics.sawInvalidCalendarDate = true;
+    const hasOutOfRangeDay = numericTokens.some((token) => token.value >= 32 && token.value < 1e3);
+    if (hasZero || yearNumbers.length > 0 && hasOutOfRangeDay) {
+      if (diagnostics) diagnostics.sawInvalidCalendarDate = true;
+    } else if (!separated.length && !namedSeparated.length && !hasOutOfRangeDay && numericTokens.length === yearNumbers.length) {
+      for (const monthToken of monthWordTokens) {
+        if (monthToken.tokenLength < 3) continue;
+        for (const monthItem of monthToken.months) {
+          if (monthItem.partial) continue;
+          const targetYears = [];
+          if (yearNumbers.length > 0) {
+            for (const yTok of yearNumbers) {
+              targetYears.push({
+                year: yTok.value,
+                explicitYear: true,
+                yearIndex: yTok.index,
+                penalty: 0
+              });
+            }
+          } else if (monthItem.month < today.month) {
+            if (dayFavor === "future") {
+              targetYears.push(
+                { year: today.year + 1, explicitYear: false, yearIndex: null, penalty: 0 },
+                { year: today.year, explicitYear: false, yearIndex: null, penalty: 2 }
+              );
+            } else {
+              targetYears.push(
+                { year: today.year, explicitYear: false, yearIndex: null, penalty: 0 },
+                { year: today.year + 1, explicitYear: false, yearIndex: null, penalty: 2 }
+              );
+            }
+          } else {
+            targetYears.push({
+              year: today.year,
+              explicitYear: false,
+              yearIndex: null,
+              penalty: 0
+            });
+          }
+          for (const entry of targetYears) {
+            const usedIndices = /* @__PURE__ */ new Set([
+              monthToken.index,
+              ...entry.yearIndex !== null ? [entry.yearIndex] : []
+            ]);
+            const endDay = daysInMonth2(entry.year, monthItem.month);
+            const boundaries = timeFavor === "end" ? [
+              { day: endDay, boundary: (
+                /** @type {const} */
+                "endOfMonth"
+              ), offset: 0 },
+              { day: 1, boundary: (
+                /** @type {const} */
+                "startOfMonth"
+              ), offset: 0.5 }
+            ] : [
+              { day: 1, boundary: (
+                /** @type {const} */
+                "startOfMonth"
+              ), offset: 0 },
+              { day: endDay, boundary: (
+                /** @type {const} */
+                "endOfMonth"
+              ), offset: 0.5 }
+            ];
+            for (const b of boundaries) {
+              pushCandidate(
+                entry.year,
+                monthItem.month,
+                b.day,
+                usedIndices,
+                entry.explicitYear,
+                true,
+                false,
+                false,
+                monthItem.matchPenalty + entry.penalty + b.offset,
+                false,
+                b.boundary
+              );
+            }
+          }
+        }
+      }
     }
   }
-  if (!monthWordTokens.length && !separated.length) {
+  if (!monthWordTokens.length && !separated.length && !namedSeparated.length) {
     const yearOnly = yearNumbers.length === 1 ? yearNumbers[0] : null;
     if (yearOnly && dayNumbers.length === 0 && numericTokens.length === 1) {
       const boundaryDate = buildYearOnlyDate(timeFavor);
@@ -2126,22 +2512,32 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
         (token) => token.index !== first?.index && token.index !== second?.index
       ) || null : null);
       if (first && second) {
-        const inferredYear = firstYear ? firstYear.value : today.year;
         const pairs = getPairMonthDay(first.value, second.value, resolvedOrder);
         for (const pair of pairs) {
-          pushCandidate(
-            inferredYear,
-            pair.month,
-            pair.day,
-            /* @__PURE__ */ new Set([first.index, second.index, ...firstYear ? [firstYear.index] : []]),
-            Boolean(firstYear),
-            true,
-            true,
-            pair.ambiguousOrder,
-            pair.orderPenalty,
-            false,
-            "none"
-          );
+          if (firstYear) {
+            pushCandidate(
+              firstYear.value,
+              pair.month,
+              pair.day,
+              /* @__PURE__ */ new Set([first.index, second.index, firstYear.index]),
+              true,
+              true,
+              true,
+              pair.ambiguousOrder,
+              pair.orderPenalty,
+              false,
+              "none"
+            );
+          } else {
+            pushYearlessMonthDay(
+              pair.month,
+              pair.day,
+              /* @__PURE__ */ new Set([first.index, second.index]),
+              pair.ambiguousOrder,
+              pair.orderPenalty,
+              false
+            );
+          }
         }
       }
     }
@@ -2165,7 +2561,7 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       }
     }
   }
-  if (!separated.length && !numericTokens.length && !dayNumbers.length && weekdayTokens.length) {
+  if (!separated.length && !namedSeparated.length && !numericTokens.length && !dayNumbers.length && weekdayTokens.length) {
     const currentWeekday = today.weekday;
     for (const weekdayToken of weekdayTokens) {
       for (const weekdayItem of weekdayToken.weekdays) {
@@ -2193,7 +2589,7 @@ function parseDateCandidates(tokens, consumedTimeIndices, today, resolvedOrder, 
       }
     }
   }
-  if (diagnostics && separated.length > 0 && out.length === 0) {
+  if (diagnostics && (separated.length > 0 || namedSeparated.length > 0) && out.length === 0) {
     diagnostics.sawInvalidCalendarDate = true;
   }
   return out;
@@ -2384,12 +2780,89 @@ function isWithinBounds(suggestion, minComparable, maxComparable, bounds) {
   }
   return true;
 }
-function buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate) {
+function formatRelativeHint(year, month, day, valueIso, inferredTime, today, now, mode) {
+  const diffDays = Math.round(
+    (Date.UTC(year, month - 1, day) - Date.UTC(today.year, today.month - 1, today.day)) / 864e5
+  );
+  if (mode === "datetime" && diffDays === 0 && !inferredTime) {
+    const ms = Date.parse(valueIso);
+    if (!Number.isNaN(ms)) {
+      const diffMins = Math.round((ms - now.getTime()) / 6e4);
+      if (diffMins === 0) return "now";
+      const absMins = Math.abs(diffMins);
+      if (absMins < 60) {
+        return diffMins > 0 ? `in ${absMins} min` : `${absMins} min ago`;
+      }
+      const hours = Math.round(absMins / 60);
+      const label2 = hours === 1 ? "1 hour" : `${hours} hours`;
+      return diffMins > 0 ? `in ${label2}` : `${label2} ago`;
+    }
+  }
+  if (diffDays === 0) return "today";
+  if (diffDays === 1) return "tomorrow";
+  if (diffDays === -1) return "yesterday";
+  const absDays = Math.abs(diffDays);
+  if (absDays < 30) {
+    return diffDays > 0 ? `in ${absDays} days` : `${absDays} days ago`;
+  }
+  if (absDays < 365) {
+    const months = Math.max(1, Math.min(11, Math.round(absDays / 30.4375)));
+    const label2 = months === 1 ? "1 month" : `${months} months`;
+    return diffDays > 0 ? `in ${label2}` : `${label2} ago`;
+  }
+  const years = Math.max(1, Math.round(absDays / 365.25));
+  const label = years === 1 ? "1 year" : `${years} years`;
+  return diffDays > 0 ? `in ${label}` : `${label} ago`;
+}
+function formatRangeDurationHint(startSuggestion, endSuggestion, mode, swapped = false) {
+  let base = "";
+  if (mode === "datetime" && !startSuggestion.inferredTime && !endSuggestion.inferredTime) {
+    const startMs = Date.parse(startSuggestion.value);
+    const endMs = Date.parse(endSuggestion.value);
+    if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
+      const totalMins = Math.round((endMs - startMs) / 6e4);
+      if (totalMins < 48 * 60) {
+        if (totalMins < 60) {
+          base = `${totalMins} min`;
+        } else {
+          const hours = Math.floor(totalMins / 60);
+          const remMins = totalMins % 60;
+          if (remMins === 0) {
+            base = hours === 1 ? "1 hour" : `${hours} hours`;
+          } else {
+            base = `${hours}h ${remMins}m`;
+          }
+        }
+      }
+    }
+  }
+  if (!base) {
+    const startUTC = Date.UTC(startSuggestion.year, startSuggestion.month - 1, startSuggestion.day);
+    const endUTC = Date.UTC(endSuggestion.year, endSuggestion.month - 1, endSuggestion.day);
+    const days = Math.max(1, Math.round((endUTC - startUTC) / 864e5) + 1);
+    if (days === 1) {
+      base = "1 day";
+    } else if (days <= 31) {
+      base = `${days} days`;
+    } else if (days < 365) {
+      const months = Math.max(1, Math.round(days / 30.4375));
+      base = months === 1 ? "~1 month" : `~${months} months`;
+    } else {
+      const years = Math.max(1, Math.round(days / 365.25));
+      base = years === 1 ? "~1 year" : `~${years} years`;
+    }
+  }
+  return swapped ? `${base} (swapped)` : base;
+}
+function buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate, now) {
   const { year, month, day } = getCalendarDateInTimeZone(defaultDate, timezone);
+  const today = getCalendarDateInTimeZone(now, timezone);
   if (mode === "date") {
+    const value2 = toDateValue(year, month, day);
     return {
       label: toDateLabel(year, month, day),
-      value: toDateValue(year, month, day),
+      hint: formatRelativeHint(year, month, day, value2, true, today, now, mode),
+      value: value2,
       score: -1e3,
       timezone,
       mode,
@@ -2425,9 +2898,11 @@ function buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate) {
     { allowGapShift: true }
   );
   const parts = resolved.parts || { year, month, day, hour, minute, second, millisecond };
+  const value = resolved.iso || new Date(Date.UTC(year, month - 1, day, hour, minute, second, millisecond)).toISOString();
   return {
     label: `${toDateLabel(year, month, day)} - ${isEnd ? "end of day" : "start of day"} (${timezone})`,
-    value: resolved.iso || new Date(Date.UTC(year, month - 1, day, hour, minute, second, millisecond)).toISOString(),
+    hint: formatRelativeHint(parts.year, parts.month, parts.day, value, true, today, now, mode),
+    value,
     score: -1e3,
     timezone,
     mode,
@@ -2577,10 +3052,22 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
     const epochMs = Date.UTC(year, month - 1, day, hour, minute, second, millisecond) - offsetMs;
     const zoned = getZonedParts2(epochMs, timezone);
     const ms = new Date(epochMs).getUTCMilliseconds();
+    const today = getCalendarDateInTimeZone(options.now, timezone);
     if (mode === "date") {
+      const value = toDateValue(zoned.year, zoned.month, zoned.day);
       suggestion = {
         label: toDateLabel(zoned.year, zoned.month, zoned.day),
-        value: toDateValue(zoned.year, zoned.month, zoned.day),
+        hint: formatRelativeHint(
+          zoned.year,
+          zoned.month,
+          zoned.day,
+          value,
+          true,
+          today,
+          options.now,
+          mode
+        ),
+        value,
         score: 140,
         timezone,
         mode,
@@ -2600,6 +3087,7 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
     } else {
       const includeSeconds = (allowSeconds || allowMilliseconds) && (zoned.second !== 0 || ms !== 0);
       const includeMs = allowMilliseconds && ms !== 0;
+      const value = new Date(epochMs).toISOString();
       suggestion = {
         label: `${toDateLabel(zoned.year, zoned.month, zoned.day)} - ${toTimeLabel(
           zoned.hour,
@@ -2609,7 +3097,17 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
           includeSeconds,
           includeMs
         )} (${timezone})`,
-        value: new Date(epochMs).toISOString(),
+        hint: formatRelativeHint(
+          zoned.year,
+          zoned.month,
+          zoned.day,
+          value,
+          false,
+          today,
+          options.now,
+          mode
+        ),
+        value,
         score: 140,
         timezone,
         mode,
@@ -2628,9 +3126,12 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
       };
     }
   } else if (mode === "date") {
+    const today = getCalendarDateInTimeZone(options.now, timezone);
+    const value = toDateValue(year, month, day);
     suggestion = {
       label: toDateLabel(year, month, day),
-      value: toDateValue(year, month, day),
+      hint: formatRelativeHint(year, month, day, value, true, today, options.now, mode),
+      value,
       score: 140,
       timezone,
       mode,
@@ -2648,6 +3149,7 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
       millisecond: 0
     };
   } else {
+    const today = getCalendarDateInTimeZone(options.now, timezone);
     const resolved = resolveZonedDateTime(
       year,
       month,
@@ -2673,6 +3175,7 @@ function parseISODateTimeSuggestion(normalizedInput, options) {
         includeSeconds,
         includeMs
       )} (${timezone})`,
+      hint: formatRelativeHint(year, month, day, resolved.iso, false, today, options.now, mode),
       value: resolved.iso,
       score: 140,
       timezone,
@@ -2721,7 +3224,7 @@ function parsePointInput(input, options) {
     if (!includeDefaultOption || hasInvertedBounds) {
       return { suggestions: [], invalidDetail: null, invalidTimezone: null };
     }
-    const defaultSuggestion = buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate);
+    const defaultSuggestion = buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate, now);
     return {
       suggestions: isWithinBounds(defaultSuggestion, minComparable, maxComparable, bounds) ? [defaultSuggestion] : [],
       invalidDetail: null,
@@ -2798,13 +3301,25 @@ function parsePointInput(input, options) {
       const value2 = toDateValue(dateCandidate.year, dateCandidate.month, dateCandidate.day);
       if (seen.has(value2)) continue;
       seen.add(value2);
+      const relHint = formatRelativeHint(
+        dateCandidate.year,
+        dateCandidate.month,
+        dateCandidate.day,
+        value2,
+        true,
+        today,
+        now,
+        mode
+      );
+      const boundaryPrefix = dateCandidate.boundary === "startOfMonth" ? "start of month" : dateCandidate.boundary === "endOfMonth" ? "end of month" : dateCandidate.boundary === "startOfYear" ? "start of year" : dateCandidate.boundary === "endOfYear" ? "end of year" : "";
       suggestions.push({
         label: toParsedDateLabel(dateCandidate, today),
+        hint: boundaryPrefix ? `${boundaryPrefix} \xB7 ${relHint}` : relHint,
         value: value2,
         score: score2,
         timezone,
         mode,
-        inferredBoundary: "none",
+        inferredBoundary: dateCandidate.boundary,
         inferredYear: !dateCandidate.explicitYear,
         inferredMonth: !dateCandidate.explicitMonth,
         inferredDay: !dateCandidate.explicitDay,
@@ -2887,6 +3402,16 @@ function parsePointInput(input, options) {
         )} (${timezone})`;
         suggestions.push({
           label: label2,
+          hint: formatRelativeHint(
+            displayYear2,
+            displayMonth2,
+            displayDay2,
+            value2,
+            false,
+            today,
+            now,
+            mode
+          ),
           value: value2,
           score: score2,
           timezone,
@@ -2967,6 +3492,16 @@ function parsePointInput(input, options) {
     }
     suggestions.push({
       label,
+      hint: formatRelativeHint(
+        displayYear,
+        displayMonth,
+        displayDay,
+        value,
+        true,
+        today,
+        now,
+        mode
+      ),
       value,
       score: isYearBoundary ? score + 1 : score,
       timezone,
@@ -3086,8 +3621,14 @@ var GHOST_GENERAL_WORDS = [
   "december",
   "last",
   "past",
+  "previous",
   "next",
-  "coming"
+  "coming",
+  "upcoming",
+  "following",
+  "this",
+  "from",
+  "between"
 ];
 var GHOST_UNIT_WORDS = ["days", "weeks", "months", "years"];
 function getDateGhostCompletion(input) {
@@ -3111,11 +3652,14 @@ function getDateGhostCompletion(input) {
       candidates = GHOST_UNIT_WORDS;
     }
     minLength = 1;
-  } else if (prevToken === "last" || prevToken === "past" || prevToken === "next" || prevToken === "coming" || prevToken === "previous" || prevToken === "upcoming") {
-    candidates = WEEKDAY_KEYS;
+  } else if (prevToken === "last" || prevToken === "past" || prevToken === "next" || prevToken === "coming" || prevToken === "previous" || prevToken === "upcoming" || prevToken === "following" || prevToken === "this") {
+    candidates = [...WEEKDAY_KEYS, "week", "weekend", "month", "year"];
     minLength = 2;
   } else if (prevToken === "day" || prevToken === "days" || prevToken === "week" || prevToken === "weeks" || prevToken === "month" || prevToken === "months" || prevToken === "year" || prevToken === "years") {
-    candidates = ["ago"];
+    candidates = ["ago", "from"];
+    minLength = 1;
+  } else if (prevToken === "from") {
+    candidates = ["now", "today"];
     minLength = 1;
   } else {
     candidates = GHOST_GENERAL_WORDS;
@@ -3137,15 +3681,40 @@ function getDateGhostCompletion(input) {
 }
 var RANGE_CONNECTOR_FUZZY_KEYS = ["until", "through", "upto"];
 function splitRangeInput(normalizedInput) {
-  const directMatch = normalizedInput.match(
-    /^(.*?)\s(?:to|until|til|till|through|thru|upto|->)\s(.*)$|^(.*?)\sup to\s(.*)$|^(.*?)\s[–—]\s(.*)$/
+  const betweenMatch = normalizedInput.match(/^between\s+(.+?)\s+and\s+(.+)$/);
+  if (betweenMatch?.[1] && betweenMatch[2]) {
+    return { leftInput: betweenMatch[1], rightInput: betweenMatch[2] };
+  }
+  const cleaned = normalizedInput.replace(/^from\s+/, "");
+  const directMatch = cleaned.match(
+    /^(.*?)\s(?:to|until|til|till|through|thru|upto|->)\s(.*)$|^(.*?)\sup to\s(.*)$|^(.*?)\s[–—]\s(.*)$|^(.*?)\s*\.\.\s*(.*)$/
   );
   if (directMatch) {
-    const leftInput = directMatch[1] || directMatch[3] || directMatch[5] || "";
-    const rightInput = directMatch[2] || directMatch[4] || directMatch[6] || "";
+    const leftInput = directMatch[1] || directMatch[3] || directMatch[5] || directMatch[7] || "";
+    const rightInput = directMatch[2] || directMatch[4] || directMatch[6] || directMatch[8] || "";
     if (leftInput && rightInput) return { leftInput, rightInput };
   }
-  const tokens = normalizedInput.split(" ").filter(Boolean);
+  const yearSpanMatch = cleaned.match(/^(\d{4})-(\d{4})$/);
+  if (yearSpanMatch?.[1] && yearSpanMatch[2]) {
+    return { leftInput: yearSpanMatch[1], rightInput: yearSpanMatch[2] };
+  }
+  const monthDaySpanMatch = cleaned.match(/^([a-z]+)\s+(\d{1,2})-(\d{1,2})(?:\s+(\d{2,4}))?$/);
+  if (monthDaySpanMatch?.[1] && monthMatches(monthDaySpanMatch[1]).length) {
+    const yearSuffix = monthDaySpanMatch[4] ? ` ${monthDaySpanMatch[4]}` : "";
+    return {
+      leftInput: `${monthDaySpanMatch[1]} ${monthDaySpanMatch[2]}`,
+      rightInput: `${monthDaySpanMatch[3]}${yearSuffix}`
+    };
+  }
+  const daySpanMonthMatch = cleaned.match(/^(\d{1,2})-(\d{1,2})\s+([a-z]+)(?:\s+(\d{2,4}))?$/);
+  if (daySpanMonthMatch?.[3] && monthMatches(daySpanMonthMatch[3]).length) {
+    const yearSuffix = daySpanMonthMatch[4] ? ` ${daySpanMonthMatch[4]}` : "";
+    return {
+      leftInput: daySpanMonthMatch[1] || "",
+      rightInput: `${daySpanMonthMatch[2]} ${daySpanMonthMatch[3]}${yearSuffix}`
+    };
+  }
+  const tokens = cleaned.split(" ").filter(Boolean);
   for (let i = 1; i < tokens.length - 1; i += 1) {
     const token = normalizeToken(tokens[i] || "");
     if (token.length < 4 || !/^[a-z]+$/.test(token)) continue;
@@ -3160,11 +3729,114 @@ function splitRangeInput(normalizedInput) {
       };
     }
   }
-  const hyphenMatch = normalizedInput.match(/^(.*?)\s-\s(.*)$/);
+  const hyphenMatch = cleaned.match(/^(.*?)\s-\s(.*)$/);
   if (hyphenMatch?.[1] && hyphenMatch[2]) {
     return { leftInput: hyphenMatch[1], rightInput: hyphenMatch[2] };
   }
   return null;
+}
+function resolveRangePresetBounds(normalizedInput, today, dayFavor) {
+  const rollingMatch = normalizedInput.match(
+    /^(last|past|previous|prev|next|coming|upcoming)\s+(\d+)\s*(d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)$/
+  );
+  if (rollingMatch) {
+    const dir = rollingMatch[1] || "";
+    const amount = Number(rollingMatch[2]);
+    const unit = rollingMatch[3] || "";
+    if (!amount || amount < 1) return [];
+    const isForward = dir === "next" || dir === "coming" || dir === "upcoming";
+    if (isForward) {
+      const shift2 = unit === "d" || unit === "day" || unit === "days" ? { days: amount - 1 } : unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks" ? { days: amount * 7 - 1 } : unit === "mo" || unit === "mos" || unit === "month" || unit === "months" ? { months: amount, days: -1 } : { years: amount, days: -1 };
+      return [{ startDate: today, endDate: shiftDate(today, shift2) }];
+    }
+    const shift = unit === "d" || unit === "day" || unit === "days" ? { days: -(amount - 1) } : unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks" ? { days: -(amount * 7 - 1) } : unit === "mo" || unit === "mos" || unit === "month" || unit === "months" ? { months: -amount, days: 1 } : { years: -amount, days: 1 };
+    return [{ startDate: shiftDate(today, shift), endDate: today }];
+  }
+  const periodMatch = normalizedInput.match(
+    /^(this|last|past|previous|prev|next|coming|upcoming)\s+(week|wk|month|mo|year|yr|weekend)$/
+  );
+  if (periodMatch) {
+    const mod = periodMatch[1] || "";
+    const period = periodMatch[2] || "";
+    const offset = mod === "this" ? 0 : mod === "next" || mod === "coming" || mod === "upcoming" ? 1 : -1;
+    const weekStart = startOfIsoWeek(today);
+    if (period === "week" || period === "wk") {
+      const startDate = shiftDate(weekStart, { days: offset * 7 });
+      return [{ startDate, endDate: shiftDate(startDate, { days: 6 }) }];
+    }
+    if (period === "weekend") {
+      const thisSaturday = shiftDate(weekStart, { days: 5 });
+      const startDate = shiftDate(thisSaturday, { days: offset * 7 });
+      return [{ startDate, endDate: shiftDate(startDate, { days: 1 }) }];
+    }
+    if (period === "month" || period === "mo") {
+      const target = shiftDate(
+        { year: today.year, month: today.month, day: 1 },
+        { months: offset }
+      );
+      return [
+        {
+          startDate: { year: target.year, month: target.month, day: 1 },
+          endDate: {
+            year: target.year,
+            month: target.month,
+            day: daysInMonth2(target.year, target.month)
+          }
+        }
+      ];
+    }
+    if (period === "year" || period === "yr") {
+      const targetYear = today.year + offset;
+      return [
+        {
+          startDate: { year: targetYear, month: 1, day: 1 },
+          endDate: { year: targetYear, month: 12, day: 31 }
+        }
+      ];
+    }
+  }
+  const quarterMatch = normalizedInput.match(/^(?:q([1-4])(?:\s+(\d{2,4}))?|(\d{4})\s+q([1-4]))$/);
+  if (quarterMatch) {
+    const quarter = Number(quarterMatch[1] || quarterMatch[4]);
+    const rawYear = quarterMatch[2] || quarterMatch[3];
+    const year = rawYear ? normalizeYear(Number(rawYear), today.year) : today.year;
+    if (year !== null && quarter >= 1 && quarter <= 4) {
+      const startMonth = (quarter - 1) * 3 + 1;
+      const endMonth = startMonth + 2;
+      return [
+        {
+          startDate: { year, month: startMonth, day: 1 },
+          endDate: { year, month: endMonth, day: daysInMonth2(year, endMonth) }
+        }
+      ];
+    }
+  }
+  if (normalizedInput === "ytd" || normalizedInput === "year to date") {
+    return [{ startDate: { year: today.year, month: 1, day: 1 }, endDate: today }];
+  }
+  if (normalizedInput === "mtd" || normalizedInput === "month to date") {
+    return [{ startDate: { year: today.year, month: today.month, day: 1 }, endDate: today }];
+  }
+  if (normalizedInput === "wtd" || normalizedInput === "week to date") {
+    return [{ startDate: startOfIsoWeek(today), endDate: today }];
+  }
+  const monthOnlyMatch = normalizedInput.match(
+    /^(?:([a-z]{3,})(?:\s+(\d{4}))?|(\d{4})\s+([a-z]{3,}))$/
+  );
+  if (monthOnlyMatch) {
+    const monthToken = monthOnlyMatch[1] || monthOnlyMatch[4] || "";
+    const explicitYearRaw = monthOnlyMatch[2] || monthOnlyMatch[3] || "";
+    const exactMonths = monthMatches(monthToken).filter((m) => !m.partial);
+    if (exactMonths.length === 1 && exactMonths[0]) {
+      const month = exactMonths[0].month;
+      const years = explicitYearRaw ? [Number(explicitYearRaw)] : month < today.month ? dayFavor === "future" ? [today.year + 1, today.year] : [today.year, today.year + 1] : [today.year];
+      return years.map((year) => ({
+        startDate: { year, month, day: 1 },
+        endDate: { year, month, day: daysInMonth2(year, month) }
+      }));
+    }
+  }
+  return [];
 }
 function formatRangeLabel(startSuggestion, endSuggestion, timezone, mode) {
   const hasWeekdayPrefix = /^(Past|Upcoming|Today)\s+/.test(startSuggestion.label) || /^(Past|Upcoming|Today)\s+/.test(endSuggestion.label);
@@ -3206,49 +3878,56 @@ function buildDateRangeSuggestions(input, options = {}) {
   if (!normalizedInput) return [];
   const parserOptions = resolveParserOptions({ ...options, includeDefaultOption: false });
   const { bounds, minComparable, maxComparable, maxOptions, mode, now, timezone } = parserOptions;
-  const presetMatch = normalizedInput.match(
-    /^(last|past)\s+(\d+)\s*(d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)$/
-  );
-  if (presetMatch) {
-    const amount = Number(presetMatch[2]);
-    const unit = presetMatch[3] || "";
-    const today = getCalendarDateInTimeZone(now, timezone);
-    const shift = unit === "d" || unit === "day" || unit === "days" ? { days: -(amount - 1) } : unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks" ? { days: -(amount * 7 - 1) } : unit === "mo" || unit === "mos" || unit === "month" || unit === "months" ? { months: -amount, days: 1 } : { years: -amount, days: 1 };
-    const startDate = shiftDate(today, shift);
-    const startOptions = buildPointSuggestions(
-      toDateValue(startDate.year, startDate.month, startDate.day),
-      {
-        ...parserOptions,
-        timeFavor: "start"
+  const today = getCalendarDateInTimeZone(now, timezone);
+  const presetBoundsList = resolveRangePresetBounds(normalizedInput, today, parserOptions.dayFavor);
+  if (presetBoundsList.length > 0) {
+    const presetResults = [];
+    for (let idx = 0; idx < presetBoundsList.length; idx += 1) {
+      const item = presetBoundsList[idx];
+      if (!item) continue;
+      const { startDate, endDate } = item;
+      const startOptions = buildPointSuggestions(
+        toDateValue(startDate.year, startDate.month, startDate.day),
+        {
+          ...parserOptions,
+          minComparable: null,
+          maxComparable: null,
+          timeFavor: "start"
+        }
+      );
+      const endOptions = buildPointSuggestions(
+        toDateValue(endDate.year, endDate.month, endDate.day),
+        {
+          ...parserOptions,
+          minComparable: null,
+          maxComparable: null,
+          timeFavor: "end"
+        }
+      );
+      const startSuggestion = startOptions[0];
+      const endSuggestion = endOptions[0];
+      if (!startSuggestion || !endSuggestion) continue;
+      const startComparable = suggestionComparableValue(startSuggestion);
+      const endComparable = suggestionComparableValue(endSuggestion);
+      if (Number.isNaN(startComparable) || Number.isNaN(endComparable) || startComparable > endComparable) {
+        continue;
       }
-    );
-    const endOptions = buildPointSuggestions(toDateValue(today.year, today.month, today.day), {
-      ...parserOptions,
-      timeFavor: "end"
-    });
-    const startSuggestion = startOptions[0];
-    const endSuggestion = endOptions[0];
-    if (!startSuggestion || !endSuggestion) return [];
-    const startComparable = suggestionComparableValue(startSuggestion);
-    const endComparable = suggestionComparableValue(endSuggestion);
-    if (Number.isNaN(startComparable) || Number.isNaN(endComparable) || startComparable > endComparable) {
-      return [];
-    }
-    if (minComparable !== null && (bounds === "exclusive" ? startComparable <= minComparable || endComparable <= minComparable : startComparable < minComparable || endComparable < minComparable) || maxComparable !== null && (bounds === "exclusive" ? startComparable >= maxComparable || endComparable >= maxComparable : startComparable > maxComparable || endComparable > maxComparable)) {
-      return [];
-    }
-    return [
-      {
+      if (!isWithinBounds(startSuggestion, minComparable, maxComparable, bounds) || !isWithinBounds(endSuggestion, minComparable, maxComparable, bounds)) {
+        continue;
+      }
+      presetResults.push({
         label: formatRangeLabel(startSuggestion, endSuggestion, timezone, mode),
+        hint: formatRangeDurationHint(startSuggestion, endSuggestion, mode),
         startLabel: startSuggestion.label,
         endLabel: endSuggestion.label,
         startValue: startSuggestion.value,
         endValue: endSuggestion.value,
-        score: startSuggestion.score + endSuggestion.score + 20,
+        score: startSuggestion.score + endSuggestion.score + 20 - idx * 2,
         timezone,
         mode
-      }
-    ];
+      });
+    }
+    return presetResults.slice(0, maxOptions);
   }
   const split = splitRangeInput(normalizedInput);
   if (!split) return [];
@@ -3277,7 +3956,7 @@ function buildDateRangeSuggestions(input, options = {}) {
   ) };
   const ranges = [];
   const seen = /* @__PURE__ */ new Set();
-  const addRangePair = (startSuggestion, endSuggestion, scoreBonus = 10) => {
+  const addRangePair = (startSuggestion, endSuggestion, scoreBonus = 10, swapped = false) => {
     const startComparable = suggestionComparableValue(startSuggestion);
     const endComparable = suggestionComparableValue(endSuggestion);
     if (Number.isNaN(startComparable) || Number.isNaN(endComparable) || startComparable > endComparable) {
@@ -3291,6 +3970,7 @@ function buildDateRangeSuggestions(input, options = {}) {
     seen.add(key);
     ranges.push({
       label: formatRangeLabel(startSuggestion, endSuggestion, timezone, mode),
+      hint: formatRangeDurationHint(startSuggestion, endSuggestion, mode, swapped),
       startLabel: startSuggestion.label,
       endLabel: endSuggestion.label,
       startValue: startSuggestion.value,
@@ -3509,6 +4189,24 @@ function buildDateRangeSuggestions(input, options = {}) {
           });
           for (const rolledEnd of rolledEnds) {
             addRangePair(startSuggestion, rolledEnd, 10);
+          }
+        }
+      }
+      const primaryStart = startSuggestions[0];
+      const primaryEnd = endSuggestions[0];
+      const sameMonthReversed = Boolean(
+        primaryStart && primaryEnd && primaryStart.year === primaryEnd.year && primaryStart.month === primaryEnd.month && primaryStart.day > primaryEnd.day
+      );
+      if (ranges.length === 0 || sameMonthReversed) {
+        const swappedStarts = buildPointSuggestions(rightInput, leftOptions);
+        const swappedEnds = buildPointSuggestions(leftInput, rightOptions);
+        const swapBonus = sameMonthReversed ? 14 : -5;
+        for (const swappedStart of swappedStarts) {
+          for (const swappedEnd of swappedEnds) {
+            if (sameMonthReversed && (swappedStart.year !== swappedEnd.year || swappedStart.month !== swappedEnd.month)) {
+              continue;
+            }
+            addRangePair(swappedStart, swappedEnd, swapBonus, true);
           }
         }
       }
@@ -3733,6 +4431,7 @@ function renderCalendarIcon() {
 function suggestionsToOptions(suggestions, labelFormatter) {
   return suggestions.map((s) => ({
     label: labelFormatter ? labelFormatter(s) : s.label,
+    hint: s.hint,
     value: s.value
   }));
 }

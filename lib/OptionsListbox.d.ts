@@ -1,6 +1,7 @@
 export default OptionsListbox;
 export type Option = {
     label: string;
+    hint?: string | undefined;
     value: string;
     disabled?: boolean | undefined;
 };
@@ -106,6 +107,7 @@ export type OptionsListboxRef = {
 /**
  * @typedef {Object} Option
  * @property {string} label
+ * @property {string} [hint]
  * @property {string} value
  * @property {boolean} [disabled]
  */

@@ -79,7 +79,7 @@ export type DateParserOptions = {
     maxValue?: string | undefined;
     maxOptions?: number | undefined;
 };
-export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
+export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfWeek" | "endOfWeek" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
 export type DateSuggestion = {
     label: string;
     hint: string;

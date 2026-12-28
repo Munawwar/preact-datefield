@@ -1122,3 +1122,150 @@ test("M1: month-only inputs suggest start/end of month in point mode and full mo
   assert.equal(janFutureRange?.startValue, "2027-01-01");
   assert.equal(janFutureRange?.endValue, "2027-01-31");
 });
+
+test("M1: period boundaries (start/end of week/month/year, modifiers, shorthands, and ranges)", () => {
+  // NOW is Tue Mar 24, 2026 -> ISO week is Mon Mar 23 .. Sun Mar 29
+  assert.equal(first("start of week", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(first("beginning of the week", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(first("end of week", { mode: "date" })?.value, "2026-03-29");
+  assert.equal(first("start of month", { mode: "date" })?.value, "2026-03-01");
+  assert.equal(first("end of month", { mode: "date" })?.value, "2026-03-31");
+  assert.equal(first("end of the month", { mode: "date" })?.value, "2026-03-31");
+  assert.equal(first("start of year", { mode: "date" })?.value, "2026-01-01");
+  assert.equal(first("end of year", { mode: "date" })?.value, "2026-12-31");
+
+  // Shorthands
+  assert.equal(first("sow", { mode: "date" })?.value, "2026-03-23");
+  assert.equal(first("eow", { mode: "date" })?.value, "2026-03-29");
+  assert.equal(first("som", { mode: "date" })?.value, "2026-03-01");
+  assert.equal(first("eom", { mode: "date" })?.value, "2026-03-31");
+  assert.equal(first("soy", { mode: "date" })?.value, "2026-01-01");
+  assert.equal(first("eoy", { mode: "date" })?.value, "2026-12-31");
+
+  // Relative period modifiers & named periods
+  assert.equal(first("start of next month", { mode: "date" })?.value, "2026-04-01");
+  assert.equal(first("end of next month", { mode: "date" })?.value, "2026-04-30");
+  assert.equal(first("end of last month", { mode: "date" })?.value, "2026-02-28");
+  assert.equal(first("start of last week", { mode: "date" })?.value, "2026-03-16");
+  assert.equal(first("end of next week", { mode: "date" })?.value, "2026-04-05");
+  assert.equal(first("start of next year", { mode: "date" })?.value, "2027-01-01");
+  assert.equal(first("end of last year", { mode: "date" })?.value, "2025-12-31");
+  assert.equal(first("end of feb 2028", { mode: "date" })?.value, "2028-02-29");
+  assert.equal(first("start of 2027", { mode: "date" })?.value, "2027-01-01");
+  assert.equal(first("end of q1", { mode: "date" })?.value, "2026-03-31");
+  assert.equal(first("start of q3 2027", { mode: "date" })?.value, "2027-07-01");
+
+  // Datetime mode applies start/end boundary times & round-trips emitted labels cleanly
+  const eomDt = first("end of month", { mode: "datetime", timeFavor: "start" });
+  assert.equal(eomDt?.label, "Mar 31, 2026 - end of month (Asia/Dubai)");
+  assert.equal(eomDt?.hour, 23);
+  assert.equal(eomDt?.minute, 59);
+  assert.equal(first(eomDt?.label || "", { mode: "datetime" })?.value, eomDt?.value);
+
+  const eowDt = first("end of week", { mode: "datetime", timeFavor: "start" });
+  assert.equal(eowDt?.label, "Mar 29, 2026 - end of week (Asia/Dubai)");
+  assert.equal(eowDt?.hour, 23);
+  assert.equal(first(eowDt?.label || "", { mode: "datetime" })?.value, eowDt?.value);
+
+  // Explicit time overrides boundary time on period boundaries
+  const eom5pm = first("end of month 5pm", { mode: "datetime" });
+  assert.equal(eom5pm?.label, "Mar 31, 2026 - 5:00 PM (Asia/Dubai)");
+
+  // Composes naturally inside ranges
+  const weekRange = firstRange("start of week to end of week", { mode: "date" });
+  assert.equal(weekRange?.startValue, "2026-03-23");
+  assert.equal(weekRange?.endValue, "2026-03-29");
+
+  const toEoy = firstRange("today to end of year", { mode: "date" });
+  assert.equal(toEoy?.startValue, "2026-03-24");
+  assert.equal(toEoy?.endValue, "2026-12-31");
+
+  // Ghost completion after "of"
+  assert.equal(getDateGhostCompletion("end of m"), "onth");
+  assert.equal(getDateGhostCompletion("start of w"), "eek");
+});
+
+test("M1: word numbers in single-date offsets and rolling range presets", () => {
+  // Past offsets
+  assert.equal(first("two weeks ago", { mode: "date" })?.value, "2026-03-10");
+  assert.equal(first("a month ago", { mode: "date" })?.value, "2026-02-24");
+  assert.equal(first("one year ago", { mode: "date" })?.value, "2025-03-24");
+  assert.equal(first("twenty-one days ago", { mode: "date" })?.value, "2026-03-03");
+  assert.equal(first("twenty one days ago", { mode: "date" })?.value, "2026-03-03");
+  assert.equal(first("a couple of weeks ago", { mode: "date" })?.value, "2026-03-10");
+
+  // Future offsets
+  assert.equal(first("five days from now", { mode: "date" })?.value, "2026-03-29");
+  assert.equal(first("two weeks from today", { mode: "date" })?.value, "2026-04-07");
+  assert.equal(first("in a week", { mode: "date" })?.value, "2026-03-31");
+  assert.equal(first("in three months", { mode: "date" })?.value, "2026-06-24");
+  assert.equal(first("ten days later", { mode: "date" })?.value, "2026-04-03");
+
+  // With time in datetime mode
+  assert.equal(
+    first("two weeks ago 5pm", { mode: "datetime" })?.label,
+    "Mar 10, 2026 - 5:00 PM (Asia/Dubai)",
+  );
+
+  // Rolling range presets with word numbers
+  const lastTwoWeeks = firstRange("last two weeks", { mode: "date" });
+  assert.equal(lastTwoWeeks?.startValue, "2026-03-11");
+  assert.equal(lastTwoWeeks?.endValue, "2026-03-24");
+
+  const nextFiveDays = firstRange("next five days", { mode: "date" });
+  assert.equal(nextFiveDays?.startValue, "2026-03-24");
+  assert.equal(nextFiveDays?.endValue, "2026-03-28");
+
+  const aMonthAgoRange = firstRange("a month ago to today", { mode: "date" });
+  assert.equal(aMonthAgoRange?.startValue, "2026-02-24");
+  assert.equal(aMonthAgoRange?.endValue, "2026-03-24");
+
+  // Ghost completion after word numbers
+  assert.equal(getDateGhostCompletion("two w"), "eeks");
+  assert.equal(getDateGhostCompletion("a m"), "onth");
+  assert.equal(getDateGhostCompletion("five d"), "ays");
+});
+
+test("M1/M3: noon, midday, and midnight time keywords (standalone, paired with dates, and in ranges)", () => {
+  // Standalone in datetime mode
+  assert.equal(first("noon", { mode: "datetime" })?.label, "Mar 24, 2026 - 12:00 PM (Asia/Dubai)");
+  assert.equal(first("midday", { mode: "datetime" })?.label, "Mar 24, 2026 - 12:00 PM (Asia/Dubai)");
+  assert.equal(
+    first("midnight", { mode: "datetime" })?.label,
+    "Mar 24, 2026 - 12:00 AM (Asia/Dubai)",
+  );
+
+  // Paired with dates and optional "at" connector
+  assert.equal(
+    first("tomorrow noon", { mode: "datetime" })?.label,
+    "Mar 25, 2026 - 12:00 PM (Asia/Dubai)",
+  );
+  assert.equal(
+    first("tomorrow at noon", { mode: "datetime" })?.label,
+    "Mar 25, 2026 - 12:00 PM (Asia/Dubai)",
+  );
+  assert.equal(
+    first("Mar 6 midnight", { mode: "datetime" })?.label,
+    "Mar 6, 2026 - 12:00 AM (Asia/Dubai)",
+  );
+  assert.equal(
+    first("next friday at midnight", { mode: "datetime" })?.label,
+    "Upcoming Friday, Mar 27, 2026 - 12:00 AM (Asia/Dubai)",
+  );
+
+  // Ranges (same-day and overnight rollover to next-day midnight)
+  const noonTo5 = firstRange("noon to 5pm", { mode: "datetime" });
+  assert.equal(noonTo5?.label, "Mar 24, 2026 - 12:00 PM – 5:00 PM (Asia/Dubai)");
+  assert.equal(noonTo5?.hint, "5 hours");
+
+  const overnightToMidnight = firstRange("Mar 6 9pm to midnight", { mode: "datetime" });
+  assert.equal(
+    overnightToMidnight?.label,
+    "Mar 6, 2026 - 9:00 PM to Mar 7, 2026 - 12:00 AM (Asia/Dubai)",
+  );
+  assert.equal(overnightToMidnight?.hint, "3 hours");
+
+  // Ghost completion: "mid" -> "night", while "no" still completes "november"
+  assert.equal(getDateGhostCompletion("mid"), "night");
+  assert.equal(getDateGhostCompletion("no"), "vember");
+});

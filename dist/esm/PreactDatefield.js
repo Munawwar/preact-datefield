@@ -1373,6 +1373,8 @@ var BOUNDARY_LABELS = (
     none: "",
     startOfDay: "start of day",
     endOfDay: "end of day",
+    startOfWeek: "start of week",
+    endOfWeek: "end of week",
     startOfMonth: "start of month",
     endOfMonth: "end of month",
     startOfYear: "start of year",
@@ -1384,10 +1386,62 @@ var BOUNDARY_PHRASES = (
   {
     "start:day": "startOfDay",
     "end:day": "endOfDay",
+    "start:week": "startOfWeek",
+    "end:week": "endOfWeek",
     "start:month": "startOfMonth",
     "end:month": "endOfMonth",
     "start:year": "startOfYear",
     "end:year": "endOfYear"
+  }
+);
+var WORD_NUMBERS = (
+  /** @type {Record<string, number>} */
+  {
+    a: 1,
+    an: 1,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    eleven: 11,
+    twelve: 12,
+    thirteen: 13,
+    fourteen: 14,
+    fifteen: 15,
+    sixteen: 16,
+    seventeen: 17,
+    eighteen: 18,
+    nineteen: 19
+  }
+);
+var TENS_WORDS = (
+  /** @type {Record<string, number>} */
+  {
+    twenty: 20,
+    thirty: 30,
+    forty: 40,
+    fifty: 50,
+    sixty: 60,
+    seventy: 70,
+    eighty: 80,
+    ninety: 90
+  }
+);
+var PERIOD_BOUNDARY_SHORTHANDS = (
+  /** @type {Record<string, { edge: "start" | "end", unit: "week" | "month" | "year" }>} */
+  {
+    sow: { edge: "start", unit: "week" },
+    eow: { edge: "end", unit: "week" },
+    som: { edge: "start", unit: "month" },
+    eom: { edge: "end", unit: "month" },
+    soy: { edge: "start", unit: "year" },
+    eoy: { edge: "end", unit: "year" }
   }
 );
 function normalizeInput(input) {
@@ -1631,6 +1685,20 @@ function parseTimeCandidates(tokens, allowSeconds, allowMilliseconds) {
     if (consumed.has(i)) continue;
     const token = normalizeToken(tokens[i] || "");
     if (!token) continue;
+    if (token === "noon" || token === "midday" || token === "midnight") {
+      consumed.add(i);
+      out.push({
+        hour: token === "midnight" ? 0 : 12,
+        minute: 0,
+        second: 0,
+        millisecond: 0,
+        usedIndices: /* @__PURE__ */ new Set([i]),
+        assumedMeridiem: false,
+        hadSeconds: false,
+        hadMilliseconds: false
+      });
+      continue;
+    }
     const attached = token.match(
       /^(\d{1,2})(?::(\d{2})(?::(\d{2})(?:[:.](\d{1,3}))?)?)?(a(?:\.?m)?|p(?:\.?m)?)$/
     );
@@ -1769,6 +1837,120 @@ function matchWeekdayDirection(token) {
   }
   return null;
 }
+function parseWordOrInt(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  if (Object.hasOwn(WORD_NUMBERS, trimmed)) return WORD_NUMBERS[trimmed] ?? null;
+  if (Object.hasOwn(TENS_WORDS, trimmed)) return TENS_WORDS[trimmed] ?? null;
+  if (trimmed === "couple" || trimmed === "a couple" || trimmed === "a couple of") return 2;
+  const compound = trimmed.match(/^([a-z]+)[\s-]+([a-z]+)$/);
+  if (compound?.[1] && compound[2]) {
+    const tens = TENS_WORDS[compound[1]];
+    const ones = WORD_NUMBERS[compound[2]];
+    if (tens !== void 0 && ones !== void 0 && ones >= 1 && ones <= 9) {
+      return tens + ones;
+    }
+  }
+  return null;
+}
+function buildPeriodBoundaryDates(edge, unit, offset, allIndices, today) {
+  if (unit === "week") {
+    const weekStart = shiftDate(startOfIsoWeek(today), { days: offset * 7 });
+    const date2 = edge === "end" ? shiftDate(weekStart, { days: 6 }) : weekStart;
+    return [
+      makeRelativeParsedDate(date2, allIndices, {
+        boundary: edge === "end" ? "endOfWeek" : "startOfWeek"
+      })
+    ];
+  }
+  if (unit === "month") {
+    const target = shiftDate({ year: today.year, month: today.month, day: 1 }, { months: offset });
+    const date2 = edge === "end" ? { year: target.year, month: target.month, day: daysInMonth(target.year, target.month) } : { year: target.year, month: target.month, day: 1 };
+    return [
+      makeRelativeParsedDate(date2, allIndices, {
+        boundary: edge === "end" ? "endOfMonth" : "startOfMonth"
+      })
+    ];
+  }
+  const year = today.year + offset;
+  const date = edge === "end" ? { year, month: 12, day: 31 } : { year, month: 1, day: 1 };
+  return [
+    makeRelativeParsedDate(date, allIndices, {
+      boundary: edge === "end" ? "endOfYear" : "startOfYear"
+    })
+  ];
+}
+function parsePeriodBoundaryCandidates(joinedPhrase, allIndices, today, dayFavor) {
+  const shorthand = PERIOD_BOUNDARY_SHORTHANDS[joinedPhrase];
+  if (shorthand) {
+    return buildPeriodBoundaryDates(shorthand.edge, shorthand.unit, 0, allIndices, today);
+  }
+  const boundaryMatch = joinedPhrase.match(/^(start|beginning|begin|end)\s+of\s+(?:the\s+)?(.+)$/);
+  if (!boundaryMatch?.[1] || !boundaryMatch[2]) return [];
+  const edge = boundaryMatch[1] === "end" ? "end" : "start";
+  const target = boundaryMatch[2].trim();
+  const relPeriodMatch = target.match(
+    /^(?:(this|current|last|past|previous|prev|next|coming|upcoming|following)\s+)?(week|wk|month|mo|year|yr)$/
+  );
+  if (relPeriodMatch?.[2]) {
+    const mod = relPeriodMatch[1] || "this";
+    const offset = mod === "this" || mod === "current" ? 0 : mod === "next" || mod === "coming" || mod === "upcoming" || mod === "following" ? 1 : -1;
+    const unit = relPeriodMatch[2] === "week" || relPeriodMatch[2] === "wk" ? "week" : relPeriodMatch[2] === "month" || relPeriodMatch[2] === "mo" ? "month" : "year";
+    return buildPeriodBoundaryDates(edge, unit, offset, allIndices, today);
+  }
+  const yearMatch = target.match(/^(\d{4})$/);
+  if (yearMatch?.[1]) {
+    const year = Number(yearMatch[1]);
+    return [
+      makeRelativeParsedDate(
+        edge === "end" ? { year, month: 12, day: 31 } : { year, month: 1, day: 1 },
+        allIndices,
+        { boundary: edge === "end" ? "endOfYear" : "startOfYear" }
+      )
+    ];
+  }
+  const quarterMatch = target.match(/^(?:q([1-4])(?:\s+(\d{2,4}))?|(\d{4})\s+q([1-4]))$/);
+  if (quarterMatch) {
+    const quarter = Number(quarterMatch[1] || quarterMatch[4]);
+    const rawYear = quarterMatch[2] || quarterMatch[3];
+    const year = rawYear ? normalizeYear(Number(rawYear), today.year) : today.year;
+    if (year !== null && quarter >= 1 && quarter <= 4) {
+      const startMonth = (quarter - 1) * 3 + 1;
+      const month = edge === "end" ? startMonth + 2 : startMonth;
+      const day = edge === "end" ? daysInMonth(year, month) : 1;
+      return [
+        makeRelativeParsedDate({ year, month, day }, allIndices, {
+          boundary: edge === "end" ? "endOfMonth" : "startOfMonth"
+        })
+      ];
+    }
+  }
+  const monthMatch = target.match(/^(?:([a-z]{3,})(?:\s+(\d{2,4}))?|(\d{4})\s+([a-z]{3,}))$/);
+  if (monthMatch) {
+    const monthToken = monthMatch[1] || monthMatch[4] || "";
+    const rawYear = monthMatch[2] || monthMatch[3] || "";
+    const exactMonths = monthMatches(monthToken).filter((m) => !m.partial);
+    if (exactMonths.length === 1 && exactMonths[0]) {
+      const month = exactMonths[0].month;
+      const explicitYear = rawYear ? normalizeYear(Number(rawYear), today.year) : null;
+      if (rawYear && explicitYear === null) return [];
+      const years = explicitYear !== null ? [explicitYear] : month < today.month ? dayFavor === "future" ? [today.year + 1, today.year] : [today.year, today.year + 1] : [today.year];
+      return years.map(
+        (year, idx) => makeRelativeParsedDate(
+          { year, month, day: edge === "end" ? daysInMonth(year, month) : 1 },
+          allIndices,
+          {
+            explicitYear: explicitYear !== null,
+            orderPenalty: idx * 2,
+            boundary: edge === "end" ? "endOfMonth" : "startOfMonth"
+          }
+        )
+      );
+    }
+  }
+  return [];
+}
 function normalizeDurationUnit(unit) {
   if (unit === "d" || unit === "day" || unit === "days") return "day";
   if (unit === "w" || unit === "wk" || unit === "wks" || unit === "week" || unit === "weeks") {
@@ -1836,6 +2018,13 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today, dayFavo
     const days = joinedPhrase.includes("after") ? 2 : -2;
     return [makeRelativeParsedDate(shiftDate(today, { days }), allIndices)];
   }
+  const boundaryCandidates = parsePeriodBoundaryCandidates(
+    joinedPhrase,
+    allIndices,
+    today,
+    dayFavor
+  );
+  if (boundaryCandidates.length) return boundaryCandidates;
   if (remainingTokens.length === 2) {
     const [modifier, targetToken] = remainingTokens;
     const direction = modifier ? matchWeekdayDirection(modifier.token) : null;
@@ -1913,13 +2102,17 @@ function parseRelativeDateCandidates(tokens, consumedTimeIndices, today, dayFavo
       }
     }
   }
-  const pastMatch = joinedPhrase.match(/^(\d+)\s*([a-z]+)\s+ago$/);
-  const futureMatch = joinedPhrase.match(/^in\s+(\d+)\s*([a-z]+)$/) || joinedPhrase.match(/^(\d+)\s*([a-z]+)\s+(?:from\s+(?:now|today)|later|ahead)$/);
+  const pastMatch = joinedPhrase.match(/^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+ago$/);
+  const futureMatch = joinedPhrase.match(/^in\s+(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))$/) || joinedPhrase.match(
+    /^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+(?:from\s+(?:now|today)|later|ahead)$/
+  );
   const offsetMatch = pastMatch || futureMatch;
   if (!offsetMatch) return [];
+  const amount = parseWordOrInt(offsetMatch[1] || offsetMatch[3] || "");
+  if (amount === null) return [];
   const delta = parseDurationDelta(
-    Number(offsetMatch[1]),
-    offsetMatch[2] || "",
+    amount,
+    offsetMatch[2] || offsetMatch[4] || "",
     pastMatch ? -1 : 1
   );
   if (!delta) return [];
@@ -2755,6 +2948,7 @@ function extractExplicitDisplayHints(tokens, defaultTimezone) {
     if (second !== "of") continue;
     const matchedBoundary = BOUNDARY_PHRASES[`${first}:${third}`];
     if (!matchedBoundary) continue;
+    if (third !== "day" && !(i > 0 && tokens[i - 1] === "-")) continue;
     explicitBoundary = matchedBoundary;
     consumedIndices.add(i);
     consumedIndices.add(i + 1);
@@ -2919,7 +3113,9 @@ function parsePointInput(input, options) {
   for (const time of timeCandidates) {
     for (const index of time.usedIndices) {
       consumedIndices.add(index);
-      if (index > 0 && tokens[index - 1] === "-") consumedIndices.add(index - 1);
+      if (index > 0 && (tokens[index - 1] === "-" || tokens[index - 1] === "at")) {
+        consumedIndices.add(index - 1);
+      }
     }
   }
   const today = getCalendarDateInTimeZone(now, timezone);
@@ -3012,7 +3208,9 @@ function parsePointInput(input, options) {
           ...hintIndices
         ]);
         for (const index of timeCandidate.usedIndices) {
-          if (index > 0 && tokens[index - 1] === "-") usedIndices2.add(index - 1);
+          if (index > 0 && (tokens[index - 1] === "-" || tokens[index - 1] === "at")) {
+            usedIndices2.add(index - 1);
+          }
         }
         const ignoredTokenCount2 = Math.max(0, tokens.length - usedIndices2.size);
         const score2 = scoreCandidate(
@@ -3208,7 +3406,12 @@ function isTimeOnlySegment(input, options) {
   if (!timeCandidates.length && !hasDayBoundaryHint) return false;
   const consumed = new Set(hintIndices);
   for (const time of timeCandidates) {
-    for (const index of time.usedIndices) consumed.add(index);
+    for (const index of time.usedIndices) {
+      consumed.add(index);
+      if (index > 0 && (tokens[index - 1] === "-" || tokens[index - 1] === "at")) {
+        consumed.add(index - 1);
+      }
+    }
   }
   const dateCandidates = parseDateCandidates(
     tokens,
@@ -3258,7 +3461,11 @@ var GHOST_GENERAL_WORDS = [
   "following",
   "this",
   "from",
-  "between"
+  "between",
+  "start",
+  "beginning",
+  "end",
+  "midnight"
 ];
 var GHOST_UNIT_WORDS = ["days", "weeks", "months", "years"];
 function getDateGhostCompletion(input) {
@@ -3272,15 +3479,19 @@ function getDateGhostCompletion(input) {
   const prevToken = prevTokens[prevTokens.length - 1] || "";
   let candidates = [];
   let minLength = 2;
-  if (/^\d+$/.test(prevToken)) {
-    const num = Number(prevToken);
-    if (num === 1) {
-      candidates = ["day", "week", "month", "year", ...MONTH_KEYS];
-    } else if (num <= 31) {
+  const prevNumeric = prevToken ? parseWordOrInt(prevToken) : null;
+  if (prevNumeric !== null) {
+    const isDigit = /^\d+$/.test(prevToken);
+    if (prevNumeric === 1) {
+      candidates = ["day", "week", "month", "year", ...isDigit ? MONTH_KEYS : []];
+    } else if (isDigit && prevNumeric <= 31) {
       candidates = [...GHOST_UNIT_WORDS, ...MONTH_KEYS];
     } else {
       candidates = GHOST_UNIT_WORDS;
     }
+    minLength = 1;
+  } else if (prevToken === "of") {
+    candidates = word.length === 1 ? ["week", "month", "year", "this", "next", "last"] : ["week", "month", "year", "this", "next", "last", ...MONTH_KEYS];
     minLength = 1;
   } else if (prevToken === "last" || prevToken === "past" || prevToken === "next" || prevToken === "coming" || prevToken === "previous" || prevToken === "upcoming" || prevToken === "following" || prevToken === "this") {
     candidates = [...WEEKDAY_KEYS, "week", "weekend", "month", "year"];
@@ -3367,20 +3578,21 @@ function splitRangeInput(normalizedInput) {
 }
 function resolveRangePresetBounds(normalizedInput, today, dayFavor) {
   const rollingMatch = normalizedInput.match(
-    /^(last|past|previous|prev|next|coming|upcoming)\s+(\d+)\s*(d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)$/
+    /^(last|past|previous|prev|next|coming|upcoming)\s+(?:(\d+)\s*([a-z]+)|(.+?)\s+([a-z]+))$/
   );
   if (rollingMatch) {
     const dir = rollingMatch[1] || "";
-    const amount = Number(rollingMatch[2]);
-    const unit = normalizeDurationUnit(rollingMatch[3] || "");
-    if (!amount || amount < 1 || !unit) return [];
-    const isForward = dir === "next" || dir === "coming" || dir === "upcoming";
-    const sign = isForward ? 1 : -1;
-    const shift = unit === "day" ? { days: sign * (amount - 1) } : unit === "week" ? { days: sign * (amount * 7 - 1) } : unit === "month" ? { months: sign * amount, days: -sign } : { years: sign * amount, days: -sign };
-    const other = shiftDate(today, shift);
-    return [
-      isForward ? { startDate: today, endDate: other } : { startDate: other, endDate: today }
-    ];
+    const amount = parseWordOrInt(rollingMatch[2] || rollingMatch[4] || "");
+    const unit = normalizeDurationUnit(rollingMatch[3] || rollingMatch[5] || "");
+    if (amount && amount >= 1 && unit) {
+      const isForward = dir === "next" || dir === "coming" || dir === "upcoming";
+      const sign = isForward ? 1 : -1;
+      const shift = unit === "day" ? { days: sign * (amount - 1) } : unit === "week" ? { days: sign * (amount * 7 - 1) } : unit === "month" ? { months: sign * amount, days: -sign } : { years: sign * amount, days: -sign };
+      const other = shiftDate(today, shift);
+      return [
+        isForward ? { startDate: today, endDate: other } : { startDate: other, endDate: today }
+      ];
+    }
   }
   const periodMatch = normalizedInput.match(
     /^(this|last|past|previous|prev|next|coming|upcoming)\s+(week|wk|month|mo|year|yr|weekend)$/

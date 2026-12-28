@@ -5,11 +5,10 @@
  */
 export function useLive<T>(initialValue: T): [() => T, (value: T) => void];
 /**
- * Subscribe to virtual keyboard visibility/height changes (touch devices only).
- * @param {Object} params
- * @param {function(number, boolean): void} [params.heightCallback] - Called with keyboard height and visibility when viewport resizes
- * @returns {function | null} - Unsubscribe function
+ * Subscribe to virtual keyboard height/visibility changes (touch devices only).
+ * @param {{ heightCallback?: (height: number, isVisible: boolean) => void }} params
+ * @returns {(() => void) | null}
  */
 export function subscribeToVirtualKeyboard({ heightCallback }: {
-    heightCallback?: ((arg0: number, arg1: boolean) => void) | undefined;
-}): Function | null;
+    heightCallback?: (height: number, isVisible: boolean) => void;
+}): (() => void) | null;

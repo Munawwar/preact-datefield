@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { subscribeToVirtualKeyboard } from "./hooks.js";
-
-/**
- * @typedef {import("./OptionsListbox.jsx").Translations} Translations
- * @typedef {import("preact").VNode} VNode
- */
+import { CALENDAR_ICON_PATH, cx } from "./utils.js";
 
 /**
  * @typedef {Object} TraySearchListProps
@@ -13,26 +9,23 @@ import { subscribeToVirtualKeyboard } from "./hooks.js";
  * @property {() => void} onClose - Callback to close the tray
  * @property {string} [trayLabel] - Label for the tray header
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
- * @property {Translations} translations - Translation strings
+ * @property {string} placeholder - Search input placeholder text
  * @property {(value: string) => void} onInputChange - Handle input change
  * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
- * @property {import("preact").ComponentChildren} children - The AutocompleteList component
+ * @property {import("preact").ComponentChildren} children - The OptionsListbox component
  */
 
-/**
- * TraySearchList component - handles mobile tray with search input and options list
- * @param {TraySearchListProps} props
- */
+/** @param {TraySearchListProps} props */
 const TraySearchList = ({
   id,
   isOpen,
   onClose,
   trayLabel,
   theme,
-  translations,
+  placeholder,
   onInputChange,
   initialInputValue = "",
   onKeyDown,
@@ -40,113 +33,72 @@ const TraySearchList = ({
   activeDescendantId,
   children,
 }) => {
-  // Tray-specific state
   const [trayInputValue, setTrayInputValue] = useState("");
-  const [virtualKeyboardHeight, setVirtualKeyboardHeight] = useState(0);
-  const trayInputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const trayModalRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const initialInputValueRef = useRef(initialInputValue);
-  initialInputValueRef.current = initialInputValue;
-  const originalOverflowRef = useRef("");
-  const virtualKeyboardHeightAdjustSubscription = useRef(/** @type {function | null} */ (null));
-  const virtualKeyboardExplicitlyClosedRef = useRef(false);
-  const readonlyResetTimeoutRef = useRef(
-    /** @type {ReturnType<typeof setTimeout> | null} */ (null),
-  );
+  const [kbHeight, setKbHeight] = useState(0);
+  const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const initialRef = useRef(initialInputValue);
+  initialRef.current = initialInputValue;
+  const kbClosedRef = useRef(false);
+  const roTimerRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
 
-  // Handle tray input change
-  const handleTrayInputChange = useCallback(
-    /**
-     * @param {import('preact/compat').ChangeEvent<HTMLInputElement>} e
-     */
-    (e) => {
-      const value = e.currentTarget.value;
-      setTrayInputValue(value);
-      onInputChange(value);
-    },
-    [onInputChange],
-  );
-
-  const preventKeyboardReopenOnOptionTap = useCallback(() => {
-    const input = trayInputRef.current;
-    if (!input) return;
-    const shouldTemporarilyDisableInput =
-      virtualKeyboardExplicitlyClosedRef.current === true && document.activeElement === input;
-    if (!shouldTemporarilyDisableInput) return;
+  const preventKbReopen = () => {
+    const input = inputRef.current;
+    if (!input || !kbClosedRef.current || document.activeElement !== input) return;
     input.setAttribute("readonly", "readonly");
-    if (readonlyResetTimeoutRef.current) {
-      clearTimeout(readonlyResetTimeoutRef.current);
-    }
-    readonlyResetTimeoutRef.current = setTimeout(() => {
+    if (roTimerRef.current) clearTimeout(roTimerRef.current);
+    roTimerRef.current = setTimeout(() => {
       input.removeAttribute("readonly");
-      readonlyResetTimeoutRef.current = null;
+      roTimerRef.current = null;
     }, 10);
-  }, []);
+  };
 
-  // Setup virtual keyboard subscription and overflow handling when tray opens
-  // Also clear states on close
   useEffect(() => {
     if (!isOpen) {
       setTrayInputValue("");
-      setVirtualKeyboardHeight(0);
+      setKbHeight(0);
       return;
     }
-    const initial = initialInputValueRef.current || "";
+    const initial = initialRef.current || "";
     setTrayInputValue(initial);
-    const scrollingElement = /** @type {HTMLElement} */ (
+    const scroller = /** @type {HTMLElement} */ (
       document.scrollingElement || document.documentElement
     );
-    originalOverflowRef.current = scrollingElement.style.overflow;
-    scrollingElement.style.overflow = "hidden";
-    if (!virtualKeyboardHeightAdjustSubscription.current) {
-      virtualKeyboardHeightAdjustSubscription.current = subscribeToVirtualKeyboard({
-        heightCallback(keyboardHeight, isVisible) {
-          setVirtualKeyboardHeight(isVisible ? keyboardHeight : 0);
-          virtualKeyboardExplicitlyClosedRef.current = !isVisible;
-        },
-      });
-    }
-    if (trayInputRef.current) {
-      trayInputRef.current.focus();
-      if (initial) {
-        trayInputRef.current.select();
-      }
+    const prevOverflow = scroller.style.overflow;
+    scroller.style.overflow = "hidden";
+    const unsub = subscribeToVirtualKeyboard({
+      heightCallback(h, visible) {
+        setKbHeight(visible ? h : 0);
+        kbClosedRef.current = !visible;
+      },
+    });
+    if (inputRef.current) {
+      inputRef.current.focus();
+      if (initial) inputRef.current.select();
     }
     return () => {
-      scrollingElement.style.overflow = originalOverflowRef.current;
-      virtualKeyboardHeightAdjustSubscription.current?.();
-      virtualKeyboardHeightAdjustSubscription.current = null;
-      virtualKeyboardExplicitlyClosedRef.current = false;
-      if (readonlyResetTimeoutRef.current) {
-        clearTimeout(readonlyResetTimeoutRef.current);
-        readonlyResetTimeoutRef.current = null;
+      scroller.style.overflow = prevOverflow;
+      unsub?.();
+      kbClosedRef.current = false;
+      if (roTimerRef.current) {
+        clearTimeout(roTimerRef.current);
+        roTimerRef.current = null;
       }
-      trayInputRef.current?.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
     };
   }, [isOpen]);
 
-  if (!isOpen) {
-    return null;
-  }
+  if (!isOpen) return null;
 
   return (
-    // I couldn't use native <dialog> element because trying to focus input right
-    // after dialog.close() doesn't seem to work on Chrome (Android).
     <div
-      ref={trayModalRef}
       className={`PreactDatefield-modal PreactDatefield--${theme}`}
       onClick={(e) => {
-        // Close modal when clicking backdrop
-        if (e.target === trayModalRef.current) {
-          onClose();
-        }
+        if (e.target === e.currentTarget) onClose();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          onClose();
-        }
+        if (e.key === "Escape") onClose();
       }}
-      // biome-ignore lint/a11y/useSemanticElements: Custom modal implementation instead of dialog element
+      // biome-ignore lint/a11y/useSemanticElements: Custom modal instead of native dialog (Chrome Android focus)
       role="dialog"
       aria-modal="true"
       aria-labelledby={trayLabel ? `${id}-tray-label` : undefined}
@@ -164,20 +116,25 @@ const TraySearchList = ({
             </label>
           )}
           <div
-            className={`PreactDatefield-trayInputWrap ${!trayLabel ? "PreactDatefield-trayInputWrap--noLabel" : ""}`}
+            className={cx(
+              "PreactDatefield-trayInputWrap",
+              !trayLabel && "PreactDatefield-trayInputWrap--noLabel",
+            )}
           >
             <input
               id={`${id}-tray-input`}
-              ref={trayInputRef}
+              ref={inputRef}
               type="text"
               value={trayInputValue}
-              placeholder={translations.searchPlaceholder}
-              onChange={handleTrayInputChange}
+              placeholder={placeholder}
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                setTrayInputValue(v);
+                onInputChange(v);
+              }}
               onKeyDown={(e) => {
                 onKeyDown?.(e);
-                if (e.key === "Escape" && !e.defaultPrevented) {
-                  onClose();
-                }
+                if (e.key === "Escape" && !e.defaultPrevented) onClose();
               }}
               className="PreactDatefield-trayInput"
               role="combobox"
@@ -185,7 +142,7 @@ const TraySearchList = ({
               aria-haspopup="listbox"
               aria-controls={`${id}-options-listbox`}
               aria-activedescendant={activeDescendantId || undefined}
-              aria-label={trayLabel || translations.searchPlaceholder}
+              aria-label={trayLabel || placeholder}
               autoComplete="off"
             />
             {onOpenCalendar ? (
@@ -205,22 +162,19 @@ const TraySearchList = ({
                   height="18"
                   aria-hidden="true"
                 >
-                  <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" />
+                  <path d={CALENDAR_ICON_PATH} />
                 </svg>
               </button>
             ) : null}
           </div>
         </div>
-        <div
-          onMouseDownCapture={preventKeyboardReopenOnOptionTap}
-          onTouchStartCapture={preventKeyboardReopenOnOptionTap}
-        >
+        <div onMouseDownCapture={preventKbReopen} onTouchStartCapture={preventKbReopen}>
           {children}
         </div>
-        {virtualKeyboardHeight > 0 && (
+        {kbHeight > 0 && (
           <div
             className="PreactDatefield-virtualKeyboardSpacer"
-            style={{ height: `${virtualKeyboardHeight}px` }}
+            style={{ height: `${kbHeight}px` }}
             aria-hidden="true"
           />
         )}

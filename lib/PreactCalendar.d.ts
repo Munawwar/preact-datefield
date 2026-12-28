@@ -1,10 +1,4 @@
-/**
- * Lightweight, zero-dependency accessible Preact calendar picker.
- * Implements roving-tabindex WAI-ARIA grid navigation (inspired by WickyNilliams/cally)
- * with pure UTC month grid math (inspired by lukeed/calendarize).
- *
- * @param {PreactCalendarProps} props
- */
+/** @param {PreactCalendarProps} props */
 export default function PreactCalendar({ id: idProp, className, mode, selectionMode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, months: monthsProp, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
 export type PlainDate = import("./calendarUtils.js").PlainDate;
 export type PreactCalendarProps = {

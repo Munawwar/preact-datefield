@@ -1,14 +1,6 @@
 import { createPopper } from "@popperjs/core";
 import { createPortal } from "preact/compat";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import OptionsListbox from "./OptionsListbox.jsx";
 import PreactCalendar from "./PreactCalendar.jsx";
 import TraySearchList from "./TraySearchList.jsx";
@@ -19,15 +11,15 @@ import {
   validateDateInput,
 } from "./dateParser.js";
 import { useLive } from "./hooks.js";
-import { toHTMLId } from "./utils.js";
+import { CALENDAR_ICON_PATH, cx, toHTMLId } from "./utils.js";
 import "./PreactDatefield.css";
 
-// --- types ---
 /** @typedef {import("./dateParser.js").DateSuggestion} DateSuggestion */
 /** @typedef {import("./dateParser.js").DateParserMode} DateParserMode */
 /** @typedef {import("./dateParser.js").DateBoundaryPreference} DateBoundaryPreference */
 /** @typedef {import("./dateParser.js").DateDayPreference} DateDayPreference */
 /** @typedef {import("./dateParser.js").DateOrder} DateOrder */
+/** @typedef {import("./OptionsListbox.jsx").OptionsListboxRef} OptionsListboxRef */
 
 /**
  * @typedef {Object} PreactDatefieldProps
@@ -66,66 +58,40 @@ import "./PreactDatefield.css";
  * @property {number} [firstDayOfWeek] First day of week (0 = Sunday .. 6 = Saturday) forwarded to calendar
  */
 
-// --- end of types ---
-
-/** @typedef {import("./OptionsListbox.jsx").OptionsListboxRef} OptionsListboxRef */
-
 /**
- * @typedef {Object} Translations
- * @property {string} searchPlaceholder
- * @property {string} noOptionsFound
- * @property {string} clearValue
- * @property {string} tabSelectHint
- */
-
-/** @type {Translations} */
-const defaultTranslations = {
-  searchPlaceholder: 'Try "Mar 6", "tomorrow", "next Friday"',
-  noOptionsFound: "No dates found",
-  clearValue: "Clear date",
-  tabSelectHint: "Tab",
-};
-
-/**
- * @param {Object} props
- * @param {HTMLElement} [props.parent]
- * @param {import("preact").VNode} props.children
- * @param {import("preact").RefObject<HTMLElement>} [props.rootElementRef]
+ * @param {{ parent?: HTMLElement, children: import("preact").VNode, rootElementRef?: import("preact").RefObject<HTMLElement> }} props
  */
 const Portal = ({ parent, children, rootElementRef }) => {
   const target = parent ?? (typeof document !== "undefined" ? document.body : null);
-  const [dir, setDir] = useState(/** @type {string|null} */ (null));
+  const [dir, setDir] = useState(/** @type {string | null} */ (null));
 
   useEffect(() => {
     if (rootElementRef?.current && target && typeof window !== "undefined") {
       const rootDir = window.getComputedStyle(rootElementRef.current).direction;
-      const parentDir = window.getComputedStyle(target).direction;
-      if (rootDir !== parentDir) {
-        setDir(rootDir);
-      } else {
-        setDir(null);
-      }
+      setDir(rootDir !== window.getComputedStyle(target).direction ? rootDir : null);
     }
   }, [rootElementRef, target]);
 
   if (!target) return null;
-
-  const wrappedChildren = dir ? (
-    <div dir={/** @type {"auto" | "rtl" | "ltr"} */ (dir)} style={{ direction: dir }}>
-      {children}
-    </div>
-  ) : (
-    children
+  return createPortal(
+    dir ? (
+      <div dir={/** @type {"auto" | "rtl" | "ltr"} */ (dir)} style={{ direction: dir }}>
+        {children}
+      </div>
+    ) : (
+      children
+    ),
+    target,
   );
-
-  return createPortal(wrappedChildren, target);
 };
 
+const BASE_POPPER_MODIFIERS = [
+  { name: "flip", enabled: true },
+  { name: "eventListeners", enabled: true, options: { scroll: true, resize: true } },
+];
+
 const dropdownPopperModifiers = [
-  {
-    name: "flip",
-    enabled: true,
-  },
+  ...BASE_POPPER_MODIFIERS,
   {
     name: "referenceElementWidth",
     enabled: true,
@@ -140,81 +106,29 @@ const dropdownPopperModifiers = [
       state.elements.popper.style.minWidth = `${state.elements.reference.offsetWidth}px`;
     },
   },
-  {
-    name: "eventListeners",
-    enabled: true,
-    options: {
-      scroll: true,
-      resize: true,
-    },
-  },
 ];
 
 const calendarPopperModifiers = [
-  {
-    name: "flip",
-    enabled: true,
-  },
-  {
-    name: "offset",
-    options: {
-      offset: [0, 4],
-    },
-  },
-  {
-    name: "eventListeners",
-    enabled: true,
-    options: {
-      scroll: true,
-      resize: true,
-    },
-  },
+  ...BASE_POPPER_MODIFIERS,
+  { name: "offset", options: { offset: [0, 4] } },
 ];
 
-/**
- * @param {boolean} isOpen
- */
-function renderChevronIcon(isOpen) {
-  return (
-    <svg
-      className={`PreactDatefield-chevron ${isOpen ? "PreactDatefield-chevron--open" : ""}`}
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      aria-hidden="true"
-    >
-      <path d="M7 10l5 5 5-5z" />
-    </svg>
-  );
-}
+/** @param {HTMLElement} el */
+const getPlacement = (el) =>
+  window.getComputedStyle(el).direction === "rtl" ? "bottom-end" : "bottom-start";
 
-function renderCalendarIcon() {
-  return (
-    <svg
-      className="PreactDatefield-calendarIcon"
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      aria-hidden="true"
-    >
-      <path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z" />
-    </svg>
-  );
-}
+/** @param {Event} e */
+const preventMouseDown = (e) => e.preventDefault();
 
-/**
- * Convert DateSuggestion[] to the Option[] shape that OptionsListbox expects.
- * @param {DateSuggestion[]} suggestions
- * @param {PreactDatefieldProps['labelFormatter']} [labelFormatter]
- * @returns {import("./OptionsListbox.jsx").Option[]}
- */
-function suggestionsToOptions(suggestions, labelFormatter) {
-  return suggestions.map((s) => ({
-    label: labelFormatter ? labelFormatter(s) : s.label,
-    hint: s.hint,
-    value: s.value,
-  }));
-}
+/** @type {Record<string, "navigateDown" | "navigateUp" | "navigatePageDown" | "navigatePageUp" | "navigateToFirst" | "navigateToLast">} */
+const NAV_KEY_METHOD = {
+  ArrowDown: "navigateDown",
+  ArrowUp: "navigateUp",
+  PageDown: "navigatePageDown",
+  PageUp: "navigatePageUp",
+  Home: "navigateToFirst",
+  End: "navigateToLast",
+};
 
 /**
  * PreactDatefield component - a date input with autocomplete suggestions
@@ -266,75 +180,64 @@ const PreactDatefield = ({
   const autoId = useId();
   const id = idProp || autoId;
 
-  // Input text state
   const [inputValue, setInputValue] = useState("");
   const [getIsDropdownOpen, setIsDropdownOpen] = useLive(false);
   const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
+  const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
   const [hasUserNavigated, setHasUserNavigated] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [activeDescendantValue, setActiveDescendantValue] = useState("");
+  const [trayLabel, setTrayLabel] = useState(trayLabelProp || "");
+  const [trayActiveInputValue, setTrayActiveInputValue] = useState("");
 
   const optionsListboxRef = useRef(/** @type {OptionsListboxRef | null} */ (null));
-  const [activeDescendantValue, setActiveDescendantValue] = useState("");
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const rootElementRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const dropdownPopperRef = useRef(/** @type {HTMLUListElement | null} */ (null));
   const calendarPopperRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const suppressFocusOpenRef = useRef(false);
-  const [trayLabel, setTrayLabel] = useState(trayLabelProp || "");
-
-  // Track previous valid value for blur revert on invalid input
+  const trayClosedExplicitlyRef = useRef(false);
   const previousValidValueRef = useRef(value || "");
   const lastCommittedRef = useRef({ value: value || "", label: "" });
+
   useEffect(() => {
     previousValidValueRef.current = value || "";
-    if (!value) {
-      lastCommittedRef.current = { value: "", label: "" };
-    }
+    if (!value) lastCommittedRef.current = { value: "", label: "" };
   }, [value]);
 
-  // Tray state
-  const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
-  const trayClosedExplicitlyRef = useRef(false);
-  const [isMobileScreen, setIsMobileScreen] = useState(() => {
-    if (
+  const [isMobileScreen, setIsMobileScreen] = useState(
+    () =>
       tray === "auto" &&
       typeof window !== "undefined" &&
-      typeof window.matchMedia === "function"
-    ) {
-      return window.matchMedia(`(max-width: ${trayBreakpoint})`).matches;
-    }
-    return false;
-  });
-  const [trayActiveInputValue, setTrayActiveInputValue] = useState("");
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(`(max-width: ${trayBreakpoint})`).matches,
+  );
 
   useEffect(() => {
     if (
-      tray === "auto" &&
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function"
+      tray !== "auto" ||
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
     ) {
-      const mediaQuery = window.matchMedia(`(max-width: ${trayBreakpoint})`);
-      setIsMobileScreen(mediaQuery.matches);
-      const handleChange = (/** @type {MediaQueryListEvent} */ e) => setIsMobileScreen(e.matches);
-      mediaQuery.addEventListener("change", handleChange);
-      return () => mediaQuery.removeEventListener("change", handleChange);
+      return;
     }
+    const mq = window.matchMedia(`(max-width: ${trayBreakpoint})`);
+    setIsMobileScreen(mq.matches);
+    const onMatch = (/** @type {MediaQueryListEvent} */ e) => setIsMobileScreen(e.matches);
+    mq.addEventListener("change", onMatch);
+    return () => mq.removeEventListener("change", onMatch);
   }, [tray, trayBreakpoint]);
 
   const shouldUseTray = tray === true || (tray === "auto" && isMobileScreen);
   const activeInputValue = getIsTrayOpen() ? trayActiveInputValue : inputValue;
 
-  // Shared display label options
   const labelOptions = useMemo(
     () => ({ mode, timezone, allowSeconds, allowMilliseconds, labelFormatter }),
     [mode, timezone, allowSeconds, allowMilliseconds, labelFormatter],
   );
-
-  // Compute display label from current value
   const displayLabel = useMemo(() => isoToDisplayLabel(value, labelOptions), [value, labelOptions]);
 
-  // Parser options
   const parserOptions = useMemo(
     () => ({
       mode,
@@ -364,83 +267,63 @@ const PreactDatefield = ({
     ],
   );
 
-  const defaultSearchPlaceholder =
-    mode === "datetime"
+  const effectivePlaceholder =
+    placeholder ||
+    (mode === "datetime"
       ? 'Try "Mar 6 5pm", "tomorrow 9am", "6:30pm"'
-      : 'Try "Mar 6", "tomorrow", "next Friday"';
-  const effectivePlaceholder = placeholder || defaultSearchPlaceholder;
+      : 'Try "Mar 6", "tomorrow", "next Friday"');
 
-  // Compute suggestions from input text
   const suggestions = useMemo(
     () => buildDateSuggestions(activeInputValue, parserOptions),
     [activeInputValue, parserOptions],
   );
   const filteredOptions = useMemo(
-    () => suggestionsToOptions(suggestions, labelFormatter),
+    () =>
+      suggestions.map((s) => ({
+        label: labelFormatter ? labelFormatter(s) : s.label,
+        hint: s.hint,
+        value: s.value,
+      })),
     [suggestions, labelFormatter],
   );
   const hasEditedInput = Boolean(inputValue.trim() && inputValue !== displayLabel);
-  const ghostTail = useMemo(() => {
-    if (shouldUseTray || !getIsFocused() || !hasEditedInput) return "";
-    return getDateGhostCompletion(inputValue);
-  }, [shouldUseTray, getIsFocused, hasEditedInput, inputValue]);
-  const listboxTranslations = useMemo(() => {
-    const base = { ...defaultTranslations, searchPlaceholder: effectivePlaceholder };
-    if (suggestions.length > 0 || !activeInputValue.trim()) {
-      return base;
-    }
-    const validation = validateDateInput(activeInputValue, parserOptions);
-    if (validation.message) {
-      return { ...base, noOptionsFound: validation.message };
-    }
-    return base;
-  }, [effectivePlaceholder, suggestions.length, activeInputValue, parserOptions]);
-
-  // Tray label computation
-  const computeEffectiveTrayLabel = useCallback(() => {
-    if (trayLabelProp) return trayLabelProp;
-    if (typeof document === "undefined" || !inputRef.current) return "";
-    const inputElement = inputRef.current;
-    const ariaLabelledBy = inputElement.getAttribute("aria-labelledby");
-    if (ariaLabelledBy) {
-      const labelElement = document.getElementById(ariaLabelledBy);
-      if (labelElement) return labelElement.textContent?.trim() || "";
-    }
-    const ariaLabel = inputElement.getAttribute("aria-label");
-    if (ariaLabel) return ariaLabel.trim();
-    if (inputElement.id) {
-      const labelElement = document.querySelector(`label[for="${inputElement.id}"]`);
-      if (labelElement) return labelElement.textContent?.trim() || "";
-    }
-    const wrappingLabel = inputElement.closest("label");
-    if (wrappingLabel) return wrappingLabel.textContent?.trim() || "";
-    const title = inputElement.getAttribute("title");
-    if (title) return title.trim();
-    return "";
-  }, [trayLabelProp]);
+  const ghostTail = useMemo(
+    () =>
+      shouldUseTray || !getIsFocused() || !hasEditedInput ? "" : getDateGhostCompletion(inputValue),
+    [shouldUseTray, getIsFocused, hasEditedInput, inputValue],
+  );
+  const noOptionsFound = useMemo(() => {
+    if (suggestions.length > 0 || !activeInputValue.trim()) return "No dates found";
+    return validateDateInput(activeInputValue, parserOptions).message || "No dates found";
+  }, [suggestions.length, activeInputValue, parserOptions]);
 
   useLayoutEffect(() => {
-    setTrayLabel(computeEffectiveTrayLabel());
-  }, [computeEffectiveTrayLabel]);
+    if (trayLabelProp) {
+      setTrayLabel(trayLabelProp);
+      return;
+    }
+    const el = typeof document !== "undefined" ? inputRef.current : null;
+    if (!el) return;
+    const labelledBy = el.getAttribute("aria-labelledby");
+    const label =
+      (labelledBy && document.getElementById(labelledBy)?.textContent) ||
+      el.getAttribute("aria-label") ||
+      (el.id && document.querySelector(`label[for="${el.id}"]`)?.textContent) ||
+      el.closest("label")?.textContent ||
+      el.getAttribute("title") ||
+      "";
+    setTrayLabel(label.trim());
+  }, [trayLabelProp]);
 
   const isListOpen = shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen();
 
-  const handleActiveDescendantChange = useCallback(
-    /** @param {string} val */ (val) => setActiveDescendantValue(val),
-    [],
-  );
-
-  const closeDropdown = useCallback(() => {
+  const closeDropdown = () => {
     setIsDropdownOpen(false);
     setHasUserNavigated(false);
-    if (dropdownPopperRef.current) {
-      // @ts-ignore
-      dropdownPopperRef.current.style.display = "none";
-    }
+    if (dropdownPopperRef.current) dropdownPopperRef.current.style.display = "none";
     optionsListboxRef.current?.clearActiveDescendant();
-  }, [setIsDropdownOpen]);
+  };
 
-  // Setup popper
   useLayoutEffect(() => {
     if (
       getIsDropdownOpen() &&
@@ -448,494 +331,300 @@ const PreactDatefield = ({
       rootElementRef.current &&
       dropdownPopperRef.current
     ) {
-      const computedDir = window.getComputedStyle(rootElementRef.current).direction;
-      const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
-      const popperInstance = createPopper(rootElementRef.current, dropdownPopperRef.current, {
-        placement,
+      const popper = createPopper(rootElementRef.current, dropdownPopperRef.current, {
+        placement: getPlacement(rootElementRef.current),
         // @ts-ignore
         modifiers: dropdownPopperModifiers,
       });
       dropdownPopperRef.current.style.display = "block";
-      return () => popperInstance.destroy();
+      return () => popper.destroy();
     }
     if (shouldUseTray && dropdownPopperRef.current) {
       dropdownPopperRef.current.style.display = "none";
     }
   }, [getIsDropdownOpen, shouldUseTray]);
 
-  // Setup popper and outside-click / outside-focus dismissal for optional calendar panel.
-  // Use useLayoutEffect so Popper positions the calendar synchronously before paint and
-  // before child autoFocus runs, preventing unwanted page scrolling.
+  // Use useLayoutEffect so Popper positions the calendar synchronously before paint
+  // and before child autoFocus runs, preventing unwanted page scrolling.
   useLayoutEffect(() => {
     if (!getIsCalendarOpen() || !CalendarComponent) return;
-
-    let popperInstance = null;
-    if (!shouldUseTray && rootElementRef.current && calendarPopperRef.current) {
-      const computedDir = window.getComputedStyle(rootElementRef.current).direction;
-      const placement = computedDir === "rtl" ? "bottom-end" : "bottom-start";
-      popperInstance = createPopper(rootElementRef.current, calendarPopperRef.current, {
-        placement,
-        // @ts-ignore
-        modifiers: calendarPopperModifiers,
-      });
-    }
-
-    const handleOutsideInteraction = (/** @type {Event} */ e) => {
-      const target = /** @type {Node | null} */ (e.target);
-      if (!target) return;
-      if (rootElementRef.current?.contains(target) || calendarPopperRef.current?.contains(target)) {
-        return;
+    const popper =
+      !shouldUseTray && rootElementRef.current && calendarPopperRef.current
+        ? createPopper(rootElementRef.current, calendarPopperRef.current, {
+            placement: getPlacement(rootElementRef.current),
+            // @ts-ignore
+            modifiers: calendarPopperModifiers,
+          })
+        : null;
+    const onOutside = (/** @type {Event} */ e) => {
+      const t = /** @type {Node | null} */ (e.target);
+      if (t && !rootElementRef.current?.contains(t) && !calendarPopperRef.current?.contains(t)) {
+        setIsCalendarOpen(false);
       }
-      setIsCalendarOpen(false);
     };
-
-    document.addEventListener("mousedown", handleOutsideInteraction);
-    document.addEventListener("focusin", handleOutsideInteraction);
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("focusin", onOutside);
     return () => {
-      document.removeEventListener("mousedown", handleOutsideInteraction);
-      document.removeEventListener("focusin", handleOutsideInteraction);
-      popperInstance?.destroy();
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+      popper?.destroy();
     };
   }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
 
-  /** Commit a valid ISO value, update displayed label/validity, and notify consumer */
-  const commitValue = useCallback(
-    /**
-     * @param {string} nextValue
-     * @param {string} [fallbackLabel]
-     * @param {boolean} [alwaysNotify=true]
-     */
-    (nextValue, fallbackLabel = nextValue, alwaysNotify = true) => {
-      const canonicalLabel = isoToDisplayLabel(nextValue, labelOptions) || fallbackLabel;
-      previousValidValueRef.current = nextValue;
-      lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
-      setInputValue(canonicalLabel);
-      if (inputRef.current) {
-        inputRef.current.value = canonicalLabel;
-        inputRef.current.setCustomValidity("");
-      }
-      setAnnouncement(`Selected ${canonicalLabel}`);
-      if (alwaysNotify || nextValue !== value) {
-        onChange(nextValue);
-      }
-    },
-    [labelOptions, value, onChange],
-  );
+  const clearCommitted = () => {
+    previousValidValueRef.current = "";
+    lastCommittedRef.current = { value: "", label: "" };
+    setInputValue("");
+  };
 
-  /** Handle selecting a suggestion */
-  const handleOptionSelect = useCallback(
-    /** @param {string} selectedValue */
-    (selectedValue) => {
-      const match = suggestions.find((s) => s.value === selectedValue);
-      const fallbackLabel = match
-        ? labelFormatter
-          ? labelFormatter(match)
-          : match.label
-        : selectedValue;
-      commitValue(selectedValue, fallbackLabel, true);
-      closeDropdown();
-    },
-    [suggestions, labelFormatter, commitValue, closeDropdown],
-  );
+  /**
+   * @param {string} nextValue
+   * @param {string} [fallbackLabel]
+   * @param {boolean} [alwaysNotify=true]
+   */
+  const commitValue = (nextValue, fallbackLabel = nextValue, alwaysNotify = true) => {
+    const canonicalLabel = isoToDisplayLabel(nextValue, labelOptions) || fallbackLabel;
+    previousValidValueRef.current = nextValue;
+    lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
+    setInputValue(canonicalLabel);
+    if (inputRef.current) {
+      inputRef.current.value = canonicalLabel;
+      inputRef.current.setCustomValidity("");
+    }
+    setAnnouncement(`Selected ${canonicalLabel}`);
+    if (alwaysNotify || nextValue !== value) onChange(nextValue);
+  };
 
-  const openTray = useCallback(() => {
+  /** @param {string} selectedValue */
+  const handleOptionSelect = (selectedValue) => {
+    const match = suggestions.find((s) => s.value === selectedValue);
+    const fallback = match ? (labelFormatter ? labelFormatter(match) : match.label) : selectedValue;
+    commitValue(selectedValue, fallback, true);
+    closeDropdown();
+  };
+
+  const openTray = () => {
     if (!shouldUseTray) return;
     setTrayActiveInputValue(displayLabel);
     setIsTrayOpen(true);
     setIsDropdownOpen(false);
     trayClosedExplicitlyRef.current = false;
-  }, [shouldUseTray, displayLabel, setIsDropdownOpen, setIsTrayOpen]);
+  };
 
-  const closeTray = useCallback(() => {
+  const closeTray = () => {
     setIsTrayOpen(false);
     setTrayActiveInputValue("");
     trayClosedExplicitlyRef.current = true;
     inputRef.current?.focus();
-  }, [setIsTrayOpen]);
+  };
 
-  const handleInputChange = useCallback(
-    /** @param {import('preact/compat').ChangeEvent<HTMLInputElement>} e */
-    (e) => {
-      if (shouldUseTray) {
-        e.preventDefault();
-        openTray();
-        return;
-      }
-      lastCommittedRef.current = { value: "", label: "" };
-      setHasUserNavigated(false);
-      setInputValue(e.currentTarget.value);
-      setIsDropdownOpen(true);
-    },
-    [setIsDropdownOpen, shouldUseTray, openTray],
-  );
-
-  const acceptGhostCompletion = useCallback(() => {
-    if (!ghostTail) return false;
-    const nextValue = inputValue + ghostTail;
+  /** @param {string} next @param {boolean} [moveCaret] */
+  const applyEditedInput = (next, moveCaret = false) => {
     lastCommittedRef.current = { value: "", label: "" };
     setHasUserNavigated(false);
-    setInputValue(nextValue);
-    if (inputRef.current) {
-      inputRef.current.value = nextValue;
-      const end = nextValue.length;
-      inputRef.current.setSelectionRange(end, end);
+    setInputValue(next);
+    if (moveCaret && inputRef.current) {
+      inputRef.current.value = next;
+      inputRef.current.setSelectionRange(next.length, next.length);
     }
     setIsDropdownOpen(true);
+  };
+
+  /** @param {import('preact/compat').ChangeEvent<HTMLInputElement>} e */
+  const handleInputChange = (e) => {
+    if (shouldUseTray) {
+      e.preventDefault();
+      openTray();
+      return;
+    }
+    applyEditedInput(e.currentTarget.value);
+  };
+
+  const acceptGhostCompletion = () => {
+    if (!ghostTail) return false;
+    applyEditedInput(inputValue + ghostTail, true);
     return true;
-  }, [ghostTail, inputValue, setIsDropdownOpen]);
+  };
 
-  const handleTrayInputChange = useCallback(
-    /** @param {string} val */
-    (val) => setTrayActiveInputValue(val),
-    [],
-  );
-
-  const handleInputFocus = useCallback(() => {
+  const handleInputFocus = () => {
     setIsFocused(true);
     setHasUserNavigated(false);
-
     if (suppressFocusOpenRef.current) {
       suppressFocusOpenRef.current = false;
       return;
     }
-
-    if (getIsCalendarOpen()) {
-      setIsCalendarOpen(false);
-    }
-
+    if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
       if (!trayClosedExplicitlyRef.current) openTray();
       trayClosedExplicitlyRef.current = false;
     } else {
       // Select all text on focus if there's a value, for easy replacement
-      if (value && inputRef.current) {
-        inputRef.current.select();
-      }
+      if (value) inputRef.current?.select();
       setIsDropdownOpen(true);
     }
-  }, [
-    setIsFocused,
-    getIsCalendarOpen,
-    setIsCalendarOpen,
-    setIsDropdownOpen,
-    openTray,
-    shouldUseTray,
-    value,
-  ]);
+  };
 
-  // Blur normalization
-  const handleInputBlur = useCallback(() => {
+  const handleInputBlur = () => {
     if (getIsTrayOpen() || getIsCalendarOpen()) return;
     setIsFocused(false);
     closeDropdown();
 
-    const text = inputRef.current?.value?.trim() || "";
     const input = inputRef.current;
+    const text = input?.value?.trim() || "";
 
     if (!text) {
-      // Field cleared
-      previousValidValueRef.current = "";
-      lastCommittedRef.current = { value: "", label: "" };
+      clearCommitted();
       if (value !== "") onChange("");
-      if (input) {
-        input.setCustomValidity(required ? "Please select a date" : "");
-      }
-      setInputValue("");
+      input?.setCustomValidity(required ? "Please select a date" : "");
     } else if (
       text === displayLabel ||
       (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
     ) {
-      // No change (or just committed via Tab/click)
-      if (input) input.setCustomValidity("");
+      input?.setCustomValidity("");
     } else {
-      // Try to parse and auto-commit best match
       const validation = validateDateInput(text, parserOptions);
       const best = validation.suggestions[0];
       if (best) {
         commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
       } else if (previousValidValueRef.current) {
-        // Invalid - revert to previous valid value
         setInputValue(isoToDisplayLabel(previousValidValueRef.current, labelOptions));
-        if (input) input.setCustomValidity("");
+        input?.setCustomValidity("");
       } else {
-        // Invalid with no previous value - clear
         setInputValue("");
         if (value !== "") onChange("");
-        if (input) {
-          input.setCustomValidity(
-            required ? validation.message || "Please enter a valid date" : "",
-          );
-        }
+        input?.setCustomValidity(required ? validation.message || "Please enter a valid date" : "");
       }
     }
 
     setAnnouncement("");
+    if (onBlurProp && input) onBlurProp(new FocusEvent("blur"));
+  };
 
-    if (onBlurProp && inputRef.current) {
-      onBlurProp(new FocusEvent("blur"));
+  /**
+   * @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e
+   * @param {boolean} isEmpty
+   * @param {boolean} isTray
+   */
+  const handleNavKey = (e, isEmpty, isTray) => {
+    const method = NAV_KEY_METHOD[e.key];
+    if (!method) return false;
+    const isHomeEnd = e.key === "Home" || e.key === "End";
+    if (isHomeEnd && ((!e.ctrlKey && !isEmpty) || (!isTray && !getIsDropdownOpen()))) {
+      return false;
     }
-  }, [
-    getIsTrayOpen,
-    getIsCalendarOpen,
-    setIsFocused,
-    closeDropdown,
-    value,
-    onChange,
-    required,
-    displayLabel,
-    parserOptions,
-    labelFormatter,
-    labelOptions,
-    commitValue,
-    onBlurProp,
-  ]);
+    e.preventDefault();
+    if (!isTray) {
+      if (!isHomeEnd) setIsDropdownOpen(true);
+      setHasUserNavigated(true);
+    }
+    optionsListboxRef.current?.[method]();
+    return true;
+  };
 
-  const handleTrayKeyDown = useCallback(
-    /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
-    (e) => {
-      if (e.key === "Tab" && !e.shiftKey) {
-        e.preventDefault();
-        optionsListboxRef.current?.selectActive();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const selected = optionsListboxRef.current?.selectActive();
-        if (!selected && !trayActiveInputValue.trim()) {
-          previousValidValueRef.current = "";
-          lastCommittedRef.current = { value: "", label: "" };
-          setInputValue("");
-          if (value !== "") onChange("");
-          closeTray();
-        }
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        optionsListboxRef.current?.navigateDown();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        optionsListboxRef.current?.navigateUp();
-      } else if (e.key === "Home" && (e.ctrlKey || !trayActiveInputValue)) {
-        e.preventDefault();
-        optionsListboxRef.current?.navigateToFirst();
-      } else if (e.key === "End" && (e.ctrlKey || !trayActiveInputValue)) {
-        e.preventDefault();
-        optionsListboxRef.current?.navigateToLast();
-      } else if (e.key === "PageDown") {
-        e.preventDefault();
-        optionsListboxRef.current?.navigatePageDown();
-      } else if (e.key === "PageUp") {
-        e.preventDefault();
-        optionsListboxRef.current?.navigatePageUp();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
+  /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
+  const handleTrayKeyDown = (e) => {
+    if (handleNavKey(e, !trayActiveInputValue, true)) return;
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      optionsListboxRef.current?.selectActive();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (!optionsListboxRef.current?.selectActive() && !trayActiveInputValue.trim()) {
+        clearCommitted();
+        if (value !== "") onChange("");
         closeTray();
       }
-    },
-    [trayActiveInputValue, value, onChange, closeTray],
-  );
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeTray();
+    }
+  };
 
-  const handleKeyDown = useCallback(
-    /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
-    (e) => {
-      if (e.key === "ArrowRight") {
-        const input = inputRef.current;
-        if (
-          ghostTail &&
-          input &&
-          input.selectionStart === inputValue.length &&
-          input.selectionEnd === inputValue.length
-        ) {
+  /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
+  const handleKeyDown = (e) => {
+    if (handleNavKey(e, !inputValue, false)) return;
+    if (e.key === "ArrowRight") {
+      const input = inputRef.current;
+      if (
+        ghostTail &&
+        input &&
+        input.selectionStart === inputValue.length &&
+        input.selectionEnd === inputValue.length
+      ) {
+        e.preventDefault();
+        acceptGhostCompletion();
+      }
+    } else if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
+      if (hasEditedInput || hasUserNavigated) {
+        if (suggestions.length > 0) {
+          optionsListboxRef.current?.selectActive();
+        } else if (ghostTail) {
           e.preventDefault();
           acceptGhostCompletion();
         }
-      } else if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
-        if (hasEditedInput || hasUserNavigated) {
-          if (suggestions.length > 0) {
-            optionsListboxRef.current?.selectActive();
-          } else if (ghostTail) {
-            e.preventDefault();
-            acceptGhostCompletion();
-          }
-        }
-      } else if (e.key === "Enter") {
-        if (getIsDropdownOpen()) {
-          e.preventDefault();
-          optionsListboxRef.current?.selectActive();
-        }
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigateDown();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigateUp();
-      } else if (e.key === "Escape") {
-        // Revert to display label
-        setInputValue(displayLabel);
-        closeDropdown();
-      } else if (e.key === "Home" && (e.ctrlKey || !inputValue) && getIsDropdownOpen()) {
-        e.preventDefault();
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigateToFirst();
-      } else if (e.key === "End" && (e.ctrlKey || !inputValue) && getIsDropdownOpen()) {
-        e.preventDefault();
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigateToLast();
-      } else if (e.key === "PageDown") {
-        e.preventDefault();
-        setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigatePageDown();
-      } else if (e.key === "PageUp") {
-        e.preventDefault();
-        setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-        optionsListboxRef.current?.navigatePageUp();
       }
-    },
-    [
-      ghostTail,
-      acceptGhostCompletion,
-      hasEditedInput,
-      hasUserNavigated,
-      suggestions.length,
-      inputValue,
-      displayLabel,
-      getIsDropdownOpen,
-      setIsDropdownOpen,
-      closeDropdown,
-    ],
-  );
+    } else if (e.key === "Enter" && getIsDropdownOpen()) {
+      e.preventDefault();
+      optionsListboxRef.current?.selectActive();
+    } else if (e.key === "Escape") {
+      setInputValue(displayLabel);
+      closeDropdown();
+    }
+  };
 
-  const closeCalendar = useCallback(
-    (restoreFocus = true) => {
-      setIsCalendarOpen(false);
-      if (restoreFocus && !shouldUseTray && inputRef.current) {
-        suppressFocusOpenRef.current = true;
-        inputRef.current.focus();
-      }
-    },
-    [setIsCalendarOpen, shouldUseTray],
-  );
+  const closeCalendar = (restoreFocus = true) => {
+    setIsCalendarOpen(false);
+    if (restoreFocus && !shouldUseTray && inputRef.current) {
+      suppressFocusOpenRef.current = true;
+      inputRef.current.focus();
+    }
+  };
 
-  const handleOpenCalendarFromTray = useCallback(() => {
+  /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+  const handleCalendarToggle = (e) => {
+    e.stopPropagation();
     if (disabled || !CalendarComponent) return;
-    setIsTrayOpen(false);
-    setTrayActiveInputValue("");
-    setIsCalendarOpen(true);
-  }, [disabled, CalendarComponent, setIsTrayOpen, setIsCalendarOpen]);
+    if (getIsCalendarOpen()) {
+      closeCalendar(true);
+    } else {
+      closeDropdown();
+      if (getIsTrayOpen()) setIsTrayOpen(false);
+      setIsCalendarOpen(true);
+    }
+  };
 
-  const handleCalendarToggle = useCallback(
-    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
-    (e) => {
-      e.stopPropagation();
-      if (disabled || !CalendarComponent) return;
-      if (getIsCalendarOpen()) {
-        closeCalendar(true);
-      } else {
-        closeDropdown();
-        if (getIsTrayOpen()) setIsTrayOpen(false);
-        setIsCalendarOpen(true);
-      }
-    },
-    [
-      disabled,
-      CalendarComponent,
-      getIsCalendarOpen,
-      closeCalendar,
-      closeDropdown,
-      getIsTrayOpen,
-      setIsTrayOpen,
-      setIsCalendarOpen,
-    ],
-  );
-
-  const handleCalendarSelect = useCallback(
-    /** @param {string} nextValue */
-    (nextValue) => commitValue(nextValue, nextValue, true),
-    [commitValue],
-  );
-
-  const handleChevronClick = useCallback(
-    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
-    (e) => {
-      e.stopPropagation();
-      if (disabled) return;
-      if (getIsCalendarOpen()) setIsCalendarOpen(false);
-      if (shouldUseTray) {
-        if (getIsTrayOpen()) closeTray();
-        else openTray();
-        return;
-      }
-      if (getIsDropdownOpen()) {
-        closeDropdown();
-      } else {
-        if (inputRef.current && document.activeElement !== inputRef.current) {
-          inputRef.current.focus();
-        }
-        setIsDropdownOpen(true);
-      }
-    },
-    [
-      disabled,
-      getIsCalendarOpen,
-      setIsCalendarOpen,
-      shouldUseTray,
-      getIsTrayOpen,
-      closeTray,
-      openTray,
-      getIsDropdownOpen,
-      closeDropdown,
-      setIsDropdownOpen,
-    ],
-  );
-
-  const handleClearValue = useCallback(
-    /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
-    (e) => {
-      // Prevent the click on the clear button to focus on the input on
-      // mobile which opens up the keyboard and mobile tray.
-      e.stopPropagation();
-      previousValidValueRef.current = "";
-      lastCommittedRef.current = { value: "", label: "" };
-      setInputValue("");
-      onChange("");
-      setAnnouncement("Date cleared");
-      if (inputRef.current) {
-        inputRef.current.setCustomValidity(required ? "Please select a date" : "");
-      }
-    },
-    [onChange, required],
-  );
-
-  const handleRootElementClick = useCallback(() => {
+  /** @param {boolean} toggle */
+  const openOrToggleList = (toggle) => {
     if (disabled) return;
     if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
-      openTray();
+      if (toggle && getIsTrayOpen()) closeTray();
+      else openTray();
+    } else if (toggle && getIsDropdownOpen()) {
+      closeDropdown();
     } else {
-      if (inputRef.current && document.activeElement !== inputRef.current) {
-        inputRef.current.focus();
-      }
+      if (document.activeElement !== inputRef.current) inputRef.current?.focus();
       setIsDropdownOpen(true);
     }
-  }, [disabled, getIsCalendarOpen, setIsCalendarOpen, shouldUseTray, openTray, setIsDropdownOpen]);
+  };
 
-  // When value changes externally, update the input display
+  /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
+  const handleClearValue = (e) => {
+    // Prevent click on clear button from focusing the input on mobile and opening the tray.
+    e.stopPropagation();
+    clearCommitted();
+    onChange("");
+    setAnnouncement("Date cleared");
+    inputRef.current?.setCustomValidity(required ? "Please select a date" : "");
+  };
+
   useEffect(() => {
-    if (!getIsFocused()) {
-      setInputValue(displayLabel);
-    }
+    if (!getIsFocused()) setInputValue(displayLabel);
   }, [displayLabel, getIsFocused]);
 
-  const setDropdownRef = useCallback(
-    /** @param {HTMLUListElement | null} el */
-    (el) => {
-      dropdownPopperRef.current = el;
-    },
-    [],
-  );
+  const activeDescendantId = activeDescendantValue
+    ? `${id}-option-${toHTMLId(activeDescendantValue)}`
+    : undefined;
 
   const optionsListbox = (
     <OptionsListbox
@@ -944,14 +633,16 @@ const PreactDatefield = ({
       filteredOptions={filteredOptions}
       selectedValue={value || ""}
       onOptionSelect={handleOptionSelect}
-      onActiveDescendantChange={handleActiveDescendantChange}
+      onActiveDescendantChange={setActiveDescendantValue}
       onClose={shouldUseTray ? closeTray : closeDropdown}
-      translations={listboxTranslations}
+      noOptionsFound={noOptionsFound}
       theme={theme}
       isOpen={isListOpen}
       shouldUseTray={shouldUseTray}
       showTabHint={hasEditedInput || hasUserNavigated}
-      setDropdownRef={setDropdownRef}
+      setDropdownRef={(el) => {
+        dropdownPopperRef.current = el;
+      }}
     />
   );
 
@@ -961,7 +652,7 @@ const PreactDatefield = ({
         id={id}
         mode={mode}
         value={value || ""}
-        onChange={handleCalendarSelect}
+        onChange={(/** @type {string} */ next) => commitValue(next, next, true)}
         onClose={() => closeCalendar(true)}
         timeFavor={resolvedTimeFavor}
         timezone={timezone}
@@ -977,16 +668,14 @@ const PreactDatefield = ({
 
   return (
     <div
-      className={[
+      className={cx(
         className,
         "PreactDatefield",
-        disabled ? "PreactDatefield--disabled" : "",
+        disabled && "PreactDatefield--disabled",
         `PreactDatefield--${theme}`,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      )}
       aria-disabled={disabled}
-      onClick={handleRootElementClick}
+      onClick={() => openOrToggleList(false)}
       id={`${id}-root`}
       ref={rootElementRef}
       {...rootElementProps}
@@ -997,11 +686,9 @@ const PreactDatefield = ({
       </div>
 
       <div
-        className={`PreactDatefield-field ${disabled ? "PreactDatefield-field--disabled" : ""}`}
+        className={cx("PreactDatefield-field", disabled && "PreactDatefield-field--disabled")}
         onMouseDown={(e) => {
-          if (!disabled && e.target !== inputRef.current) {
-            e.preventDefault();
-          }
+          if (!disabled && e.target !== inputRef.current) e.preventDefault();
         }}
       >
         <div className="PreactDatefield-inputWrap">
@@ -1019,14 +706,12 @@ const PreactDatefield = ({
             onKeyDown={handleKeyDown}
             onFocus={handleInputFocus}
             onBlur={handleInputBlur}
-            className={`PreactDatefield-input ${disabled ? "PreactDatefield-input--disabled" : ""}`}
+            className={cx("PreactDatefield-input", disabled && "PreactDatefield-input--disabled")}
             role="combobox"
             aria-expanded={getIsDropdownOpen()}
             aria-haspopup="listbox"
             aria-controls={`${id}-options-listbox`}
-            aria-activedescendant={
-              activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : undefined
-            }
+            aria-activedescendant={activeDescendantId}
             autocomplete="off"
             disabled={disabled}
             required={required && !value}
@@ -1043,8 +728,8 @@ const PreactDatefield = ({
           <button
             type="button"
             className="PreactDatefield-clearButton"
-            aria-label={defaultTranslations.clearValue}
-            onMouseDown={(e) => e.preventDefault()}
+            aria-label="Clear date"
+            onMouseDown={preventMouseDown}
             onClick={handleClearValue}
           >
             <span aria-hidden="true">&#x2715;</span>
@@ -1054,14 +739,25 @@ const PreactDatefield = ({
           <button
             type="button"
             disabled={disabled}
-            className={`PreactDatefield-calendarButton ${getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : ""}`}
+            className={cx(
+              "PreactDatefield-calendarButton",
+              getIsCalendarOpen() && "PreactDatefield-calendarButton--open",
+            )}
             aria-label="Open calendar"
             aria-expanded={getIsCalendarOpen()}
             aria-haspopup="dialog"
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={preventMouseDown}
             onClick={handleCalendarToggle}
           >
-            {renderCalendarIcon()}
+            <svg
+              className="PreactDatefield-calendarIcon"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path d={CALENDAR_ICON_PATH} />
+            </svg>
           </button>
         ) : null}
         <button
@@ -1070,10 +766,21 @@ const PreactDatefield = ({
           aria-hidden="true"
           disabled={disabled}
           className="PreactDatefield-chevronButton"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={handleChevronClick}
+          onMouseDown={preventMouseDown}
+          onClick={(e) => {
+            e.stopPropagation();
+            openOrToggleList(true);
+          }}
         >
-          {renderChevronIcon(isListOpen)}
+          <svg
+            className={cx("PreactDatefield-chevron", isListOpen && "PreactDatefield-chevron--open")}
+            viewBox="0 0 24 24"
+            width="24"
+            height="24"
+            aria-hidden="true"
+          >
+            <path d="M7 10l5 5 5-5z" />
+          </svg>
         </button>
 
         {formSubmitCompatible ? <input type="hidden" name={name} value={value || ""} /> : null}
@@ -1088,16 +795,21 @@ const PreactDatefield = ({
               onClose={closeTray}
               trayLabel={trayLabel}
               theme={theme}
-              translations={listboxTranslations}
-              onInputChange={handleTrayInputChange}
+              placeholder={effectivePlaceholder}
+              onInputChange={setTrayActiveInputValue}
               initialInputValue={displayLabel}
               onKeyDown={handleTrayKeyDown}
-              onOpenCalendar={CalendarComponent ? handleOpenCalendarFromTray : undefined}
-              activeDescendantId={
-                activeDescendantValue
-                  ? `${id}-option-${toHTMLId(activeDescendantValue)}`
+              onOpenCalendar={
+                CalendarComponent
+                  ? () => {
+                      if (disabled) return;
+                      setIsTrayOpen(false);
+                      setTrayActiveInputValue("");
+                      setIsCalendarOpen(true);
+                    }
                   : undefined
               }
+              activeDescendantId={activeDescendantId}
             >
               {optionsListbox}
             </TraySearchList>

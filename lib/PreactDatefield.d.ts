@@ -4,6 +4,7 @@ export type DateParserMode = import("./dateParser.js").DateParserMode;
 export type DateBoundaryPreference = import("./dateParser.js").DateBoundaryPreference;
 export type DateDayPreference = import("./dateParser.js").DateDayPreference;
 export type DateOrder = import("./dateParser.js").DateOrder;
+export type OptionsListboxRef = import("./OptionsListbox.jsx").OptionsListboxRef;
 export type PreactDatefieldProps = {
     /**
      * The id of the component
@@ -147,13 +148,6 @@ export type PreactDatefieldProps = {
      * First day of week (0 = Sunday .. 6 = Saturday) forwarded to calendar
      */
     firstDayOfWeek?: number | undefined;
-};
-export type OptionsListboxRef = import("./OptionsListbox.jsx").OptionsListboxRef;
-export type Translations = {
-    searchPlaceholder: string;
-    noOptionsFound: string;
-    clearValue: string;
-    tabSelectHint: string;
 };
 /**
  * PreactDatefield component - a date input with autocomplete suggestions

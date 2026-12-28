@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import {
   addDays,
   addMonths,
@@ -17,9 +17,11 @@ import {
   getTodayInTimezone,
   isCalendarDateAllowed,
   isoToCalendarParts,
+  pad,
   parseISODate,
   startOfWeek,
 } from "./calendarUtils.js";
+import { cx } from "./utils.js";
 import "./PreactCalendar.css";
 
 /** @typedef {import("./calendarUtils.js").PlainDate} PlainDate */
@@ -47,28 +49,16 @@ import "./PreactCalendar.css";
  */
 
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const SIXTY_UNITS = Array.from({ length: 60 }, (_, i) => i);
+const SIXTY = Array.from({ length: 60 }, (_, i) => i);
 
-/**
- * @param {string} value
- * @returns {{ start: PlainDate | null, end: PlainDate | null }}
- */
+/** @param {string} value */
 function parseRangeValue(value) {
   if (!value) return { start: null, end: null };
-  const [rawStart, rawEnd] = value.split("/");
-  return {
-    start: parseISODate(rawStart || ""),
-    end: parseISODate(rawEnd || ""),
-  };
+  const [s, e] = value.split("/");
+  return { start: parseISODate(s || ""), end: parseISODate(e || "") };
 }
 
-/**
- * Lightweight, zero-dependency accessible Preact calendar picker.
- * Implements roving-tabindex WAI-ARIA grid navigation (inspired by WickyNilliams/cally)
- * with pure UTC month grid math (inspired by lukeed/calendarize).
- *
- * @param {PreactCalendarProps} props
- */
+/** @param {PreactCalendarProps} props */
 export default function PreactCalendar({
   id: idProp,
   className = "",
@@ -98,7 +88,6 @@ export default function PreactCalendar({
   const monthCount = monthsProp >= 2 ? 2 : 1;
 
   const today = useMemo(() => getTodayInTimezone(timezone, now), [timezone, now]);
-
   const parsedSingle = useMemo(
     () => (selectionMode === "single" ? isoToCalendarParts(value, mode, timezone) : null),
     [selectionMode, value, mode, timezone],
@@ -117,33 +106,24 @@ export default function PreactCalendar({
     month: initialAnchor.month,
   }));
   const [focusedDate, setFocusedDate] = useState(/** @type {PlainDate} */ (initialAnchor));
-  const [pendingRangeStart, setPendingRangeStart] = useState(
-    /** @type {PlainDate | null} */ (null),
-  );
+  const [pendingStart, setPendingStart] = useState(/** @type {PlainDate | null} */ (null));
   const [hoveredDate, setHoveredDate] = useState(/** @type {PlainDate | null} */ (null));
   const [announcement, setAnnouncement] = useState("");
   const [timeError, setTimeError] = useState("");
 
-  // Time state for datetime mode (24h internally)
-  const defaultHour = timeFavor === "end" ? 23 : 0;
-  const defaultMinute = timeFavor === "end" ? 59 : 0;
-  const defaultSecond = timeFavor === "end" ? 59 : 0;
+  const isEndFavor = timeFavor === "end";
   const [timeParts, setTimeParts] = useState(() => ({
-    hour: parsedSingle ? parsedSingle.hour : defaultHour,
-    minute: parsedSingle ? parsedSingle.minute : defaultMinute,
-    second: parsedSingle ? parsedSingle.second : defaultSecond,
+    hour: parsedSingle ? parsedSingle.hour : isEndFavor ? 23 : 0,
+    minute: parsedSingle ? parsedSingle.minute : isEndFavor ? 59 : 0,
+    second: parsedSingle ? parsedSingle.second : isEndFavor ? 59 : 0,
   }));
 
-  // Sync time inputs and focused date when external value changes
   useEffect(() => {
     if (selectionMode === "single" && parsedSingle) {
-      setTimeParts({
-        hour: parsedSingle.hour,
-        minute: parsedSingle.minute,
-        second: parsedSingle.second,
-      });
-      setFocusedDate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day });
-      setViewMonth({ year: parsedSingle.year, month: parsedSingle.month });
+      const { year, month, day, hour, minute, second } = parsedSingle;
+      setTimeParts({ hour, minute, second });
+      setFocusedDate({ year, month, day });
+      setViewMonth({ year, month });
       setTimeError("");
     }
   }, [selectionMode, parsedSingle]);
@@ -154,8 +134,7 @@ export default function PreactCalendar({
   useEffect(() => {
     if (!shouldFocusGridRef.current) return;
     shouldFocusGridRef.current = false;
-    const btn = dayButtonRefs.current.get(formatISODate(focusedDate));
-    btn?.focus({ preventScroll: true });
+    dayButtonRefs.current.get(formatISODate(focusedDate))?.focus({ preventScroll: true });
   }, [focusedDate]);
 
   const minDate = useMemo(
@@ -167,19 +146,9 @@ export default function PreactCalendar({
     [maxValue, mode, timezone],
   );
 
-  const isDateDisabled = useCallback(
-    /** @param {PlainDate} date */
-    (date) =>
-      !isCalendarDateAllowed(date, {
-        minDate,
-        maxDate,
-        mode,
-        minValue,
-        maxValue,
-        timezone,
-      }),
-    [minDate, maxDate, mode, minValue, maxValue, timezone],
-  );
+  /** @param {PlainDate} d */
+  const isDateDisabled = (d) =>
+    !isCalendarDateAllowed(d, { minDate, maxDate, mode, minValue, maxValue, timezone });
 
   const weekdays = useMemo(
     () => getLocalizedWeekdays(locale, firstDayOfWeek),
@@ -188,207 +157,182 @@ export default function PreactCalendar({
   const monthNames = useMemo(() => getLocalizedMonths(locale), [locale]);
 
   const yearOptions = useMemo(() => {
-    const minY = minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100;
-    const maxY = maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20;
-    const start = Math.min(minY, viewMonth.year);
-    const end = Math.max(maxY, viewMonth.year);
-    const list = [];
-    for (let y = start; y <= end; y += 1) list.push(y);
-    return list;
+    const start = Math.min(
+      minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100,
+      viewMonth.year,
+    );
+    const end = Math.max(
+      maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20,
+      viewMonth.year,
+    );
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [minDate, maxDate, today.year, viewMonth.year]);
 
-  const displayedMonths = useMemo(() => {
-    const out = [];
-    for (let offset = 0; offset < monthCount; offset += 1) {
-      const m = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, offset);
-      out.push({
-        offset,
-        year: m.year,
-        month: m.month,
-        label: getLocalizedMonthLabel(m.year, m.month, locale),
-        weeks: getCalendarMonthGrid(m.year, m.month, firstDayOfWeek),
-      });
+  const displayedMonths = useMemo(
+    () =>
+      Array.from({ length: monthCount }, (_, offset) => {
+        const m = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, offset);
+        return {
+          offset,
+          year: m.year,
+          month: m.month,
+          label: getLocalizedMonthLabel(m.year, m.month, locale),
+          weeks: getCalendarMonthGrid(m.year, m.month, firstDayOfWeek),
+        };
+      }),
+    [viewMonth, monthCount, locale, firstDayOfWeek],
+  );
+
+  /** @param {number} year @param {number} month */
+  const setView = (year, month) => {
+    setViewMonth({ year, month });
+    setFocusedDate((d) => ({ year, month, day: Math.min(d.day, daysInMonth(year, month)) }));
+  };
+
+  /** @param {number} delta */
+  const shiftViewMonth = (delta) => {
+    const next = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, delta);
+    setViewMonth({ year: next.year, month: next.month });
+    setFocusedDate((d) => addMonths(d, delta));
+    setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
+  };
+
+  /**
+   * @param {PlainDate} date
+   * @param {{ hour: number, minute: number, second: number }} time
+   */
+  const commitDateTime = (date, time) => {
+    const msPart =
+      isEndFavor && time.hour === 23 && time.minute === 59 && time.second === 59 ? 999 : 0;
+    const resolved = calendarPartsToUTCISO({ ...date, ...time }, timezone, msPart);
+    if (!resolved.iso) {
+      setTimeError(
+        resolved.dstGap
+          ? `Invalid time (skipped for daylight saving in ${timezone})`
+          : "Invalid time",
+      );
+      return;
     }
-    return out;
-  }, [viewMonth, monthCount, locale, firstDayOfWeek]);
+    const ms = Date.parse(resolved.iso);
+    const minMs = minValue ? Date.parse(minValue) : Number.NaN;
+    const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
+    if ((!Number.isNaN(minMs) && ms < minMs) || (!Number.isNaN(maxMs) && ms > maxMs)) {
+      setTimeError("Outside allowed date range");
+      return;
+    }
+    setTimeError("");
+    onChange(resolved.iso);
+  };
 
-  const moveFocusTo = useCallback(
-    /** @param {PlainDate} target */
-    (target) => {
-      shouldFocusGridRef.current = true;
-      setFocusedDate(target);
-      const firstVisible = viewMonth.year * 12 + (viewMonth.month - 1);
-      const lastVisible = firstVisible + monthCount - 1;
-      const targetIndex = target.year * 12 + (target.month - 1);
-      if (targetIndex < firstVisible || targetIndex > lastVisible) {
-        setViewMonth({ year: target.year, month: target.month });
-        setAnnouncement(getLocalizedMonthLabel(target.year, target.month, locale));
-      }
-    },
-    [viewMonth, monthCount, locale],
-  );
-
-  const shiftViewMonth = useCallback(
-    /** @param {number} deltaMonths */
-    (deltaMonths) => {
-      const next = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, deltaMonths);
-      setViewMonth({ year: next.year, month: next.month });
-      setFocusedDate((prev) => addMonths(prev, deltaMonths));
-      setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
-    },
-    [viewMonth, locale],
-  );
-
-  const commitDateTime = useCallback(
-    /**
-     * @param {PlainDate} date
-     * @param {{ hour: number, minute: number, second: number }} time
-     */
-    (date, time) => {
-      const millisecond =
-        timeFavor === "end" && time.hour === 23 && time.minute === 59 && time.second === 59
-          ? 999
-          : 0;
-      const resolved = calendarPartsToUTCISO({ ...date, ...time }, timezone, millisecond);
-      if (!resolved.iso) {
-        setTimeError(
-          resolved.dstGap
-            ? `Invalid time (skipped for daylight saving in ${timezone})`
-            : "Invalid time",
-        );
-        return false;
-      }
-      const ms = Date.parse(resolved.iso);
-      const minMs = minValue ? Date.parse(minValue) : Number.NaN;
-      const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
-      if ((!Number.isNaN(minMs) && ms < minMs) || (!Number.isNaN(maxMs) && ms > maxMs)) {
-        setTimeError("Outside allowed date range");
-        return false;
-      }
-      setTimeError("");
-      onChange(resolved.iso);
-      return true;
-    },
-    [timeFavor, timezone, minValue, maxValue, onChange],
-  );
-
-  const handleSelectDay = useCallback(
-    /** @param {PlainDate} date */
-    (date) => {
-      if (isDateDisabled(date)) return;
-      setFocusedDate(date);
-
-      if (selectionMode === "range") {
-        if (!pendingRangeStart) {
-          setPendingRangeStart(date);
-          setAnnouncement(
-            `Start date ${getLocalizedDayAriaLabel(date, locale)} selected. Choose an end date.`,
-          );
-          return;
-        }
-        const [start, end] =
-          compareDates(pendingRangeStart, date) <= 0
-            ? [pendingRangeStart, date]
-            : [date, pendingRangeStart];
-        setPendingRangeStart(null);
-        setHoveredDate(null);
-        const rangeIso = `${formatISODate(start)}/${formatISODate(end)}`;
+  /** @param {PlainDate} date */
+  const handleSelectDay = (date) => {
+    if (isDateDisabled(date)) return;
+    setFocusedDate(date);
+    if (selectionMode === "range") {
+      if (!pendingStart) {
+        setPendingStart(date);
         setAnnouncement(
-          `Range selected: ${getLocalizedDayAriaLabel(start, locale)} to ${getLocalizedDayAriaLabel(end, locale)}`,
+          `Start date ${getLocalizedDayAriaLabel(date, locale)} selected. Choose an end date.`,
         );
-        onChange(rangeIso);
-        onClose?.();
         return;
       }
+      const [start, end] =
+        compareDates(pendingStart, date) <= 0 ? [pendingStart, date] : [date, pendingStart];
+      setPendingStart(null);
+      setHoveredDate(null);
+      setAnnouncement(
+        `Range selected: ${getLocalizedDayAriaLabel(start, locale)} to ${getLocalizedDayAriaLabel(end, locale)}`,
+      );
+      onChange(`${formatISODate(start)}/${formatISODate(end)}`);
+      onClose?.();
+      return;
+    }
+    if (mode === "date") {
+      onChange(formatISODate(date));
+      onClose?.();
+      return;
+    }
+    commitDateTime(date, timeParts);
+  };
 
-      if (mode === "date") {
-        onChange(formatISODate(date));
-        onClose?.();
-        return;
-      }
+  /** @param {import("preact/compat").KeyboardEvent<HTMLElement>} e */
+  const handleGridKeyDown = (e) => {
+    const d = focusedDate;
+    /** @type {Record<string, () => PlainDate>} */
+    const moves = {
+      ArrowLeft: () => addDays(d, -1),
+      ArrowRight: () => addDays(d, 1),
+      ArrowUp: () => addDays(d, -7),
+      ArrowDown: () => addDays(d, 7),
+      Home: () => startOfWeek(d, firstDayOfWeek),
+      End: () => endOfWeek(d, firstDayOfWeek),
+      PageUp: () => (e.shiftKey ? addYears(d, -1) : addMonths(d, -1)),
+      PageDown: () => (e.shiftKey ? addYears(d, 1) : addMonths(d, 1)),
+    };
+    const next = moves[e.key]?.();
+    if (!next) return;
+    e.preventDefault();
+    shouldFocusGridRef.current = true;
+    setFocusedDate(next);
+    const firstVis = viewMonth.year * 12 + viewMonth.month - 1;
+    const idx = next.year * 12 + next.month - 1;
+    if (idx < firstVis || idx > firstVis + monthCount - 1) {
+      setViewMonth({ year: next.year, month: next.month });
+      setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
+    }
+  };
 
-      commitDateTime(date, timeParts);
-    },
-    [
-      isDateDisabled,
-      selectionMode,
-      pendingRangeStart,
-      locale,
-      mode,
-      onChange,
-      onClose,
-      commitDateTime,
-      timeParts,
-    ],
-  );
-
-  const handleGridKeyDown = useCallback(
-    /** @param {import("preact/compat").KeyboardEvent<HTMLElement>} e */
-    (e) => {
-      let next = null;
-      if (e.key === "ArrowLeft") next = addDays(focusedDate, -1);
-      else if (e.key === "ArrowRight") next = addDays(focusedDate, 1);
-      else if (e.key === "ArrowUp") next = addDays(focusedDate, -7);
-      else if (e.key === "ArrowDown") next = addDays(focusedDate, 7);
-      else if (e.key === "Home") next = startOfWeek(focusedDate, firstDayOfWeek);
-      else if (e.key === "End") next = endOfWeek(focusedDate, firstDayOfWeek);
-      else if (e.key === "PageUp") {
-        next = e.shiftKey ? addYears(focusedDate, -1) : addMonths(focusedDate, -1);
-      } else if (e.key === "PageDown") {
-        next = e.shiftKey ? addYears(focusedDate, 1) : addMonths(focusedDate, 1);
-      }
-      if (next) {
-        e.preventDefault();
-        moveFocusTo(next);
-      }
-    },
-    [focusedDate, firstDayOfWeek, moveFocusTo],
-  );
-
-  const updateTime = useCallback(
-    /** @param {{ hour: number, minute: number, second: number }} nextTime */
-    (nextTime) => {
-      setTimeParts(nextTime);
-      const targetDate = parsedSingle
-        ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day }
-        : focusedDate;
-      if (!isDateDisabled(targetDate)) {
-        commitDateTime(targetDate, nextTime);
-      }
-    },
-    [parsedSingle, focusedDate, isDateDisabled, commitDateTime],
-  );
+  /** @param {{ hour: number, minute: number, second: number }} nextTime */
+  const updateTime = (nextTime) => {
+    setTimeParts(nextTime);
+    const target = parsedSingle
+      ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day }
+      : focusedDate;
+    if (!isDateDisabled(target)) commitDateTime(target, nextTime);
+  };
 
   const activeRange = useMemo(() => {
     if (selectionMode !== "range") return { start: null, end: null };
-    if (pendingRangeStart) {
-      const previewEnd = hoveredDate || focusedDate;
-      if (previewEnd) {
-        return compareDates(pendingRangeStart, previewEnd) <= 0
-          ? { start: pendingRangeStart, end: previewEnd }
-          : { start: previewEnd, end: pendingRangeStart };
-      }
-      return { start: pendingRangeStart, end: pendingRangeStart };
-    }
-    return parsedRange;
-  }, [selectionMode, pendingRangeStart, hoveredDate, focusedDate, parsedRange]);
+    if (!pendingStart) return parsedRange;
+    const end = hoveredDate || focusedDate || pendingStart;
+    return compareDates(pendingStart, end) <= 0
+      ? { start: pendingStart, end }
+      : { start: end, end: pendingStart };
+  }, [selectionMode, pendingStart, hoveredDate, focusedDate, parsedRange]);
 
   const focusedIso = formatISODate(focusedDate);
   const todayIso = formatISODate(today);
-  const selectedSingleIso = parsedSingle
-    ? formatISODate({ year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day })
-    : "";
-  const isTodayDisabled = isDateDisabled(today);
-
+  const selectedIso = parsedSingle ? formatISODate(parsedSingle) : "";
+  const rangeStartIso = activeRange.start ? formatISODate(activeRange.start) : "";
+  const rangeEndIso = activeRange.end ? formatISODate(activeRange.end) : "";
   const hour12 = timeParts.hour % 12 || 12;
   const isPM = timeParts.hour >= 12;
+
+  /**
+   * @param {string} label
+   * @param {number} val
+   * @param {number[]} list
+   * @param {(v: number) => void} onVal
+   */
+  const renderTimeSelect = (label, val, list, onVal) => (
+    <select
+      className="PreactCalendar-timeSelect"
+      aria-label={label}
+      value={val}
+      onChange={(e) => onVal(+e.currentTarget.value)}
+    >
+      {list.map((n) => (
+        <option key={n} value={n}>
+          {pad(n)}
+        </option>
+      ))}
+    </select>
+  );
 
   return (
     <div
       id={`${id}-calendar`}
-      className={["PreactCalendar", `PreactDatefield--${theme}`, className]
-        .filter(Boolean)
-        .join(" ")}
+      className={cx("PreactCalendar", `PreactDatefield--${theme}`, className)}
       // biome-ignore lint/a11y/useSemanticElements: non-modal calendar popover positioned via Popper
       role="dialog"
       aria-label="Calendar"
@@ -418,15 +362,7 @@ export default function PreactCalendar({
             className="PreactCalendar-select"
             aria-label="Month"
             value={viewMonth.month}
-            onChange={(e) => {
-              const nextMonth = Number(e.currentTarget.value);
-              setViewMonth((v) => ({ ...v, month: nextMonth }));
-              setFocusedDate((d) => ({
-                year: viewMonth.year,
-                month: nextMonth,
-                day: Math.min(d.day, daysInMonth(viewMonth.year, nextMonth)),
-              }));
-            }}
+            onChange={(e) => setView(viewMonth.year, +e.currentTarget.value)}
           >
             {monthNames.map((name, idx) => (
               <option key={name} value={idx + 1}>
@@ -438,15 +374,7 @@ export default function PreactCalendar({
             className="PreactCalendar-select"
             aria-label="Year"
             value={viewMonth.year}
-            onChange={(e) => {
-              const nextYear = Number(e.currentTarget.value);
-              setViewMonth((v) => ({ ...v, year: nextYear }));
-              setFocusedDate((d) => ({
-                year: nextYear,
-                month: viewMonth.month,
-                day: Math.min(d.day, daysInMonth(nextYear, viewMonth.month)),
-              }));
-            }}
+            onChange={(e) => setView(+e.currentTarget.value, viewMonth.month)}
           >
             {yearOptions.map((y) => (
               <option key={y} value={y}>
@@ -467,21 +395,20 @@ export default function PreactCalendar({
       </div>
 
       <div
-        className={`PreactCalendar-months ${monthCount > 1 ? "PreactCalendar-months--multi" : ""}`}
+        className={cx("PreactCalendar-months", monthCount > 1 && "PreactCalendar-months--multi")}
       >
         {displayedMonths.map((monthObj) => {
           const headingId = `${id}-calendar-heading-${monthObj.offset}`;
           return (
             <div key={monthObj.offset} className="PreactCalendar-month">
-              {monthCount > 1 ? (
-                <div id={headingId} className="PreactCalendar-monthHeading">
-                  {monthObj.label}
-                </div>
-              ) : (
-                <div id={headingId} className="PreactDatefield-srOnly">
-                  {monthObj.label}
-                </div>
-              )}
+              <div
+                id={headingId}
+                className={
+                  monthCount > 1 ? "PreactCalendar-monthHeading" : "PreactDatefield-srOnly"
+                }
+              >
+                {monthObj.label}
+              </div>
 
               <table
                 className="PreactCalendar-grid"
@@ -510,50 +437,40 @@ export default function PreactCalendar({
                       {week.map((cell) => {
                         const disabled = isDateDisabled(cell);
                         const isToday = cell.iso === todayIso;
-                        const isFocused = cell.inMonth && cell.iso === focusedIso;
-                        const isSingleSelected =
-                          selectionMode === "single" && cell.iso === selectedSingleIso;
                         const isRangeStart =
-                          selectionMode === "range" &&
-                          activeRange.start !== null &&
-                          cell.iso === formatISODate(activeRange.start);
-                        const isRangeEnd =
-                          selectionMode === "range" &&
-                          activeRange.end !== null &&
-                          cell.iso === formatISODate(activeRange.end);
+                          selectionMode === "range" && cell.iso === rangeStartIso;
+                        const isRangeEnd = selectionMode === "range" && cell.iso === rangeEndIso;
                         const isInRange =
                           selectionMode === "range" &&
                           activeRange.start !== null &&
                           activeRange.end !== null &&
                           compareDates(cell, activeRange.start) > 0 &&
                           compareDates(cell, activeRange.end) < 0;
-                        const isSelected = isSingleSelected || isRangeStart || isRangeEnd;
-
-                        const classes = [
-                          "PreactCalendar-day",
-                          !cell.inMonth ? "PreactCalendar-day--outside" : "",
-                          isToday ? "PreactCalendar-day--today" : "",
-                          isSelected ? "PreactCalendar-day--selected" : "",
-                          isRangeStart ? "PreactCalendar-day--rangeStart" : "",
-                          isRangeEnd ? "PreactCalendar-day--rangeEnd" : "",
-                          isInRange ? "PreactCalendar-day--inRange" : "",
-                          disabled ? "PreactCalendar-day--disabled" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ");
+                        const isSelected =
+                          (selectionMode === "single" && cell.iso === selectedIso) ||
+                          isRangeStart ||
+                          isRangeEnd;
 
                         return (
                           <td key={cell.iso} className="PreactCalendar-cell">
                             <button
                               type="button"
                               ref={(el) => {
-                                if (cell.inMonth) {
-                                  if (el) dayButtonRefs.current.set(cell.iso, el);
-                                  else dayButtonRefs.current.delete(cell.iso);
-                                }
+                                if (!cell.inMonth) return;
+                                if (el) dayButtonRefs.current.set(cell.iso, el);
+                                else dayButtonRefs.current.delete(cell.iso);
                               }}
-                              className={classes}
-                              tabIndex={isFocused ? 0 : -1}
+                              className={cx(
+                                "PreactCalendar-day",
+                                !cell.inMonth && "PreactCalendar-day--outside",
+                                isToday && "PreactCalendar-day--today",
+                                isSelected && "PreactCalendar-day--selected",
+                                isRangeStart && "PreactCalendar-day--rangeStart",
+                                isRangeEnd && "PreactCalendar-day--rangeEnd",
+                                isInRange && "PreactCalendar-day--inRange",
+                                disabled && "PreactCalendar-day--disabled",
+                              )}
+                              tabIndex={cell.inMonth && cell.iso === focusedIso ? 0 : -1}
                               disabled={disabled}
                               aria-label={getLocalizedDayAriaLabel(cell, locale)}
                               aria-current={isToday ? "date" : undefined}
@@ -561,7 +478,7 @@ export default function PreactCalendar({
                               data-date={cell.iso}
                               onClick={() => handleSelectDay(cell)}
                               onMouseEnter={() => {
-                                if (selectionMode === "range" && pendingRangeStart && !disabled) {
+                                if (selectionMode === "range" && pendingStart && !disabled) {
                                   setHoveredDate(cell);
                                 }
                               }}
@@ -585,68 +502,32 @@ export default function PreactCalendar({
           <div className="PreactCalendar-timeRow">
             <span className="PreactCalendar-timeLabel">Time</span>
             <div className="PreactCalendar-timeControls">
-              <select
-                className="PreactCalendar-timeSelect"
-                aria-label="Hour"
-                value={hour12}
-                onChange={(e) => {
-                  const h12 = Number(e.currentTarget.value);
-                  const h24 = isPM ? (h12 % 12) + 12 : h12 % 12;
-                  updateTime({ ...timeParts, hour: h24 });
-                }}
-              >
-                {HOURS_12.map((h) => (
-                  <option key={h} value={h}>
-                    {String(h).padStart(2, "0")}
-                  </option>
-                ))}
-              </select>
+              {renderTimeSelect("Hour", hour12, HOURS_12, (h12) =>
+                updateTime({ ...timeParts, hour: isPM ? (h12 % 12) + 12 : h12 % 12 }),
+              )}
               <span className="PreactCalendar-timeColon" aria-hidden="true">
                 :
               </span>
-              <select
-                className="PreactCalendar-timeSelect"
-                aria-label="Minute"
-                value={timeParts.minute}
-                onChange={(e) => {
-                  updateTime({ ...timeParts, minute: Number(e.currentTarget.value) });
-                }}
-              >
-                {SIXTY_UNITS.map((m) => (
-                  <option key={m} value={m}>
-                    {String(m).padStart(2, "0")}
-                  </option>
-                ))}
-              </select>
+              {renderTimeSelect("Minute", timeParts.minute, SIXTY, (minute) =>
+                updateTime({ ...timeParts, minute }),
+              )}
               {allowSeconds ? (
                 <>
                   <span className="PreactCalendar-timeColon" aria-hidden="true">
                     :
                   </span>
-                  <select
-                    className="PreactCalendar-timeSelect"
-                    aria-label="Second"
-                    value={timeParts.second}
-                    onChange={(e) => {
-                      updateTime({ ...timeParts, second: Number(e.currentTarget.value) });
-                    }}
-                  >
-                    {SIXTY_UNITS.map((s) => (
-                      <option key={s} value={s}>
-                        {String(s).padStart(2, "0")}
-                      </option>
-                    ))}
-                  </select>
+                  {renderTimeSelect("Second", timeParts.second, SIXTY, (second) =>
+                    updateTime({ ...timeParts, second }),
+                  )}
                 </>
               ) : null}
               <button
                 type="button"
                 className="PreactCalendar-meridiemButton"
                 aria-label={`Switch to ${isPM ? "AM" : "PM"}`}
-                onClick={() => {
-                  const nextHour = isPM ? timeParts.hour - 12 : timeParts.hour + 12;
-                  updateTime({ ...timeParts, hour: nextHour });
-                }}
+                onClick={() =>
+                  updateTime({ ...timeParts, hour: timeParts.hour + (isPM ? -12 : 12) })
+                }
               >
                 {isPM ? "PM" : "AM"}
               </button>
@@ -664,7 +545,7 @@ export default function PreactCalendar({
         <button
           type="button"
           className="PreactCalendar-footerButton"
-          disabled={isTodayDisabled}
+          disabled={isDateDisabled(today)}
           onClick={() => {
             setViewMonth({ year: today.year, month: today.month });
             handleSelectDay(today);
@@ -676,7 +557,7 @@ export default function PreactCalendar({
           <button
             type="button"
             className="PreactCalendar-footerButton PreactCalendar-footerButton--primary"
-            onClick={() => onClose()}
+            onClick={onClose}
           >
             Done
           </button>

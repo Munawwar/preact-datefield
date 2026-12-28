@@ -3,13 +3,6 @@ export type Option = {
     label: string;
     hint?: string | undefined;
     value: string;
-    disabled?: boolean | undefined;
-};
-export type Translations = {
-    searchPlaceholder: string;
-    noOptionsFound: string;
-    clearValue?: string | undefined;
-    tabSelectHint?: string | undefined;
 };
 export type OptionsListboxProps = {
     /**
@@ -37,9 +30,9 @@ export type OptionsListboxProps = {
      */
     onClose?: (() => void) | undefined;
     /**
-     * - Translation strings
+     * - Empty state message
      */
-    translations: Translations;
+    noOptionsFound: string;
     /**
      * - Theme for styling
      */
@@ -100,14 +93,6 @@ export type OptionsListboxRef = {
  * @property {string} label
  * @property {string} [hint]
  * @property {string} value
- * @property {boolean} [disabled]
- */
-/**
- * @typedef {Object} Translations
- * @property {string} searchPlaceholder
- * @property {string} noOptionsFound
- * @property {string} [clearValue]
- * @property {string} [tabSelectHint]
  */
 /**
  * @typedef {Object} OptionsListboxProps
@@ -117,7 +102,7 @@ export type OptionsListboxRef = {
  * @property {(selectedValue: string) => void} onOptionSelect - Handle option selection
  * @property {(value: string) => void} [onActiveDescendantChange] - Callback when active descendant changes (for aria-activedescendant)
  * @property {() => void} [onClose] - Handle close after selection
- * @property {Translations} translations - Translation strings
+ * @property {string} noOptionsFound - Empty state message
  * @property {string} theme - Theme for styling
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
@@ -135,8 +120,5 @@ export type OptionsListboxRef = {
  * @property {() => boolean} selectActive - Select the currently active option, returns true if selection was made
  * @property {() => void} clearActiveDescendant - Clear the active descendant
  */
-/**
- * OptionsListbox component - renders a single-select listbox with keyboard navigation and selection
- * @type {import("preact/compat").ForwardRefExoticComponent<OptionsListboxProps & import("preact/compat").RefAttributes<OptionsListboxRef>>}
- */
+/** @type {import("preact/compat").ForwardRefExoticComponent<OptionsListboxProps & import("preact/compat").RefAttributes<OptionsListboxRef>>} */
 declare const OptionsListbox: import("preact/compat").ForwardRefExoticComponent<OptionsListboxProps & import("preact/compat").RefAttributes<OptionsListboxRef>>;

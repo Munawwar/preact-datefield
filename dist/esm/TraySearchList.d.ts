@@ -1,6 +1,4 @@
 export default TraySearchList;
-export type Translations = import("./OptionsListbox.jsx").Translations;
-export type VNode = import("preact").VNode;
 export type TraySearchListProps = {
     /**
      * - Component ID for ARIA attributes
@@ -23,9 +21,9 @@ export type TraySearchListProps = {
      */
     theme: string;
     /**
-     * - Translation strings
+     * - Search input placeholder text
      */
-    translations: Translations;
+    placeholder: string;
     /**
      * - Handle input change
      */
@@ -47,14 +45,10 @@ export type TraySearchListProps = {
      */
     activeDescendantId?: string | undefined;
     /**
-     * - The AutocompleteList component
+     * - The OptionsListbox component
      */
     children: import("preact").ComponentChildren;
 };
-/**
- * @typedef {import("./OptionsListbox.jsx").Translations} Translations
- * @typedef {import("preact").VNode} VNode
- */
 /**
  * @typedef {Object} TraySearchListProps
  * @property {string} id - Component ID for ARIA attributes
@@ -62,16 +56,13 @@ export type TraySearchListProps = {
  * @property {() => void} onClose - Callback to close the tray
  * @property {string} [trayLabel] - Label for the tray header
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
- * @property {Translations} translations - Translation strings
+ * @property {string} placeholder - Search input placeholder text
  * @property {(value: string) => void} onInputChange - Handle input change
  * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
- * @property {import("preact").ComponentChildren} children - The AutocompleteList component
+ * @property {import("preact").ComponentChildren} children - The OptionsListbox component
  */
-/**
- * TraySearchList component - handles mobile tray with search input and options list
- * @param {TraySearchListProps} props
- */
-declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, translations, onInputChange, initialInputValue, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;
+/** @param {TraySearchListProps} props */
+declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, placeholder, onInputChange, initialInputValue, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;

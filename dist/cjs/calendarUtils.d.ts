@@ -1,111 +1,44 @@
 /**
- * @param {number} n
- * @param {number} [size=2]
- */
-export function pad(n: number, size?: number): string;
-/**
- * @param {number} year
- * @param {number} month 1-12
- */
-export function daysInMonth(year: number, month: number): number;
-/**
- * @param {PlainDate} date
- * @returns {string}
- */
-export function formatISODate(date: PlainDate): string;
-/**
  * @param {string | undefined | null} str
  * @returns {PlainDate | null}
  */
 export function parseISODate(str: string | undefined | null): PlainDate | null;
-/**
- * @param {PlainDate} a
- * @param {PlainDate} b
- * @returns {-1 | 0 | 1}
- */
-export function compareDates(a: PlainDate, b: PlainDate): -1 | 0 | 1;
-/**
- * @param {PlainDate} date
- * @param {number} deltaDays
- * @returns {PlainDate}
- */
-export function addDays(date: PlainDate, deltaDays: number): PlainDate;
-/**
- * @param {PlainDate} date
- * @param {number} deltaMonths
- * @returns {PlainDate}
- */
-export function addMonths(date: PlainDate, deltaMonths: number): PlainDate;
-/**
- * @param {PlainDate} date
- * @param {number} deltaYears
- * @returns {PlainDate}
- */
-export function addYears(date: PlainDate, deltaYears: number): PlainDate;
-/**
- * @param {PlainDate} date
- * @param {number} firstDayOfWeek 0 (Sun) .. 6 (Sat)
- * @returns {PlainDate}
- */
-export function startOfWeek(date: PlainDate, firstDayOfWeek: number): PlainDate;
-/**
- * @param {PlainDate} date
- * @param {number} firstDayOfWeek 0 (Sun) .. 6 (Sat)
- * @returns {PlainDate}
- */
-export function endOfWeek(date: PlainDate, firstDayOfWeek: number): PlainDate;
+/** @param {PlainDate} d @param {number} deltaDays @returns {PlainDate} */
+export function addDays(d: PlainDate, deltaDays: number): PlainDate;
+/** @param {PlainDate} d @param {number} deltaMonths @returns {PlainDate} */
+export function addMonths(d: PlainDate, deltaMonths: number): PlainDate;
+/** @param {PlainDate} d @param {number} firstDayOfWeek @returns {PlainDate} */
+export function startOfWeek(d: PlainDate, firstDayOfWeek: number): PlainDate;
 /**
  * Generate a 2D array of weeks (7 CalendarCells each) for a calendar month using pure UTC math.
- * Inspired by lukeed/calendarize, extended with adjacent-month dates and ISO strings.
- *
  * @param {number} year
  * @param {number} month 1-12
- * @param {number} [firstDayOfWeek=0] 0 (Sun) .. 6 (Sat)
+ * @param {number} [firstDayOfWeek=0]
  * @returns {CalendarCell[][]}
  */
 export function getCalendarMonthGrid(year: number, month: number, firstDayOfWeek?: number): CalendarCell[][];
 /**
  * Auto-detect first day of week (0 = Sunday .. 6 = Saturday) for a locale.
  * @param {string | undefined} locale
- * @returns {number}
  */
 export function getFirstDayOfWeek(locale: string | undefined): number;
 /**
  * @param {string | undefined} locale
  * @param {number} firstDayOfWeek
- * @returns {Array<{ short: string, long: string }>}
  */
-export function getLocalizedWeekdays(locale: string | undefined, firstDayOfWeek: number): Array<{
+export function getLocalizedWeekdays(locale: string | undefined, firstDayOfWeek: number): {
     short: string;
     long: string;
-}>;
-/**
- * @param {string | undefined} locale
- * @returns {string[]}
- */
+}[];
+/** @param {string | undefined} locale */
 export function getLocalizedMonths(locale: string | undefined): string[];
-/**
- * @param {number} year
- * @param {number} month 1-12
- * @param {string | undefined} locale
- */
-export function getLocalizedMonthLabel(year: number, month: number, locale: string | undefined): string;
-/**
- * @param {PlainDate} date
- * @param {string | undefined} locale
- */
-export function getLocalizedDayAriaLabel(date: PlainDate, locale: string | undefined): string;
 /**
  * @param {number} epochMs
  * @param {string} timezone
  * @returns {ZonedDateTimeParts}
  */
 export function getZonedParts(epochMs: number, timezone: string): ZonedDateTimeParts;
-/**
- * @param {string} timezone
- * @param {Date} [now]
- * @returns {PlainDate}
- */
+/** @param {string} timezone @param {Date} [now] @returns {PlainDate} */
 export function getTodayInTimezone(timezone: string, now?: Date): PlainDate;
 /**
  * Extract PlainDate + time parts from an ISO value in date or datetime mode.
@@ -117,10 +50,8 @@ export function getTodayInTimezone(timezone: string, now?: Date): PlainDate;
 export function isoToCalendarParts(value: string | undefined, mode: "date" | "datetime", timezone: string): ZonedDateTimeParts | null;
 /**
  * Compute timezone offset in milliseconds (local - UTC) for an epoch timestamp.
- *
  * @param {number} epochMs
  * @param {string} timezone
- * @returns {number}
  */
 export function getOffsetMs(epochMs: number, timezone: string): number;
 /**
@@ -142,9 +73,8 @@ export function calendarPartsToUTCISO(parts: ZonedDateTimeParts, timezone: strin
  *
  * @param {PlainDate} date
  * @param {{ minDate: PlainDate | null, maxDate: PlainDate | null, mode: "date" | "datetime", minValue?: string, maxValue?: string, timezone: string }} opts
- * @returns {boolean}
  */
-export function isCalendarDateAllowed(date: PlainDate, opts: {
+export function isCalendarDateAllowed(date: PlainDate, { minDate, maxDate, mode, minValue, maxValue, timezone }: {
     minDate: PlainDate | null;
     maxDate: PlainDate | null;
     mode: "date" | "datetime";
@@ -152,6 +82,14 @@ export function isCalendarDateAllowed(date: PlainDate, opts: {
     maxValue?: string;
     timezone: string;
 }): boolean;
+export function pad(n: number, size?: number): string;
+export function daysInMonth(year: number, month: number): number;
+export function formatISODate(d: PlainDate): string;
+export function compareDates(a: PlainDate, b: PlainDate): -1 | 0 | 1;
+export function addYears(d: PlainDate, deltaYears: number): PlainDate;
+export function endOfWeek(d: PlainDate, firstDayOfWeek: number): PlainDate;
+export function getLocalizedMonthLabel(year: number, month: number, locale: string | undefined): string;
+export function getLocalizedDayAriaLabel(d: PlainDate, locale: string | undefined): string;
 export type PlainDate = {
     year: number;
     /**

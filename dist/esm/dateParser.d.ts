@@ -16,7 +16,6 @@ export function buildDateSuggestions(input: string, options?: DateParserOptions)
 export function getDateGhostCompletion(input: string): string;
 /**
  * Parse user text into ranked date/datetime range suggestions.
- *
  * @param {string} input
  * @param {DateParserOptions} [options]
  * @returns {DateRangeSuggestion[]}
@@ -53,7 +52,6 @@ export function isoToDisplayLabel(value: string, options?: {
 }): string;
 /**
  * Validate date text independently from UI concerns.
- *
  * @param {string} input
  * @param {ValidateDateInputOptions} [options]
  * @returns {ValidateDateInputResult}
@@ -63,6 +61,8 @@ export type DateParserMode = "date" | "datetime";
 export type DateBoundaryPreference = "start" | "end";
 export type DateDayPreference = "past" | "future";
 export type DateOrder = "auto" | "MDY" | "DMY" | "YMD";
+export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfWeek" | "endOfWeek" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
+export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;
 export type DateParserOptions = {
     mode?: DateParserMode | undefined;
     timeFavor?: DateBoundaryPreference | undefined;
@@ -79,7 +79,6 @@ export type DateParserOptions = {
     maxValue?: string | undefined;
     maxOptions?: number | undefined;
 };
-export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfWeek" | "endOfWeek" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
 export type DateSuggestion = {
     label: string;
     hint: string;
@@ -111,21 +110,6 @@ export type DateRangeSuggestion = {
     timezone: string;
     mode: DateParserMode;
 };
-export type ResolvedDateParserOptions = {
-    mode: DateParserMode;
-    timeFavor: DateBoundaryPreference;
-    dayFavor: DateDayPreference;
-    now: Date;
-    defaultDate: Date;
-    includeDefaultOption: boolean;
-    timezone: string;
-    resolvedOrder: DateOrder;
-    allowSeconds: boolean;
-    allowMilliseconds: boolean;
-    minComparable: number | null;
-    maxComparable: number | null;
-    maxOptions: number;
-};
 export type ValidateDateInputOptions = {
     required?: boolean | undefined;
     mode?: DateParserMode | undefined;
@@ -141,7 +125,6 @@ export type ValidateDateInputOptions = {
     maxValue?: string | undefined;
     maxOptions?: number | undefined;
 };
-export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;
 export type ValidateDateInputResult = {
     isValid: boolean;
     isEmpty: boolean;
@@ -150,33 +133,48 @@ export type ValidateDateInputResult = {
     message: string | null;
     suggestions: DateSuggestion[];
 };
-export type ParsedTime = {
-    hour: number;
-    minute: number;
-    second: number;
-    millisecond: number;
-    usedIndices: Set<number>;
-    assumedMeridiem: boolean;
-    hadSeconds: boolean;
-    hadMilliseconds: boolean;
-};
-export type ParsedDate = {
-    year: number;
-    month: number;
-    day: number;
-    usedIndices: Set<number>;
-    explicitYear: boolean;
-    explicitMonth: boolean;
-    explicitDay: boolean;
-    ambiguousOrder: boolean;
-    orderPenalty: number;
-    partialMonth: boolean;
-    boundary: InferredBoundary;
-    weekday: number | null;
+export type ResolvedOpts = {
+    mode: DateParserMode;
+    timeFavor: DateBoundaryPreference;
+    dayFavor: DateDayPreference;
+    now: Date;
+    defaultDate: Date;
+    includeDefault: boolean;
+    timezone: string;
+    order: DateOrder;
+    allowS: boolean;
+    allowMs: boolean;
+    min: number | null;
+    max: number | null;
+    maxOpts: number;
 };
 export type CalendarDate = {
     year: number;
     month: number;
     day: number;
     weekday: number;
+};
+export type ParsedTime = {
+    hour: number;
+    minute: number;
+    second: number;
+    millisecond: number;
+    used: Set<number>;
+    assumed: boolean;
+    hadS: boolean;
+    hadMs: boolean;
+};
+export type ParsedDate = {
+    year: number;
+    month: number;
+    day: number;
+    used: Set<number>;
+    exY: boolean;
+    exM: boolean;
+    exD: boolean;
+    ambig: boolean;
+    pen: number;
+    part: boolean;
+    boundary: InferredBoundary;
+    weekday: number | null;
 };

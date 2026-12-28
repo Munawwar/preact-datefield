@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  buildDateSuggestions,
-  getDateGhostCompletion,
-  isoToDisplayLabel,
-  validateDateInput,
-} from "../lib/dateParser.js";
+import { getDateGhostCompletion, isoToDisplayLabel, parseDate } from "../lib/dateParser.js";
 
 const NOW = new Date("2026-03-24T12:00:00+04:00");
 const BASE = {
@@ -16,11 +11,11 @@ const BASE = {
 };
 
 function labels(input, options = {}) {
-  return buildDateSuggestions(input, { ...BASE, ...options }).map((x) => x.label);
+  return parseDate(input, { ...BASE, ...options }).suggestions.map((x) => x.label);
 }
 
 function first(input, options = {}) {
-  return buildDateSuggestions(input, { ...BASE, ...options })[0] || null;
+  return parseDate(input, { ...BASE, ...options }).suggestions[0] || null;
 }
 
 test("Case 1: month + day (date mode)", () => {
@@ -222,21 +217,21 @@ test("numeric date ambiguity is controlled by dateOrder and locale", () => {
 });
 
 test("DMY default and short year parsing", () => {
-  const out = buildDateSuggestions("03/06/26", {
+  const out = parseDate("03/06/26", {
     timezone: "Asia/Dubai",
     now: NOW,
     mode: "date",
     locale: "en-US",
-  });
+  }).suggestions;
   assert.equal(out[0]?.label, "Jun 3, 2026");
   assert.equal(out[0]?.value, "2026-06-03");
 
-  const outCurrentYear = buildDateSuggestions("03/06", {
+  const outCurrentYear = parseDate("03/06", {
     timezone: "Asia/Dubai",
     now: NOW,
     mode: "date",
     locale: "en-US",
-  });
+  }).suggestions;
   assert.equal(outCurrentYear[0]?.label, "Jun 3, 2026");
 });
 
@@ -333,22 +328,28 @@ test("default option respects min/max bounds", () => {
   assert.deepEqual(labels("", { mode: "date", minValue: "2026-03-25" }), []);
 });
 
-test("validateDateInput is independent and UI-agnostic", () => {
-  const valid = validateDateInput("Mar 6", { ...BASE, mode: "date", required: true });
+test("parseDate validates input independently from UI concerns", () => {
+  const valid = parseDate("Mar 6", { ...BASE, mode: "date", required: true });
   assert.equal(valid.isValid, true);
+  assert.equal(valid.isEmpty, false);
   assert.equal(valid.reason, null);
+  assert.equal(valid.error, null);
   assert.equal(valid.suggestions[0]?.label, "Mar 6, 2026");
 
-  const invalid = validateDateInput("Feb 30", { ...BASE, mode: "date", required: true });
+  const invalid = parseDate("Feb 30", { ...BASE, mode: "date", required: true });
   assert.equal(invalid.isValid, false);
   assert.equal(invalid.reason, "invalid");
+  assert.equal(invalid.error, "Invalid calendar date");
 
-  const emptyRequired = validateDateInput("", { ...BASE, mode: "date", required: true });
+  const emptyRequired = parseDate("", { ...BASE, mode: "date", required: true });
   assert.equal(emptyRequired.isValid, false);
+  assert.equal(emptyRequired.isEmpty, true);
   assert.equal(emptyRequired.reason, "empty");
+  assert.equal(emptyRequired.suggestions[0]?.label, "Mar 24, 2026");
 
-  const emptyOptional = validateDateInput("", { ...BASE, mode: "date", required: false });
+  const emptyOptional = parseDate("", { ...BASE, mode: "date", required: false });
   assert.equal(emptyOptional.isValid, true);
+  assert.equal(emptyOptional.isEmpty, true);
   assert.equal(emptyOptional.reason, null);
 });
 
@@ -379,21 +380,22 @@ test("B1: relative dates and defaults respect explicit options.timezone across d
   // 2026-03-24T22:00:00Z is Mar 25 in Asia/Dubai (+04:00) and Mar 24 in America/New_York (-04:00)
   const lateUTC = new Date("2026-03-24T22:00:00.000Z");
   assert.equal(
-    buildDateSuggestions("today", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]?.value,
+    parseDate("today", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" }).suggestions[0]
+      ?.value,
     "2026-03-25",
   );
   assert.equal(
-    buildDateSuggestions("tomorrow", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]
+    parseDate("tomorrow", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" }).suggestions[0]
       ?.value,
     "2026-03-26",
   );
   assert.equal(
-    buildDateSuggestions("today", { timezone: "America/New_York", now: lateUTC, mode: "date" })[0]
+    parseDate("today", { timezone: "America/New_York", now: lateUTC, mode: "date" }).suggestions[0]
       ?.value,
     "2026-03-24",
   );
   assert.equal(
-    buildDateSuggestions("", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" })[0]?.value,
+    parseDate("", { timezone: "Asia/Dubai", now: lateUTC, mode: "date" }).suggestions[0]?.value,
     "2026-03-25",
   );
 });
@@ -441,29 +443,19 @@ test("B12: pre-1970 milliseconds format cleanly and allowMilliseconds implies se
 
 test("B3: DST spring-forward rejects explicit gap times with detail and shifts midnight start-of-day", () => {
   // 2026-03-08 02:00 -> 03:00 in America/New_York
-  assert.deepEqual(
-    buildDateSuggestions("Mar 8 2026 2:30am", {
-      mode: "datetime",
-      timezone: "America/New_York",
-      now: NOW,
-    }),
-    [],
-  );
-  const gapValidation = validateDateInput("Mar 8 2026 2:30am", {
+  const gap = parseDate("Mar 8 2026 2:30am", {
     mode: "datetime",
     timezone: "America/New_York",
     now: NOW,
   });
-  assert.equal(gapValidation.isValid, false);
-  assert.equal(gapValidation.reason, "invalid");
-  assert.equal(gapValidation.invalidDetail, "dst_gap");
-  assert.equal(
-    gapValidation.message,
-    "Invalid time (skipped for daylight saving in America/New_York)",
-  );
+  assert.deepEqual(gap.suggestions, []);
+  assert.equal(gap.isValid, false);
+  assert.equal(gap.reason, "invalid");
+  assert.equal(gap.invalidDetail, "dst_gap");
+  assert.equal(gap.error, "Invalid time (skipped for daylight saving in America/New_York)");
 
   // Local ISO without offset also rejects DST gap
-  const isoGap = validateDateInput("2026-03-08T02:30:00", {
+  const isoGap = parseDate("2026-03-08T02:30:00", {
     mode: "datetime",
     timezone: "America/New_York",
     now: NOW,
@@ -472,30 +464,30 @@ test("B3: DST spring-forward rejects explicit gap times with detail and shifts m
   assert.equal(isoGap.invalidDetail, "dst_gap");
 
   // Ambiguous 2:30 keeps the valid PM suggestion and drops only the invalid AM gap
-  const ambiguousGap = buildDateSuggestions("Mar 8 2026 2:30", {
+  const ambiguousGap = parseDate("Mar 8 2026 2:30", {
     mode: "datetime",
     timezone: "America/New_York",
     now: NOW,
-  });
+  }).suggestions;
   assert.deepEqual(
     ambiguousGap.map((s) => s.label),
     ["Mar 8, 2026 - 2:30 PM (America/New_York)"],
   );
 
   // Midnight-DST timezone (America/Havana springs 00:00 -> 01:00 on 2026-03-08) still supports start-of-day
-  const havanaStart = buildDateSuggestions("Mar 8 2026", {
+  const havanaStart = parseDate("Mar 8 2026", {
     mode: "datetime",
     timeFavor: "start",
     timezone: "America/Havana",
     now: NOW,
-  })[0];
+  }).suggestions[0];
   assert.ok(havanaStart);
   assert.equal(havanaStart.value, "2026-03-08T05:00:00.000Z");
   assert.equal(havanaStart.hour, 1);
   assert.equal(havanaStart.label, "Mar 8, 2026 - start of day (America/Havana)");
 });
 
-test("validateDateInput reports specific invalidDetail/message for invalid calendar dates and out-of-bounds", () => {
+test("parseDate reports specific invalidDetail/error for invalid calendar dates and out-of-bounds", () => {
   for (const input of [
     "Feb 30",
     "Apr 31",
@@ -506,32 +498,32 @@ test("validateDateInput reports specific invalidDetail/message for invalid calen
     "Feb 32 2026",
     "2026-02-30T10:00:00Z",
   ]) {
-    const res = validateDateInput(input, { ...BASE, mode: "date" });
+    const res = parseDate(input, { ...BASE, mode: "date" });
     assert.equal(res.isValid, false, input);
     assert.equal(res.reason, "invalid", input);
     assert.equal(res.invalidDetail, "invalid_date", input);
-    assert.equal(res.message, "Invalid calendar date", input);
+    assert.equal(res.error, "Invalid calendar date", input);
   }
 
-  const outOfBounds = validateDateInput("Mar 6 2026", {
+  const outOfBounds = parseDate("Mar 6 2026", {
     ...BASE,
     mode: "date",
     minValue: "2026-03-10",
   });
   assert.equal(outOfBounds.isValid, false);
   assert.equal(outOfBounds.invalidDetail, "out_of_bounds");
-  assert.equal(outOfBounds.message, "Outside allowed date range");
+  assert.equal(outOfBounds.error, "Outside allowed date range");
 
-  const isoOutOfBounds = validateDateInput("2026-03-06T12:00:00.000Z", {
+  const isoOutOfBounds = parseDate("2026-03-06T12:00:00.000Z", {
     ...BASE,
     mode: "datetime",
     minValue: "2026-03-10T00:00:00.000Z",
   });
   assert.equal(isoOutOfBounds.isValid, false);
   assert.equal(isoOutOfBounds.invalidDetail, "out_of_bounds");
-  assert.equal(isoOutOfBounds.message, "Outside allowed date range");
+  assert.equal(isoOutOfBounds.error, "Outside allowed date range");
 
-  const invertedBounds = validateDateInput("Mar 6", {
+  const invertedBounds = parseDate("Mar 6", {
     ...BASE,
     mode: "date",
     minValue: "2026-03-10",
@@ -542,10 +534,10 @@ test("validateDateInput reports specific invalidDetail/message for invalid calen
 
   // Unrecognized or partial inputs stay generic (no false invalid_date)
   for (const input of ["banana", "202"]) {
-    const res = validateDateInput(input, { ...BASE, mode: "date" });
+    const res = parseDate(input, { ...BASE, mode: "date" });
     assert.equal(res.isValid, false, input);
     assert.equal(res.invalidDetail, null, input);
-    assert.equal(res.message, null, input);
+    assert.equal(res.error, null, input);
   }
 });
 
@@ -601,7 +593,7 @@ test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguou
   // NOW is Tue Mar 24, 2026
   // "next friday" offers both this coming Friday (Mar 27) and next week's Friday (Apr 3)
   assert.deepEqual(
-    buildDateSuggestions("next friday", { ...BASE, mode: "date" }).map((s) => [s.value, s.hint]),
+    parseDate("next friday", { ...BASE, mode: "date" }).suggestions.map((s) => [s.value, s.hint]),
     [
       ["2026-03-27", "in 3 days"],
       ["2026-04-03", "in 10 days"],
@@ -613,14 +605,14 @@ test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguou
 
   // "last monday" / "previous monday" / "prev monday" offer both most recent (Mar 23) and last week's (Mar 16)
   assert.deepEqual(
-    buildDateSuggestions("last monday", { ...BASE, mode: "date" }).map((s) => [s.value, s.hint]),
+    parseDate("last monday", { ...BASE, mode: "date" }).suggestions.map((s) => [s.value, s.hint]),
     [
       ["2026-03-23", "yesterday"],
       ["2026-03-16", "8 days ago"],
     ],
   );
   assert.deepEqual(
-    buildDateSuggestions("previous monday", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("previous monday", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-23", "2026-03-16"],
   );
   assert.equal(first("prev monday", { mode: "date" })?.value, "2026-03-23");
@@ -628,21 +620,21 @@ test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguou
 
   // "this <weekday>"
   assert.deepEqual(
-    buildDateSuggestions("this tuesday", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("this tuesday", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-24"],
   );
   assert.deepEqual(
-    buildDateSuggestions("this friday", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("this friday", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-27"],
   );
   assert.deepEqual(
-    buildDateSuggestions("this monday", { ...BASE, mode: "date", dayFavor: "past" }).map(
+    parseDate("this monday", { ...BASE, mode: "date", dayFavor: "past" }).suggestions.map(
       (s) => s.value,
     ),
     ["2026-03-23", "2026-03-30"],
   );
   assert.deepEqual(
-    buildDateSuggestions("this monday", { ...BASE, mode: "date", dayFavor: "future" }).map(
+    parseDate("this monday", { ...BASE, mode: "date", dayFavor: "future" }).suggestions.map(
       (s) => s.value,
     ),
     ["2026-03-30", "2026-03-23"],
@@ -650,11 +642,11 @@ test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguou
 
   // "next week" / "last week" in single-date mode offer both +/-7 days and Monday start of that week
   assert.deepEqual(
-    buildDateSuggestions("next week", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("next week", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-31", "2026-03-30"],
   );
   assert.deepEqual(
-    buildDateSuggestions("last week", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("last week", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-17", "2026-03-16"],
   );
 });
@@ -662,7 +654,7 @@ test("A1: weekday modifiers (previous/prev/this/upcoming/following) and ambiguou
 test("A2: yearless month+day that has passed offers both current and upcoming year ranked by dayFavor", () => {
   // NOW is Mar 24, 2026 -> "Jan 5" has passed
   assert.deepEqual(
-    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", dayFavor: "past" }).map((s) => [
+    parseDate("Jan 5", { ...BASE, mode: "date", dayFavor: "past" }).suggestions.map((s) => [
       s.value,
       s.hint,
     ]),
@@ -672,19 +664,21 @@ test("A2: yearless month+day that has passed offers both current and upcoming ye
     ],
   );
   assert.deepEqual(
-    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", dayFavor: "future" }).map((s) => s.value),
+    parseDate("Jan 5", { ...BASE, mode: "date", dayFavor: "future" }).suggestions.map(
+      (s) => s.value,
+    ),
     ["2027-01-05", "2026-01-05"],
   );
   // Filtered cleanly by minValue (future-only booking fields)
   assert.deepEqual(
-    buildDateSuggestions("Jan 5", { ...BASE, mode: "date", minValue: "2026-03-24" }).map(
+    parseDate("Jan 5", { ...BASE, mode: "date", minValue: "2026-03-24" }).suggestions.map(
       (s) => s.value,
     ),
     ["2027-01-05"],
   );
   // Future month+day in current year only emits current year
   assert.deepEqual(
-    buildDateSuggestions("Nov 15", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("Nov 15", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-11-15"],
   );
 });
@@ -720,15 +714,19 @@ test("M1: future offsets and hyphenated named dates", () => {
   assert.equal(first("6/Mar/2026", { mode: "date" })?.value, "2026-03-06");
   assert.equal(first("6-Mar-2026 5pm", { mode: "datetime" })?.value, "2026-03-06T13:00:00.000Z");
   assert.deepEqual(
-    buildDateSuggestions("6-Mar", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("6-Mar", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-06", "2027-03-06"],
   );
-  assert.equal(validateDateInput("30-Feb-2026", { ...BASE, mode: "date" }).invalidDetail, "invalid_date");
+  assert.equal(parseDate("30-Feb-2026", { ...BASE, mode: "date" }).invalidDetail, "invalid_date");
 });
 
 test("M1: month-only inputs suggest start/end of month", () => {
   // Single-date mode with explicit year
-  const mar2027Start = buildDateSuggestions("March 2027", { ...BASE, mode: "date", timeFavor: "start" });
+  const mar2027Start = parseDate("March 2027", {
+    ...BASE,
+    mode: "date",
+    timeFavor: "start",
+  }).suggestions;
   assert.deepEqual(
     mar2027Start.map((s) => [s.value, s.inferredBoundary]),
     [
@@ -740,26 +738,28 @@ test("M1: month-only inputs suggest start/end of month", () => {
   assert.ok(mar2027Start[1]?.hint.startsWith("end of month"));
 
   // timeFavor="end" puts end of month first
-  const mar2027End = buildDateSuggestions("Mar 2027", { ...BASE, mode: "date", timeFavor: "end" });
+  const mar2027End = parseDate("Mar 2027", { ...BASE, mode: "date", timeFavor: "end" }).suggestions;
   assert.deepEqual(
     mar2027End.map((s) => s.value),
     ["2027-03-31", "2027-03-01"],
   );
 
   // Datetime mode uses startOfMonth / endOfMonth boundaries
-  const dtMar2027 = buildDateSuggestions("March 2027", { ...BASE, mode: "datetime" });
+  const dtMar2027 = parseDate("March 2027", { ...BASE, mode: "datetime" }).suggestions;
   assert.equal(dtMar2027[0]?.label, "Mar 1, 2027 - start of month (Asia/Dubai)");
   assert.equal(dtMar2027[1]?.label, "Mar 31, 2027 - end of month (Asia/Dubai)");
 
   // Yearless current/future month
   assert.deepEqual(
-    buildDateSuggestions("March", { ...BASE, mode: "date" }).map((s) => s.value),
+    parseDate("March", { ...BASE, mode: "date" }).suggestions.map((s) => s.value),
     ["2026-03-01", "2026-03-31"],
   );
 
   // Yearless passed month offers both current and next year ranked by dayFavor
   assert.deepEqual(
-    buildDateSuggestions("January", { ...BASE, mode: "date", dayFavor: "future" }).map((s) => s.value),
+    parseDate("January", { ...BASE, mode: "date", dayFavor: "future" }).suggestions.map(
+      (s) => s.value,
+    ),
     ["2027-01-01", "2027-01-31", "2026-01-01", "2026-01-31"],
   );
 

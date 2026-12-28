@@ -2,16 +2,11 @@ import { createPortal } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import OptionsListbox from "./OptionsListbox.jsx";
 import PreactCalendar from "./PreactCalendar.jsx";
-import TraySearchList from "./TraySearchList.jsx";
+import TraySearchList, { CalendarButton } from "./TraySearchList.jsx";
 import { resolveLocale, resolveTimezone } from "./calendarUtils.js";
-import {
-  buildDateSuggestions,
-  getDateGhostCompletion,
-  isoToDisplayLabel,
-  validateDateInput,
-} from "./dateParser.js";
+import { getDateGhostCompletion, isoToDisplayLabel, parseDate } from "./dateParser.js";
 import { useLive } from "./hooks.js";
-import { CALENDAR_ICON_PATH, cx, toHTMLId } from "./utils.js";
+import { cx, toHTMLId } from "./utils.js";
 import "./PreactDatefield.css";
 
 /** @typedef {import("./dateParser.js").DateSuggestion} DateSuggestion */
@@ -316,10 +311,11 @@ const PreactDatefield = ({
       ? 'Try "Mar 6 5pm", "tomorrow 9am", "6:30pm"'
       : 'Try "Mar 6", "tomorrow", "next Friday"');
 
-  const suggestions = useMemo(
-    () => buildDateSuggestions(activeInputValue, parserOptions),
+  const parsed = useMemo(
+    () => parseDate(activeInputValue, parserOptions),
     [activeInputValue, parserOptions],
   );
+  const suggestions = parsed.suggestions;
   const filteredOptions = useMemo(
     () =>
       suggestions.map((s) => ({
@@ -335,10 +331,7 @@ const PreactDatefield = ({
       shouldUseTray || !getIsFocused() || !hasEditedInput ? "" : getDateGhostCompletion(inputValue),
     [shouldUseTray, getIsFocused, hasEditedInput, inputValue],
   );
-  const noOptionsFound = useMemo(() => {
-    if (suggestions.length > 0 || !activeInputValue.trim()) return "No dates found";
-    return validateDateInput(activeInputValue, parserOptions).message || "No dates found";
-  }, [suggestions.length, activeInputValue, parserOptions]);
+  const noOptionsFound = parsed.error || "No dates found";
 
   useLayoutEffect(() => {
     if (trayLabelProp) {
@@ -508,8 +501,8 @@ const PreactDatefield = ({
     ) {
       input?.setCustomValidity("");
     } else {
-      const validation = validateDateInput(text, parserOptions);
-      const best = validation.suggestions[0];
+      const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
+      const best = res.suggestions[0];
       if (best) {
         commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
       } else if (previousValidValueRef.current) {
@@ -518,7 +511,7 @@ const PreactDatefield = ({
       } else {
         setInputValue("");
         if (value !== "") onChange("");
-        input?.setCustomValidity(required ? validation.message || "Please enter a valid date" : "");
+        input?.setCustomValidity(required ? res.error || "Please enter a valid date" : "");
       }
     }
 
@@ -528,48 +521,23 @@ const PreactDatefield = ({
 
   /**
    * @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e
-   * @param {boolean} isEmpty
-   * @param {boolean} isTray
+   * @param {boolean} [isTray=false]
    */
-  const handleNavKey = (e, isEmpty, isTray) => {
-    const method = NAV_KEY_METHOD[e.key];
-    if (!method) return false;
-    const isHomeEnd = e.key === "Home" || e.key === "End";
-    if (isHomeEnd && ((!e.ctrlKey && !isEmpty) || (!isTray && !getIsDropdownOpen()))) {
-      return false;
-    }
-    e.preventDefault();
-    if (!isTray) {
-      if (!isHomeEnd) setIsDropdownOpen(true);
-      setHasUserNavigated(true);
-    }
-    optionsListboxRef.current?.[method]();
-    return true;
-  };
-
-  /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
-  const handleTrayKeyDown = (e) => {
-    if (handleNavKey(e, !trayActiveInputValue, true)) return;
-    if (e.key === "Tab" && !e.shiftKey) {
+  const handleKeyDown = (e, isTray = false) => {
+    const navMethod = NAV_KEY_METHOD[e.key];
+    if (navMethod) {
+      const isHomeEnd = e.key === "Home" || e.key === "End";
+      const isEmpty = !(isTray ? trayActiveInputValue : inputValue);
+      if (isHomeEnd && ((!e.ctrlKey && !isEmpty) || (!isTray && !getIsDropdownOpen()))) return;
       e.preventDefault();
-      optionsListboxRef.current?.selectActive();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (!optionsListboxRef.current?.selectActive() && !trayActiveInputValue.trim()) {
-        clearCommitted();
-        if (value !== "") onChange("");
-        closeTray();
+      if (!isTray) {
+        if (!isHomeEnd) setIsDropdownOpen(true);
+        setHasUserNavigated(true);
       }
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      closeTray();
+      optionsListboxRef.current?.[navMethod]();
+      return;
     }
-  };
-
-  /** @param {import('preact/compat').KeyboardEvent<HTMLInputElement>} e */
-  const handleKeyDown = (e) => {
-    if (handleNavKey(e, !inputValue, false)) return;
-    if (e.key === "ArrowRight") {
+    if (!isTray && e.key === "ArrowRight") {
       const input = inputRef.current;
       if (
         ghostTail &&
@@ -580,8 +548,11 @@ const PreactDatefield = ({
         e.preventDefault();
         acceptGhostCompletion();
       }
-    } else if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
-      if (hasEditedInput || hasUserNavigated) {
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      if (isTray) {
+        e.preventDefault();
+        optionsListboxRef.current?.selectActive();
+      } else if (getIsDropdownOpen() && (hasEditedInput || hasUserNavigated)) {
         if (suggestions.length > 0) {
           optionsListboxRef.current?.selectActive();
         } else if (ghostTail) {
@@ -589,12 +560,26 @@ const PreactDatefield = ({
           acceptGhostCompletion();
         }
       }
-    } else if (e.key === "Enter" && getIsDropdownOpen()) {
-      e.preventDefault();
-      optionsListboxRef.current?.selectActive();
+    } else if (e.key === "Enter") {
+      if (isTray) {
+        e.preventDefault();
+        if (!optionsListboxRef.current?.selectActive() && !trayActiveInputValue.trim()) {
+          clearCommitted();
+          if (value !== "") onChange("");
+          closeTray();
+        }
+      } else if (getIsDropdownOpen()) {
+        e.preventDefault();
+        optionsListboxRef.current?.selectActive();
+      }
     } else if (e.key === "Escape") {
-      setInputValue(displayLabel);
-      closeDropdown();
+      if (isTray) {
+        e.preventDefault();
+        closeTray();
+      } else {
+        setInputValue(displayLabel);
+        closeDropdown();
+      }
     }
   };
 
@@ -644,7 +629,7 @@ const PreactDatefield = ({
     inputRef.current?.setCustomValidity(required ? "Please select a date" : "");
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!getIsFocused()) setInputValue(displayLabel);
   }, [displayLabel, getIsFocused]);
 
@@ -762,29 +747,14 @@ const PreactDatefield = ({
           </button>
         ) : null}
         {CalendarComponent ? (
-          <button
-            type="button"
+          <CalendarButton
             disabled={disabled}
-            className={cx(
-              "PreactDatefield-calendarButton",
-              getIsCalendarOpen() && "PreactDatefield-calendarButton--open",
-            )}
-            aria-label="Open calendar"
+            className={getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : undefined}
             aria-expanded={getIsCalendarOpen()}
             aria-haspopup="dialog"
             onMouseDown={preventMouseDown}
             onClick={handleCalendarToggle}
-          >
-            <svg
-              className="PreactDatefield-calendarIcon"
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              aria-hidden="true"
-            >
-              <path d={CALENDAR_ICON_PATH} />
-            </svg>
-          </button>
+          />
         ) : null}
         <button
           type="button"
@@ -822,9 +792,9 @@ const PreactDatefield = ({
               trayLabel={trayLabel}
               theme={theme}
               placeholder={effectivePlaceholder}
+              value={trayActiveInputValue}
               onInputChange={setTrayActiveInputValue}
-              initialInputValue={displayLabel}
-              onKeyDown={handleTrayKeyDown}
+              onKeyDown={(e) => handleKeyDown(e, true)}
               onOpenCalendar={
                 CalendarComponent
                   ? () => {
@@ -866,10 +836,4 @@ const PreactDatefield = ({
   );
 };
 
-export {
-  buildDateSuggestions,
-  getDateGhostCompletion,
-  isoToDisplayLabel,
-  validateDateInput,
-} from "./dateParser.js";
 export default PreactDatefield;

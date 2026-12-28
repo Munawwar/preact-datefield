@@ -1,5 +1,4 @@
 import {
-  buildDateSuggestions,
   calendarPartsToUTCISO,
   daysInMonth,
   endOfWeek,
@@ -17,25 +16,31 @@ import {
   isoToCalendarParts,
   isoToDisplayLabel,
   pad,
+  parseDate,
   resolveLocale,
   resolveTimezone,
   shiftDate,
-  startOfWeek,
-  validateDateInput
-} from "./chunk-YTPO5RHX.js";
+  startOfWeek
+} from "./chunk-SIH2LGGF.js";
 
 // lib/PreactDatefield.jsx
 import { createPortal } from "preact/compat";
-import { useEffect as useEffect4, useId as useId2, useLayoutEffect, useMemo as useMemo3, useRef as useRef5, useState as useState5 } from "preact/hooks";
+import { useEffect as useEffect4, useId as useId2, useLayoutEffect as useLayoutEffect2, useMemo as useMemo3, useRef as useRef5, useState as useState5 } from "preact/hooks";
 
 // lib/OptionsListbox.jsx
 import { forwardRef } from "preact/compat";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState
+} from "preact/hooks";
 
 // lib/utils.js
 var toHTMLId = (text) => text.replace(/[^a-zA-Z0-9\-_:.]/g, "");
 var cx = (...classes) => classes.filter(Boolean).join(" ");
-var CALENDAR_ICON_PATH = "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z";
 
 // lib/OptionsListbox.jsx
 import { jsx, jsxs } from "preact/jsx-runtime";
@@ -59,6 +64,7 @@ var OptionsListbox = forwardRef(
       /** @type {HTMLUListElement | null} */
       null
     );
+    const resolvedActive = isOpen ? filteredOptions.some((o) => o.value === activeDescendant) ? activeDescendant : filteredOptions[0]?.value || "" : "";
     const scrollOptionIntoView = useCallback(
       /** @param {string} val */
       (val) => {
@@ -79,7 +85,7 @@ var OptionsListbox = forwardRef(
       ref,
       () => {
         const len = filteredOptions.length;
-        const cur = () => activeDescendant ? filteredOptions.findIndex((o) => o.value === activeDescendant) : -1;
+        const cur = () => resolvedActive ? filteredOptions.findIndex((o) => o.value === resolvedActive) : -1;
         const moveTo = (idx) => {
           const val = filteredOptions[idx]?.value;
           if (val !== void 0) {
@@ -108,24 +114,22 @@ var OptionsListbox = forwardRef(
             moveTo(Math.max((c < 0 ? len : c) - pageSize(), 0));
           },
           selectActive: () => {
-            if (!activeDescendant || !filteredOptions.some((o) => o.value === activeDescendant)) {
-              return false;
-            }
-            onOptionSelect(activeDescendant);
+            if (!resolvedActive) return false;
+            onOptionSelect(resolvedActive);
             onClose?.();
             return true;
           },
           clearActiveDescendant: () => setActiveDescendant("")
         };
       },
-      [activeDescendant, filteredOptions, scrollOptionIntoView, onOptionSelect, onClose]
+      [resolvedActive, filteredOptions, scrollOptionIntoView, onOptionSelect, onClose]
     );
-    useEffect(() => {
+    useLayoutEffect(() => {
       setActiveDescendant(isOpen ? filteredOptions[0]?.value || "" : "");
     }, [isOpen, filteredOptions]);
     useEffect(() => {
-      onActiveDescendantChange?.(activeDescendant);
-    }, [activeDescendant, onActiveDescendantChange]);
+      onActiveDescendantChange?.(resolvedActive);
+    }, [resolvedActive, onActiveDescendantChange]);
     if (!isOpen) return null;
     return (
       // biome-ignore lint/a11y/useFocusableInteractive: listbox focus stays on the combobox input via aria-activedescendant
@@ -146,7 +150,7 @@ var OptionsListbox = forwardRef(
           onMouseDown: shouldUseTray ? void 0 : (e) => e.preventDefault(),
           children: [
             filteredOptions.map((option) => {
-              const isActive = activeDescendant === option.value;
+              const isActive = resolvedActive === option.value;
               const isSelected = Boolean(selectedValue && selectedValue === option.value);
               return /* @__PURE__ */ jsxs(
                 "li",
@@ -592,6 +596,27 @@ function subscribeToVirtualKeyboard({ heightCallback }) {
 
 // lib/TraySearchList.jsx
 import { jsx as jsx3, jsxs as jsxs3 } from "preact/jsx-runtime";
+var CALENDAR_ICON_PATH = "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z";
+var CalendarButton = ({ className, ...props }) => /* @__PURE__ */ jsx3(
+  "button",
+  {
+    type: "button",
+    "aria-label": "Open calendar",
+    className: cx("PreactDatefield-calendarButton", className),
+    ...props,
+    children: /* @__PURE__ */ jsx3(
+      "svg",
+      {
+        className: "PreactDatefield-calendarIcon",
+        viewBox: "0 0 24 24",
+        width: "18",
+        height: "18",
+        "aria-hidden": "true",
+        children: /* @__PURE__ */ jsx3("path", { d: CALENDAR_ICON_PATH })
+      }
+    )
+  }
+);
 var TraySearchList = ({
   id,
   isOpen,
@@ -599,21 +624,18 @@ var TraySearchList = ({
   trayLabel,
   theme,
   placeholder,
+  value,
   onInputChange,
-  initialInputValue = "",
   onKeyDown,
   onOpenCalendar,
   activeDescendantId,
   children
 }) => {
-  const [trayInputValue, setTrayInputValue] = useState4("");
   const [kbHeight, setKbHeight] = useState4(0);
   const inputRef = useRef4(
     /** @type {HTMLInputElement | null} */
     null
   );
-  const initialRef = useRef4(initialInputValue);
-  initialRef.current = initialInputValue;
   const kbClosedRef = useRef4(false);
   const roTimerRef = useRef4(
     /** @type {ReturnType<typeof setTimeout> | null} */
@@ -631,12 +653,9 @@ var TraySearchList = ({
   };
   useEffect3(() => {
     if (!isOpen) {
-      setTrayInputValue("");
       setKbHeight(0);
       return;
     }
-    const initial = initialRef.current || "";
-    setTrayInputValue(initial);
     const scroller = (
       /** @type {HTMLElement} */
       document.scrollingElement || document.documentElement
@@ -651,7 +670,7 @@ var TraySearchList = ({
     });
     if (inputRef.current) {
       inputRef.current.focus();
-      if (initial) inputRef.current.select();
+      if (inputRef.current.value) inputRef.current.select();
     }
     return () => {
       scroller.style.overflow = prevOverflow;
@@ -704,13 +723,9 @@ var TraySearchList = ({
                     id: `${id}-tray-input`,
                     ref: inputRef,
                     type: "text",
-                    value: trayInputValue,
+                    value,
                     placeholder,
-                    onChange: (e) => {
-                      const v = e.currentTarget.value;
-                      setTrayInputValue(v);
-                      onInputChange(v);
-                    },
+                    onChange: (e) => onInputChange(e.currentTarget.value),
                     onKeyDown: (e) => {
                       onKeyDown?.(e);
                       if (e.key === "Escape" && !e.defaultPrevented) onClose();
@@ -726,26 +741,13 @@ var TraySearchList = ({
                   }
                 ),
                 onOpenCalendar ? /* @__PURE__ */ jsx3(
-                  "button",
+                  CalendarButton,
                   {
-                    type: "button",
-                    className: "PreactDatefield-calendarButton PreactDatefield-trayCalendarButton",
-                    "aria-label": "Open calendar",
+                    className: "PreactDatefield-trayCalendarButton",
                     onClick: (e) => {
                       e.stopPropagation();
                       onOpenCalendar();
-                    },
-                    children: /* @__PURE__ */ jsx3(
-                      "svg",
-                      {
-                        className: "PreactDatefield-calendarIcon",
-                        viewBox: "0 0 24 24",
-                        width: "18",
-                        height: "18",
-                        "aria-hidden": "true",
-                        children: /* @__PURE__ */ jsx3("path", { d: CALENDAR_ICON_PATH })
-                      }
-                    )
+                    }
                   }
                 ) : null
               ]
@@ -987,10 +989,11 @@ var PreactDatefield = ({
     ]
   );
   const effectivePlaceholder = placeholder || (mode === "datetime" ? 'Try "Mar 6 5pm", "tomorrow 9am", "6:30pm"' : 'Try "Mar 6", "tomorrow", "next Friday"');
-  const suggestions = useMemo3(
-    () => buildDateSuggestions(activeInputValue, parserOptions),
+  const parsed = useMemo3(
+    () => parseDate(activeInputValue, parserOptions),
     [activeInputValue, parserOptions]
   );
+  const suggestions = parsed.suggestions;
   const filteredOptions = useMemo3(
     () => suggestions.map((s) => ({
       label: labelFormatter ? labelFormatter(s) : s.label,
@@ -1004,11 +1007,8 @@ var PreactDatefield = ({
     () => shouldUseTray || !getIsFocused() || !hasEditedInput ? "" : getDateGhostCompletion(inputValue),
     [shouldUseTray, getIsFocused, hasEditedInput, inputValue]
   );
-  const noOptionsFound = useMemo3(() => {
-    if (suggestions.length > 0 || !activeInputValue.trim()) return "No dates found";
-    return validateDateInput(activeInputValue, parserOptions).message || "No dates found";
-  }, [suggestions.length, activeInputValue, parserOptions]);
-  useLayoutEffect(() => {
+  const noOptionsFound = parsed.error || "No dates found";
+  useLayoutEffect2(() => {
     if (trayLabelProp) {
       setTrayLabel(trayLabelProp);
       return;
@@ -1025,7 +1025,7 @@ var PreactDatefield = ({
     setHasUserNavigated(false);
     optionsListboxRef.current?.clearActiveDescendant();
   };
-  useLayoutEffect(() => {
+  useLayoutEffect2(() => {
     if (shouldUseTray || !rootElementRef.current) return;
     if (getIsDropdownOpen() && dropdownPopperRef.current) {
       return attachPopover(rootElementRef.current, dropdownPopperRef.current, {
@@ -1143,8 +1143,8 @@ var PreactDatefield = ({
     } else if (text === displayLabel || lastCommittedRef.current.value && text === lastCommittedRef.current.label) {
       input?.setCustomValidity("");
     } else {
-      const validation = validateDateInput(text, parserOptions);
-      const best = validation.suggestions[0];
+      const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
+      const best = res.suggestions[0];
       if (best) {
         commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
       } else if (previousValidValueRef.current) {
@@ -1153,54 +1153,37 @@ var PreactDatefield = ({
       } else {
         setInputValue("");
         if (value !== "") onChange("");
-        input?.setCustomValidity(required ? validation.message || "Please enter a valid date" : "");
+        input?.setCustomValidity(required ? res.error || "Please enter a valid date" : "");
       }
     }
     setAnnouncement("");
     if (onBlurProp && input) onBlurProp(new FocusEvent("blur"));
   };
-  const handleNavKey = (e, isEmpty, isTray) => {
-    const method = NAV_KEY_METHOD[e.key];
-    if (!method) return false;
-    const isHomeEnd = e.key === "Home" || e.key === "End";
-    if (isHomeEnd && (!e.ctrlKey && !isEmpty || !isTray && !getIsDropdownOpen())) {
-      return false;
-    }
-    e.preventDefault();
-    if (!isTray) {
-      if (!isHomeEnd) setIsDropdownOpen(true);
-      setHasUserNavigated(true);
-    }
-    optionsListboxRef.current?.[method]();
-    return true;
-  };
-  const handleTrayKeyDown = (e) => {
-    if (handleNavKey(e, !trayActiveInputValue, true)) return;
-    if (e.key === "Tab" && !e.shiftKey) {
+  const handleKeyDown = (e, isTray = false) => {
+    const navMethod = NAV_KEY_METHOD[e.key];
+    if (navMethod) {
+      const isHomeEnd = e.key === "Home" || e.key === "End";
+      const isEmpty = !(isTray ? trayActiveInputValue : inputValue);
+      if (isHomeEnd && (!e.ctrlKey && !isEmpty || !isTray && !getIsDropdownOpen())) return;
       e.preventDefault();
-      optionsListboxRef.current?.selectActive();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (!optionsListboxRef.current?.selectActive() && !trayActiveInputValue.trim()) {
-        clearCommitted();
-        if (value !== "") onChange("");
-        closeTray();
+      if (!isTray) {
+        if (!isHomeEnd) setIsDropdownOpen(true);
+        setHasUserNavigated(true);
       }
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      closeTray();
+      optionsListboxRef.current?.[navMethod]();
+      return;
     }
-  };
-  const handleKeyDown = (e) => {
-    if (handleNavKey(e, !inputValue, false)) return;
-    if (e.key === "ArrowRight") {
+    if (!isTray && e.key === "ArrowRight") {
       const input = inputRef.current;
       if (ghostTail && input && input.selectionStart === inputValue.length && input.selectionEnd === inputValue.length) {
         e.preventDefault();
         acceptGhostCompletion();
       }
-    } else if (e.key === "Tab" && !e.shiftKey && getIsDropdownOpen()) {
-      if (hasEditedInput || hasUserNavigated) {
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      if (isTray) {
+        e.preventDefault();
+        optionsListboxRef.current?.selectActive();
+      } else if (getIsDropdownOpen() && (hasEditedInput || hasUserNavigated)) {
         if (suggestions.length > 0) {
           optionsListboxRef.current?.selectActive();
         } else if (ghostTail) {
@@ -1208,12 +1191,26 @@ var PreactDatefield = ({
           acceptGhostCompletion();
         }
       }
-    } else if (e.key === "Enter" && getIsDropdownOpen()) {
-      e.preventDefault();
-      optionsListboxRef.current?.selectActive();
+    } else if (e.key === "Enter") {
+      if (isTray) {
+        e.preventDefault();
+        if (!optionsListboxRef.current?.selectActive() && !trayActiveInputValue.trim()) {
+          clearCommitted();
+          if (value !== "") onChange("");
+          closeTray();
+        }
+      } else if (getIsDropdownOpen()) {
+        e.preventDefault();
+        optionsListboxRef.current?.selectActive();
+      }
     } else if (e.key === "Escape") {
-      setInputValue(displayLabel);
-      closeDropdown();
+      if (isTray) {
+        e.preventDefault();
+        closeTray();
+      } else {
+        setInputValue(displayLabel);
+        closeDropdown();
+      }
     }
   };
   const closeCalendar = (restoreFocus = true) => {
@@ -1254,7 +1251,7 @@ var PreactDatefield = ({
     setAnnouncement("Date cleared");
     inputRef.current?.setCustomValidity(required ? "Please select a date" : "");
   };
-  useEffect4(() => {
+  useLayoutEffect2(() => {
     if (!getIsFocused()) setInputValue(displayLabel);
   }, [displayLabel, getIsFocused]);
   const activeDescendantId = activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0;
@@ -1363,30 +1360,14 @@ var PreactDatefield = ({
                 }
               ) : null,
               CalendarComponent ? /* @__PURE__ */ jsx4(
-                "button",
+                CalendarButton,
                 {
-                  type: "button",
                   disabled,
-                  className: cx(
-                    "PreactDatefield-calendarButton",
-                    getIsCalendarOpen() && "PreactDatefield-calendarButton--open"
-                  ),
-                  "aria-label": "Open calendar",
+                  className: getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : void 0,
                   "aria-expanded": getIsCalendarOpen(),
                   "aria-haspopup": "dialog",
                   onMouseDown: preventMouseDown,
-                  onClick: handleCalendarToggle,
-                  children: /* @__PURE__ */ jsx4(
-                    "svg",
-                    {
-                      className: "PreactDatefield-calendarIcon",
-                      viewBox: "0 0 24 24",
-                      width: "18",
-                      height: "18",
-                      "aria-hidden": "true",
-                      children: /* @__PURE__ */ jsx4("path", { d: CALENDAR_ICON_PATH })
-                    }
-                  )
+                  onClick: handleCalendarToggle
                 }
               ) : null,
               /* @__PURE__ */ jsx4(
@@ -1429,9 +1410,9 @@ var PreactDatefield = ({
               trayLabel,
               theme,
               placeholder: effectivePlaceholder,
+              value: trayActiveInputValue,
               onInputChange: setTrayActiveInputValue,
-              initialInputValue: displayLabel,
-              onKeyDown: handleTrayKeyDown,
+              onKeyDown: (e) => handleKeyDown(e, true),
               onOpenCalendar: CalendarComponent ? () => {
                 if (disabled) return;
                 setIsTrayOpen(false);
@@ -1463,10 +1444,6 @@ var PreactDatefield = ({
 };
 var PreactDatefield_default = PreactDatefield;
 export {
-  buildDateSuggestions,
-  PreactDatefield_default as default,
-  getDateGhostCompletion,
-  isoToDisplayLabel,
-  validateDateInput
+  PreactDatefield_default as default
 };
 //# sourceMappingURL=PreactDatefield.js.map

@@ -1,11 +1,12 @@
 /**
- * Parse user text into ranked date/datetime suggestions.
+ * Parse and validate user date/datetime text in a single pass, returning ranked
+ * suggestions together with validation status and specific error details.
  *
  * @param {string} input
  * @param {DateParserOptions} [options]
- * @returns {DateSuggestion[]}
+ * @returns {ParseDateResult}
  */
-export function buildDateSuggestions(input: string, options?: DateParserOptions): DateSuggestion[];
+export function parseDate(input: string, options?: DateParserOptions): ParseDateResult;
 /**
  * Compute an inline ghost-text completion tail for partially typed natural-language
  * date words (e.g. "tom" -> "orrow", "next fr" -> "iday", "30 d" -> "ays").
@@ -43,13 +44,6 @@ export function isoToDisplayLabel(value: string, options?: {
         mode: DateParserMode;
     }) => string) | undefined;
 }): string;
-/**
- * Validate date text independently from UI concerns.
- * @param {string} input
- * @param {ValidateDateInputOptions} [options]
- * @returns {ValidateDateInputResult}
- */
-export function validateDateInput(input: string, options?: ValidateDateInputOptions): ValidateDateInputResult;
 export type DateParserMode = "date" | "datetime";
 export type DateBoundaryPreference = "start" | "end";
 export type DateDayPreference = "past" | "future";
@@ -72,6 +66,7 @@ export type DateParserOptions = {
     minValue?: string | undefined;
     maxValue?: string | undefined;
     maxOptions?: number | undefined;
+    required?: boolean | undefined;
 };
 export type DateSuggestion = {
     label: string;
@@ -93,28 +88,31 @@ export type DateSuggestion = {
     second: number;
     millisecond: number;
 };
-export type ValidateDateInputOptions = {
-    required?: boolean | undefined;
-    mode?: DateParserMode | undefined;
-    timeFavor?: DateBoundaryPreference | undefined;
-    dayFavor?: DateDayPreference | undefined;
-    timezone?: string | undefined;
-    now?: Date | undefined;
-    locale?: string | undefined;
-    dateOrder?: DateOrder | undefined;
-    allowSeconds?: boolean | undefined;
-    allowMilliseconds?: boolean | undefined;
-    minValue?: string | undefined;
-    maxValue?: string | undefined;
-    maxOptions?: number | undefined;
-};
-export type ValidateDateInputResult = {
-    isValid: boolean;
-    isEmpty: boolean;
-    reason: "empty" | "invalid" | null;
-    invalidDetail: InvalidDateDetail;
-    message: string | null;
+export type ParseDateResult = {
+    /**
+     * Ranked date/datetime suggestions
+     */
     suggestions: DateSuggestion[];
+    /**
+     * True when input has no non-whitespace characters
+     */
+    isEmpty: boolean;
+    /**
+     * True when input is valid (empty is valid unless `required` is true)
+     */
+    isValid: boolean;
+    /**
+     * Failure category when `isValid` is false
+     */
+    reason: "empty" | "invalid" | null;
+    /**
+     * Specific failure code (`"dst_gap" | "invalid_date" | "out_of_bounds" | null`)
+     */
+    invalidDetail: InvalidDateDetail;
+    /**
+     * Human-readable error message when `invalidDetail` is set
+     */
+    error: string | null;
 };
 export type ResolvedOpts = {
     mode: DateParserMode;

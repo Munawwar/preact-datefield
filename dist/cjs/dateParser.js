@@ -20,10 +20,9 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/dateParser.js
 var dateParser_exports = {};
 __export(dateParser_exports, {
-  buildDateSuggestions: () => buildDateSuggestions,
   getDateGhostCompletion: () => getDateGhostCompletion,
   isoToDisplayLabel: () => isoToDisplayLabel,
-  validateDateInput: () => validateDateInput
+  parseDate: () => parseDate
 });
 module.exports = __toCommonJS(dateParser_exports);
 
@@ -1347,8 +1346,19 @@ function parsePointInput(input, opts) {
     invalidTimezone: invalidDetail === "dst_gap" ? sourceTimezone : null
   };
 }
-function buildDateSuggestions(input, options = {}) {
-  return parsePointInput(input, resolveParserOptions(options)).suggestions;
+function parseDate(input, options = {}) {
+  const isEmpty = !normalizeInput(input || "");
+  const parsed = parsePointInput(input, resolveParserOptions(options));
+  const isValid = isEmpty ? !options.required : parsed.suggestions.length > 0;
+  const invalidDetail = isEmpty || isValid ? null : parsed.invalidDetail;
+  return {
+    suggestions: parsed.suggestions,
+    isEmpty,
+    isValid,
+    reason: isValid ? null : isEmpty ? "empty" : "invalid",
+    invalidDetail,
+    error: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone)
+  };
 }
 var GHOST_UNITS = ["day", "week", "month", "year"];
 var GHOST_PLURAL_UNITS = GHOST_UNITS.map((u) => `${u}s`);
@@ -1428,31 +1438,5 @@ function isoToDisplayLabel(value, options = {}) {
     Boolean(options.allowSeconds),
     Boolean(options.allowMilliseconds)
   );
-}
-function validateDateInput(input, options = {}) {
-  if (!normalizeInput(input || "")) {
-    return {
-      isValid: !options.required,
-      isEmpty: true,
-      reason: options.required ? "empty" : null,
-      invalidDetail: null,
-      message: null,
-      suggestions: []
-    };
-  }
-  const parsed = parsePointInput(
-    input,
-    resolveParserOptions({ ...options, includeDefaultOption: false })
-  );
-  const isValid = parsed.suggestions.length > 0;
-  const invalidDetail = isValid ? null : parsed.invalidDetail;
-  return {
-    isValid,
-    isEmpty: false,
-    reason: isValid ? null : "invalid",
-    invalidDetail,
-    message: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone),
-    suggestions: parsed.suggestions
-  };
 }
 //# sourceMappingURL=dateParser.js.map

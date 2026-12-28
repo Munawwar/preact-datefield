@@ -93,21 +93,20 @@ The built-in zero-dependency calendar & time picker is enabled by default (`show
 
 ## Parser API (Headless)
 
-The parser has zero Preact dependency and can be imported directly via `preact-datefield/parser` (or alongside the component from `preact-datefield`):
+The parser has zero Preact dependency and can be imported directly via `preact-datefield/parser`:
 
-- `buildDateSuggestions(input, options)` — parse date/datetime text into ranked suggestions
-- `validateDateInput(input, options)` — UI-agnostic validation returning `{ isValid, isEmpty, reason, invalidDetail, message, suggestions }` where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | null`
+- `parseDate(input, options)` — parse and validate date/datetime text in one pass, returning `{ suggestions, isEmpty, isValid, reason, invalidDetail, error }` (where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | null`)
 - `isoToDisplayLabel(value, options)` — format an ISO value into a display label without running the NLP parser
 - `getDateGhostCompletion(input)` — compute an inline ghost-text completion tail (e.g. `"tom"` → `"orrow"`)
 
-`buildDateSuggestions` supports options including:
+`parseDate` supports options including:
 
 - `mode`, `timeFavor`, `dayFavor`, `timezone`, `now`, `dateOrder`, `locale`
 - `allowSeconds`, `allowMilliseconds`
 - `minValue`, `maxValue` (inclusive)
-- `includeDefaultOption` (default `true` for single dates)
+- `includeDefaultOption` (default `true`)
 - `defaultDate` (default: `now`)
-- `maxOptions`
+- `maxOptions`, `required`
 
 ## Development & Testing
 

@@ -1,6 +1,32 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { subscribeToVirtualKeyboard } from "./hooks.js";
-import { CALENDAR_ICON_PATH, cx } from "./utils.js";
+import { cx } from "./utils.js";
+
+const CALENDAR_ICON_PATH =
+  "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1zm12 8H5v9h14v-9zM5 8h14V6H5v2z";
+
+/**
+ * Shared calendar toggle icon button used by both desktop field and mobile tray.
+ * @param {import("preact").JSX.ButtonHTMLAttributes<HTMLButtonElement> & { className?: string }} props
+ */
+export const CalendarButton = ({ className, ...props }) => (
+  <button
+    type="button"
+    aria-label="Open calendar"
+    className={cx("PreactDatefield-calendarButton", className)}
+    {...props}
+  >
+    <svg
+      className="PreactDatefield-calendarIcon"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path d={CALENDAR_ICON_PATH} />
+    </svg>
+  </button>
+);
 
 /**
  * @typedef {Object} TraySearchListProps
@@ -10,8 +36,8 @@ import { CALENDAR_ICON_PATH, cx } from "./utils.js";
  * @property {string} [trayLabel] - Label for the tray header
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
  * @property {string} placeholder - Search input placeholder text
+ * @property {string} value - Controlled search input value
  * @property {(value: string) => void} onInputChange - Handle input change
- * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
@@ -26,18 +52,15 @@ const TraySearchList = ({
   trayLabel,
   theme,
   placeholder,
+  value,
   onInputChange,
-  initialInputValue = "",
   onKeyDown,
   onOpenCalendar,
   activeDescendantId,
   children,
 }) => {
-  const [trayInputValue, setTrayInputValue] = useState("");
   const [kbHeight, setKbHeight] = useState(0);
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const initialRef = useRef(initialInputValue);
-  initialRef.current = initialInputValue;
   const kbClosedRef = useRef(false);
   const roTimerRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
 
@@ -54,12 +77,9 @@ const TraySearchList = ({
 
   useEffect(() => {
     if (!isOpen) {
-      setTrayInputValue("");
       setKbHeight(0);
       return;
     }
-    const initial = initialRef.current || "";
-    setTrayInputValue(initial);
     const scroller = /** @type {HTMLElement} */ (
       document.scrollingElement || document.documentElement
     );
@@ -73,7 +93,7 @@ const TraySearchList = ({
     });
     if (inputRef.current) {
       inputRef.current.focus();
-      if (initial) inputRef.current.select();
+      if (inputRef.current.value) inputRef.current.select();
     }
     return () => {
       scroller.style.overflow = prevOverflow;
@@ -125,13 +145,9 @@ const TraySearchList = ({
               id={`${id}-tray-input`}
               ref={inputRef}
               type="text"
-              value={trayInputValue}
+              value={value}
               placeholder={placeholder}
-              onChange={(e) => {
-                const v = e.currentTarget.value;
-                setTrayInputValue(v);
-                onInputChange(v);
-              }}
+              onChange={(e) => onInputChange(e.currentTarget.value)}
               onKeyDown={(e) => {
                 onKeyDown?.(e);
                 if (e.key === "Escape" && !e.defaultPrevented) onClose();
@@ -146,25 +162,13 @@ const TraySearchList = ({
               autoComplete="off"
             />
             {onOpenCalendar ? (
-              <button
-                type="button"
-                className="PreactDatefield-calendarButton PreactDatefield-trayCalendarButton"
-                aria-label="Open calendar"
+              <CalendarButton
+                className="PreactDatefield-trayCalendarButton"
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenCalendar();
                 }}
-              >
-                <svg
-                  className="PreactDatefield-calendarIcon"
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  aria-hidden="true"
-                >
-                  <path d={CALENDAR_ICON_PATH} />
-                </svg>
-              </button>
+              />
             ) : null}
           </div>
         </div>

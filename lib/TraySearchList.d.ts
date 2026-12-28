@@ -1,3 +1,6 @@
+export function CalendarButton({ className, ...props }: import("preact").JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
+    className?: string;
+}): import("preact").JSX.Element;
 export default TraySearchList;
 export type TraySearchListProps = {
     /**
@@ -25,13 +28,13 @@ export type TraySearchListProps = {
      */
     placeholder: string;
     /**
+     * - Controlled search input value
+     */
+    value: string;
+    /**
      * - Handle input change
      */
     onInputChange: (value: string) => void;
-    /**
-     * - Initial input value when tray opens
-     */
-    initialInputValue?: string | undefined;
     /**
      * - Forward keyboard events from tray input
      */
@@ -57,12 +60,12 @@ export type TraySearchListProps = {
  * @property {string} [trayLabel] - Label for the tray header
  * @property {string} theme - Theme ('light' | 'dark' | 'system')
  * @property {string} placeholder - Search input placeholder text
+ * @property {string} value - Controlled search input value
  * @property {(value: string) => void} onInputChange - Handle input change
- * @property {string} [initialInputValue] - Initial input value when tray opens
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
  * @property {import("preact").ComponentChildren} children - The OptionsListbox component
  */
 /** @param {TraySearchListProps} props */
-declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, placeholder, onInputChange, initialInputValue, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;
+declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, placeholder, value, onInputChange, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;

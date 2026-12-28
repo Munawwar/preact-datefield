@@ -1,5 +1,12 @@
 import { forwardRef } from "preact/compat";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { cx, toHTMLId } from "./utils.js";
 
 /**
@@ -59,6 +66,11 @@ const OptionsListbox = forwardRef(
   ) => {
     const [activeDescendant, setActiveDescendant] = useState("");
     const listRef = useRef(/** @type {HTMLUListElement | null} */ (null));
+    const resolvedActive = isOpen
+      ? filteredOptions.some((o) => o.value === activeDescendant)
+        ? activeDescendant
+        : filteredOptions[0]?.value || ""
+      : "";
 
     const scrollOptionIntoView = useCallback(
       /** @param {string} val */
@@ -86,7 +98,7 @@ const OptionsListbox = forwardRef(
       () => {
         const len = filteredOptions.length;
         const cur = () =>
-          activeDescendant ? filteredOptions.findIndex((o) => o.value === activeDescendant) : -1;
+          resolvedActive ? filteredOptions.findIndex((o) => o.value === resolvedActive) : -1;
         /** @param {number} idx */
         const moveTo = (idx) => {
           const val = filteredOptions[idx]?.value;
@@ -117,26 +129,24 @@ const OptionsListbox = forwardRef(
             moveTo(Math.max((c < 0 ? len : c) - pageSize(), 0));
           },
           selectActive: () => {
-            if (!activeDescendant || !filteredOptions.some((o) => o.value === activeDescendant)) {
-              return false;
-            }
-            onOptionSelect(activeDescendant);
+            if (!resolvedActive) return false;
+            onOptionSelect(resolvedActive);
             onClose?.();
             return true;
           },
           clearActiveDescendant: () => setActiveDescendant(""),
         };
       },
-      [activeDescendant, filteredOptions, scrollOptionIntoView, onOptionSelect, onClose],
+      [resolvedActive, filteredOptions, scrollOptionIntoView, onOptionSelect, onClose],
     );
 
-    useEffect(() => {
+    useLayoutEffect(() => {
       setActiveDescendant(isOpen ? filteredOptions[0]?.value || "" : "");
     }, [isOpen, filteredOptions]);
 
     useEffect(() => {
-      onActiveDescendantChange?.(activeDescendant);
-    }, [activeDescendant, onActiveDescendantChange]);
+      onActiveDescendantChange?.(resolvedActive);
+    }, [resolvedActive, onActiveDescendantChange]);
 
     if (!isOpen) return null;
 
@@ -158,7 +168,7 @@ const OptionsListbox = forwardRef(
         onMouseDown={shouldUseTray ? undefined : (e) => e.preventDefault()}
       >
         {filteredOptions.map((option) => {
-          const isActive = activeDescendant === option.value;
+          const isActive = resolvedActive === option.value;
           const isSelected = Boolean(selectedValue && selectedValue === option.value);
           return (
             <li

@@ -308,3 +308,24 @@ test("UI: A3 renders relative distance hints in dropdown without polluting selec
     await ctx.cleanup();
   }
 });
+
+test("UI: rapid input replacement followed immediately by Enter commits the new match", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    await ctx.typeText("tomorrow");
+    // Replace input and immediately press Enter without an extra async tick
+    input.value = "6-Mar-2026";
+    input.dispatchEvent(new ctx.dom.Event("input", { bubbles: true }));
+    await ctx.dom.flush();
+    await ctx.pressKey("Enter");
+
+    assert.deepEqual(ctx.changes, ["2026-03-06"]);
+    assert.equal(input.value, "Mar 6, 2026");
+  } finally {
+    await ctx.cleanup();
+  }
+});

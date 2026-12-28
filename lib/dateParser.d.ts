@@ -15,13 +15,6 @@ export function buildDateSuggestions(input: string, options?: DateParserOptions)
  */
 export function getDateGhostCompletion(input: string): string;
 /**
- * Parse user text into ranked date/datetime range suggestions.
- * @param {string} input
- * @param {DateParserOptions} [options]
- * @returns {DateRangeSuggestion[]}
- */
-export function buildDateRangeSuggestions(input: string, options?: DateParserOptions): DateRangeSuggestion[];
-/**
  * Convert an ISO value back to a display label without running the NLP parser.
  *
  * @param {string} value - ISO string: "2026-03-25" (date) or "2026-03-25T06:00:00.000Z" (datetime)
@@ -62,7 +55,8 @@ export type DateBoundaryPreference = "start" | "end";
 export type DateDayPreference = "past" | "future";
 export type DateOrder = "auto" | "MDY" | "DMY" | "YMD";
 export type InferredBoundary = "none" | "startOfDay" | "endOfDay" | "startOfWeek" | "endOfWeek" | "startOfMonth" | "endOfMonth" | "startOfYear" | "endOfYear";
-export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;
+export type InvalidDateDetail = import("./calendarUtils.js").InvalidDateDetail;
+export type CalendarDate = import("./calendarUtils.js").CalendarDate;
 export type DateParserOptions = {
     mode?: DateParserMode | undefined;
     timeFavor?: DateBoundaryPreference | undefined;
@@ -98,17 +92,6 @@ export type DateSuggestion = {
     minute: number;
     second: number;
     millisecond: number;
-};
-export type DateRangeSuggestion = {
-    label: string;
-    hint: string;
-    startLabel: string;
-    endLabel: string;
-    startValue: string;
-    endValue: string;
-    score: number;
-    timezone: string;
-    mode: DateParserMode;
 };
 export type ValidateDateInputOptions = {
     required?: boolean | undefined;
@@ -147,12 +130,6 @@ export type ResolvedOpts = {
     min: number | null;
     max: number | null;
     maxOpts: number;
-};
-export type CalendarDate = {
-    year: number;
-    month: number;
-    day: number;
-    weekday: number;
 };
 export type ParsedTime = {
     hour: number;

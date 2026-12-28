@@ -91,17 +91,16 @@ function App() {
 
 The built-in zero-dependency calendar & time picker is enabled by default (`showCalendar={true}`) and lazily mounted only when opened — pass `showCalendar={false}` to hide it. Only a single CSS import (`preact-datefield/style.css`) is needed.
 
-## Parser API
+## Parser API (Headless)
 
-The package also exports standalone parser helpers:
+The parser has zero Preact dependency and can be imported directly via `preact-datefield/parser` (or alongside the component from `preact-datefield`):
 
-- `buildDateSuggestions(input, options)` — parse single date/datetime text into ranked suggestions
-- `buildDateRangeSuggestions(input, options)` — parse range text (`Mar 6 to Mar 8`, `Mar 6 9am to 5pm`, `last 30 days`, `Mar 6 -> Mar 8`, etc.) into ranked range suggestions
+- `buildDateSuggestions(input, options)` — parse date/datetime text into ranked suggestions
 - `validateDateInput(input, options)` — UI-agnostic validation returning `{ isValid, isEmpty, reason, invalidDetail, message, suggestions }` where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | null`
 - `isoToDisplayLabel(value, options)` — format an ISO value into a display label without running the NLP parser
 - `getDateGhostCompletion(input)` — compute an inline ghost-text completion tail (e.g. `"tom"` → `"orrow"`)
 
-`buildDateSuggestions` and `buildDateRangeSuggestions` support options including:
+`buildDateSuggestions` supports options including:
 
 - `mode`, `timeFavor`, `dayFavor`, `timezone`, `now`, `dateOrder`, `locale`
 - `allowSeconds`, `allowMilliseconds`

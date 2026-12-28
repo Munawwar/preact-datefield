@@ -1,5 +1,5 @@
 /** @param {PreactCalendarProps} props */
-export default function PreactCalendar({ id: idProp, className, mode, selectionMode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, months: monthsProp, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
+export default function PreactCalendar({ id: idProp, className, mode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
 export type PlainDate = import("./calendarUtils.js").PlainDate;
 export type PreactCalendarProps = {
     /**
@@ -15,15 +15,11 @@ export type PreactCalendarProps = {
      */
     mode?: "date" | "datetime" | undefined;
     /**
-     * Single date or ISO interval range ("YYYY-MM-DD/YYYY-MM-DD")
-     */
-    selectionMode?: "range" | "single" | undefined;
-    /**
-     * Current ISO value (or "start/end" in range mode)
+     * Current ISO value
      */
     value?: string | undefined;
     /**
-     * Called when a date/time or range is selected
+     * Called when a date/time is selected
      */
     onChange: (value: string) => void;
     /**
@@ -58,10 +54,6 @@ export type PreactCalendarProps = {
      * Maximum allowed ISO value (inclusive)
      */
     maxValue?: string | undefined;
-    /**
-     * Number of months displayed side-by-side (1 or 2)
-     */
-    months?: number | undefined;
     /**
      * Theme
      */

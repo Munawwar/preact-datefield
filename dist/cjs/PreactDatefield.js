@@ -20,7 +20,6 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/PreactDatefield.jsx
 var PreactDatefield_exports = {};
 __export(PreactDatefield_exports, {
-  buildDateRangeSuggestions: () => buildDateRangeSuggestions,
   buildDateSuggestions: () => buildDateSuggestions,
   default: () => PreactDatefield_default,
   getDateGhostCompletion: () => getDateGhostCompletion,
@@ -28,1463 +27,6 @@ __export(PreactDatefield_exports, {
   validateDateInput: () => validateDateInput
 });
 module.exports = __toCommonJS(PreactDatefield_exports);
-
-// node_modules/@popperjs/core/lib/enums.js
-var top = "top";
-var bottom = "bottom";
-var right = "right";
-var left = "left";
-var auto = "auto";
-var basePlacements = [top, bottom, right, left];
-var start = "start";
-var end = "end";
-var clippingParents = "clippingParents";
-var viewport = "viewport";
-var popper = "popper";
-var reference = "reference";
-var variationPlacements = /* @__PURE__ */ basePlacements.reduce(function(acc, placement) {
-  return acc.concat([placement + "-" + start, placement + "-" + end]);
-}, []);
-var placements = /* @__PURE__ */ [].concat(basePlacements, [auto]).reduce(function(acc, placement) {
-  return acc.concat([placement, placement + "-" + start, placement + "-" + end]);
-}, []);
-var beforeRead = "beforeRead";
-var read = "read";
-var afterRead = "afterRead";
-var beforeMain = "beforeMain";
-var main = "main";
-var afterMain = "afterMain";
-var beforeWrite = "beforeWrite";
-var write = "write";
-var afterWrite = "afterWrite";
-var modifierPhases = [beforeRead, read, afterRead, beforeMain, main, afterMain, beforeWrite, write, afterWrite];
-
-// node_modules/@popperjs/core/lib/dom-utils/getNodeName.js
-function getNodeName(element) {
-  return element ? (element.nodeName || "").toLowerCase() : null;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getWindow.js
-function getWindow(node) {
-  if (node == null) {
-    return window;
-  }
-  if (node.toString() !== "[object Window]") {
-    var ownerDocument = node.ownerDocument;
-    return ownerDocument ? ownerDocument.defaultView || window : window;
-  }
-  return node;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/instanceOf.js
-function isElement(node) {
-  var OwnElement = getWindow(node).Element;
-  return node instanceof OwnElement || node instanceof Element;
-}
-function isHTMLElement(node) {
-  var OwnElement = getWindow(node).HTMLElement;
-  return node instanceof OwnElement || node instanceof HTMLElement;
-}
-function isShadowRoot(node) {
-  if (typeof ShadowRoot === "undefined") {
-    return false;
-  }
-  var OwnElement = getWindow(node).ShadowRoot;
-  return node instanceof OwnElement || node instanceof ShadowRoot;
-}
-
-// node_modules/@popperjs/core/lib/modifiers/applyStyles.js
-function applyStyles(_ref) {
-  var state = _ref.state;
-  Object.keys(state.elements).forEach(function(name) {
-    var style = state.styles[name] || {};
-    var attributes = state.attributes[name] || {};
-    var element = state.elements[name];
-    if (!isHTMLElement(element) || !getNodeName(element)) {
-      return;
-    }
-    Object.assign(element.style, style);
-    Object.keys(attributes).forEach(function(name2) {
-      var value = attributes[name2];
-      if (value === false) {
-        element.removeAttribute(name2);
-      } else {
-        element.setAttribute(name2, value === true ? "" : value);
-      }
-    });
-  });
-}
-function effect(_ref2) {
-  var state = _ref2.state;
-  var initialStyles = {
-    popper: {
-      position: state.options.strategy,
-      left: "0",
-      top: "0",
-      margin: "0"
-    },
-    arrow: {
-      position: "absolute"
-    },
-    reference: {}
-  };
-  Object.assign(state.elements.popper.style, initialStyles.popper);
-  state.styles = initialStyles;
-  if (state.elements.arrow) {
-    Object.assign(state.elements.arrow.style, initialStyles.arrow);
-  }
-  return function() {
-    Object.keys(state.elements).forEach(function(name) {
-      var element = state.elements[name];
-      var attributes = state.attributes[name] || {};
-      var styleProperties = Object.keys(state.styles.hasOwnProperty(name) ? state.styles[name] : initialStyles[name]);
-      var style = styleProperties.reduce(function(style2, property) {
-        style2[property] = "";
-        return style2;
-      }, {});
-      if (!isHTMLElement(element) || !getNodeName(element)) {
-        return;
-      }
-      Object.assign(element.style, style);
-      Object.keys(attributes).forEach(function(attribute) {
-        element.removeAttribute(attribute);
-      });
-    });
-  };
-}
-var applyStyles_default = {
-  name: "applyStyles",
-  enabled: true,
-  phase: "write",
-  fn: applyStyles,
-  effect,
-  requires: ["computeStyles"]
-};
-
-// node_modules/@popperjs/core/lib/utils/getBasePlacement.js
-function getBasePlacement(placement) {
-  return placement.split("-")[0];
-}
-
-// node_modules/@popperjs/core/lib/utils/math.js
-var max = Math.max;
-var min = Math.min;
-var round = Math.round;
-
-// node_modules/@popperjs/core/lib/utils/userAgent.js
-function getUAString() {
-  var uaData = navigator.userAgentData;
-  if (uaData != null && uaData.brands && Array.isArray(uaData.brands)) {
-    return uaData.brands.map(function(item) {
-      return item.brand + "/" + item.version;
-    }).join(" ");
-  }
-  return navigator.userAgent;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/isLayoutViewport.js
-function isLayoutViewport() {
-  return !/^((?!chrome|android).)*safari/i.test(getUAString());
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getBoundingClientRect.js
-function getBoundingClientRect(element, includeScale, isFixedStrategy) {
-  if (includeScale === void 0) {
-    includeScale = false;
-  }
-  if (isFixedStrategy === void 0) {
-    isFixedStrategy = false;
-  }
-  var clientRect = element.getBoundingClientRect();
-  var scaleX = 1;
-  var scaleY = 1;
-  if (includeScale && isHTMLElement(element)) {
-    scaleX = element.offsetWidth > 0 ? round(clientRect.width) / element.offsetWidth || 1 : 1;
-    scaleY = element.offsetHeight > 0 ? round(clientRect.height) / element.offsetHeight || 1 : 1;
-  }
-  var _ref = isElement(element) ? getWindow(element) : window, visualViewport = _ref.visualViewport;
-  var addVisualOffsets = !isLayoutViewport() && isFixedStrategy;
-  var x3 = (clientRect.left + (addVisualOffsets && visualViewport ? visualViewport.offsetLeft : 0)) / scaleX;
-  var y3 = (clientRect.top + (addVisualOffsets && visualViewport ? visualViewport.offsetTop : 0)) / scaleY;
-  var width = clientRect.width / scaleX;
-  var height = clientRect.height / scaleY;
-  return {
-    width,
-    height,
-    top: y3,
-    right: x3 + width,
-    bottom: y3 + height,
-    left: x3,
-    x: x3,
-    y: y3
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getLayoutRect.js
-function getLayoutRect(element) {
-  var clientRect = getBoundingClientRect(element);
-  var width = element.offsetWidth;
-  var height = element.offsetHeight;
-  if (Math.abs(clientRect.width - width) <= 1) {
-    width = clientRect.width;
-  }
-  if (Math.abs(clientRect.height - height) <= 1) {
-    height = clientRect.height;
-  }
-  return {
-    x: element.offsetLeft,
-    y: element.offsetTop,
-    width,
-    height
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/contains.js
-function contains(parent, child) {
-  var rootNode = child.getRootNode && child.getRootNode();
-  if (parent.contains(child)) {
-    return true;
-  } else if (rootNode && isShadowRoot(rootNode)) {
-    var next = child;
-    do {
-      if (next && parent.isSameNode(next)) {
-        return true;
-      }
-      next = next.parentNode || next.host;
-    } while (next);
-  }
-  return false;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getComputedStyle.js
-function getComputedStyle(element) {
-  return getWindow(element).getComputedStyle(element);
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/isTableElement.js
-function isTableElement(element) {
-  return ["table", "td", "th"].indexOf(getNodeName(element)) >= 0;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getDocumentElement.js
-function getDocumentElement(element) {
-  return ((isElement(element) ? element.ownerDocument : (
-    // $FlowFixMe[prop-missing]
-    element.document
-  )) || window.document).documentElement;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getParentNode.js
-function getParentNode(element) {
-  if (getNodeName(element) === "html") {
-    return element;
-  }
-  return (
-    // this is a quicker (but less type safe) way to save quite some bytes from the bundle
-    // $FlowFixMe[incompatible-return]
-    // $FlowFixMe[prop-missing]
-    element.assignedSlot || // step into the shadow DOM of the parent of a slotted node
-    element.parentNode || // DOM Element detected
-    (isShadowRoot(element) ? element.host : null) || // ShadowRoot detected
-    // $FlowFixMe[incompatible-call]: HTMLElement is a Node
-    getDocumentElement(element)
-  );
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getOffsetParent.js
-function getTrueOffsetParent(element) {
-  if (!isHTMLElement(element) || // https://github.com/popperjs/popper-core/issues/837
-  getComputedStyle(element).position === "fixed") {
-    return null;
-  }
-  return element.offsetParent;
-}
-function getContainingBlock(element) {
-  var isFirefox = /firefox/i.test(getUAString());
-  var isIE = /Trident/i.test(getUAString());
-  if (isIE && isHTMLElement(element)) {
-    var elementCss = getComputedStyle(element);
-    if (elementCss.position === "fixed") {
-      return null;
-    }
-  }
-  var currentNode = getParentNode(element);
-  if (isShadowRoot(currentNode)) {
-    currentNode = currentNode.host;
-  }
-  while (isHTMLElement(currentNode) && ["html", "body"].indexOf(getNodeName(currentNode)) < 0) {
-    var css = getComputedStyle(currentNode);
-    if (css.transform !== "none" || css.perspective !== "none" || css.contain === "paint" || ["transform", "perspective"].indexOf(css.willChange) !== -1 || isFirefox && css.willChange === "filter" || isFirefox && css.filter && css.filter !== "none") {
-      return currentNode;
-    } else {
-      currentNode = currentNode.parentNode;
-    }
-  }
-  return null;
-}
-function getOffsetParent(element) {
-  var window2 = getWindow(element);
-  var offsetParent = getTrueOffsetParent(element);
-  while (offsetParent && isTableElement(offsetParent) && getComputedStyle(offsetParent).position === "static") {
-    offsetParent = getTrueOffsetParent(offsetParent);
-  }
-  if (offsetParent && (getNodeName(offsetParent) === "html" || getNodeName(offsetParent) === "body" && getComputedStyle(offsetParent).position === "static")) {
-    return window2;
-  }
-  return offsetParent || getContainingBlock(element) || window2;
-}
-
-// node_modules/@popperjs/core/lib/utils/getMainAxisFromPlacement.js
-function getMainAxisFromPlacement(placement) {
-  return ["top", "bottom"].indexOf(placement) >= 0 ? "x" : "y";
-}
-
-// node_modules/@popperjs/core/lib/utils/within.js
-function within(min2, value, max2) {
-  return max(min2, min(value, max2));
-}
-function withinMaxClamp(min2, value, max2) {
-  var v3 = within(min2, value, max2);
-  return v3 > max2 ? max2 : v3;
-}
-
-// node_modules/@popperjs/core/lib/utils/getFreshSideObject.js
-function getFreshSideObject() {
-  return {
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0
-  };
-}
-
-// node_modules/@popperjs/core/lib/utils/mergePaddingObject.js
-function mergePaddingObject(paddingObject) {
-  return Object.assign({}, getFreshSideObject(), paddingObject);
-}
-
-// node_modules/@popperjs/core/lib/utils/expandToHashMap.js
-function expandToHashMap(value, keys) {
-  return keys.reduce(function(hashMap, key) {
-    hashMap[key] = value;
-    return hashMap;
-  }, {});
-}
-
-// node_modules/@popperjs/core/lib/modifiers/arrow.js
-var toPaddingObject = function toPaddingObject2(padding, state) {
-  padding = typeof padding === "function" ? padding(Object.assign({}, state.rects, {
-    placement: state.placement
-  })) : padding;
-  return mergePaddingObject(typeof padding !== "number" ? padding : expandToHashMap(padding, basePlacements));
-};
-function arrow(_ref) {
-  var _state$modifiersData$;
-  var state = _ref.state, name = _ref.name, options = _ref.options;
-  var arrowElement = state.elements.arrow;
-  var popperOffsets2 = state.modifiersData.popperOffsets;
-  var basePlacement = getBasePlacement(state.placement);
-  var axis = getMainAxisFromPlacement(basePlacement);
-  var isVertical = [left, right].indexOf(basePlacement) >= 0;
-  var len = isVertical ? "height" : "width";
-  if (!arrowElement || !popperOffsets2) {
-    return;
-  }
-  var paddingObject = toPaddingObject(options.padding, state);
-  var arrowRect = getLayoutRect(arrowElement);
-  var minProp = axis === "y" ? top : left;
-  var maxProp = axis === "y" ? bottom : right;
-  var endDiff = state.rects.reference[len] + state.rects.reference[axis] - popperOffsets2[axis] - state.rects.popper[len];
-  var startDiff = popperOffsets2[axis] - state.rects.reference[axis];
-  var arrowOffsetParent = getOffsetParent(arrowElement);
-  var clientSize = arrowOffsetParent ? axis === "y" ? arrowOffsetParent.clientHeight || 0 : arrowOffsetParent.clientWidth || 0 : 0;
-  var centerToReference = endDiff / 2 - startDiff / 2;
-  var min2 = paddingObject[minProp];
-  var max2 = clientSize - arrowRect[len] - paddingObject[maxProp];
-  var center = clientSize / 2 - arrowRect[len] / 2 + centerToReference;
-  var offset2 = within(min2, center, max2);
-  var axisProp = axis;
-  state.modifiersData[name] = (_state$modifiersData$ = {}, _state$modifiersData$[axisProp] = offset2, _state$modifiersData$.centerOffset = offset2 - center, _state$modifiersData$);
-}
-function effect2(_ref2) {
-  var state = _ref2.state, options = _ref2.options;
-  var _options$element = options.element, arrowElement = _options$element === void 0 ? "[data-popper-arrow]" : _options$element;
-  if (arrowElement == null) {
-    return;
-  }
-  if (typeof arrowElement === "string") {
-    arrowElement = state.elements.popper.querySelector(arrowElement);
-    if (!arrowElement) {
-      return;
-    }
-  }
-  if (!contains(state.elements.popper, arrowElement)) {
-    return;
-  }
-  state.elements.arrow = arrowElement;
-}
-var arrow_default = {
-  name: "arrow",
-  enabled: true,
-  phase: "main",
-  fn: arrow,
-  effect: effect2,
-  requires: ["popperOffsets"],
-  requiresIfExists: ["preventOverflow"]
-};
-
-// node_modules/@popperjs/core/lib/utils/getVariation.js
-function getVariation(placement) {
-  return placement.split("-")[1];
-}
-
-// node_modules/@popperjs/core/lib/modifiers/computeStyles.js
-var unsetSides = {
-  top: "auto",
-  right: "auto",
-  bottom: "auto",
-  left: "auto"
-};
-function roundOffsetsByDPR(_ref, win) {
-  var x3 = _ref.x, y3 = _ref.y;
-  var dpr = win.devicePixelRatio || 1;
-  return {
-    x: round(x3 * dpr) / dpr || 0,
-    y: round(y3 * dpr) / dpr || 0
-  };
-}
-function mapToStyles(_ref2) {
-  var _Object$assign2;
-  var popper2 = _ref2.popper, popperRect = _ref2.popperRect, placement = _ref2.placement, variation = _ref2.variation, offsets = _ref2.offsets, position = _ref2.position, gpuAcceleration = _ref2.gpuAcceleration, adaptive = _ref2.adaptive, roundOffsets = _ref2.roundOffsets, isFixed = _ref2.isFixed;
-  var _offsets$x = offsets.x, x3 = _offsets$x === void 0 ? 0 : _offsets$x, _offsets$y = offsets.y, y3 = _offsets$y === void 0 ? 0 : _offsets$y;
-  var _ref3 = typeof roundOffsets === "function" ? roundOffsets({
-    x: x3,
-    y: y3
-  }) : {
-    x: x3,
-    y: y3
-  };
-  x3 = _ref3.x;
-  y3 = _ref3.y;
-  var hasX = offsets.hasOwnProperty("x");
-  var hasY = offsets.hasOwnProperty("y");
-  var sideX = left;
-  var sideY = top;
-  var win = window;
-  if (adaptive) {
-    var offsetParent = getOffsetParent(popper2);
-    var heightProp = "clientHeight";
-    var widthProp = "clientWidth";
-    if (offsetParent === getWindow(popper2)) {
-      offsetParent = getDocumentElement(popper2);
-      if (getComputedStyle(offsetParent).position !== "static" && position === "absolute") {
-        heightProp = "scrollHeight";
-        widthProp = "scrollWidth";
-      }
-    }
-    offsetParent = offsetParent;
-    if (placement === top || (placement === left || placement === right) && variation === end) {
-      sideY = bottom;
-      var offsetY = isFixed && offsetParent === win && win.visualViewport ? win.visualViewport.height : (
-        // $FlowFixMe[prop-missing]
-        offsetParent[heightProp]
-      );
-      y3 -= offsetY - popperRect.height;
-      y3 *= gpuAcceleration ? 1 : -1;
-    }
-    if (placement === left || (placement === top || placement === bottom) && variation === end) {
-      sideX = right;
-      var offsetX = isFixed && offsetParent === win && win.visualViewport ? win.visualViewport.width : (
-        // $FlowFixMe[prop-missing]
-        offsetParent[widthProp]
-      );
-      x3 -= offsetX - popperRect.width;
-      x3 *= gpuAcceleration ? 1 : -1;
-    }
-  }
-  var commonStyles = Object.assign({
-    position
-  }, adaptive && unsetSides);
-  var _ref4 = roundOffsets === true ? roundOffsetsByDPR({
-    x: x3,
-    y: y3
-  }, getWindow(popper2)) : {
-    x: x3,
-    y: y3
-  };
-  x3 = _ref4.x;
-  y3 = _ref4.y;
-  if (gpuAcceleration) {
-    var _Object$assign;
-    return Object.assign({}, commonStyles, (_Object$assign = {}, _Object$assign[sideY] = hasY ? "0" : "", _Object$assign[sideX] = hasX ? "0" : "", _Object$assign.transform = (win.devicePixelRatio || 1) <= 1 ? "translate(" + x3 + "px, " + y3 + "px)" : "translate3d(" + x3 + "px, " + y3 + "px, 0)", _Object$assign));
-  }
-  return Object.assign({}, commonStyles, (_Object$assign2 = {}, _Object$assign2[sideY] = hasY ? y3 + "px" : "", _Object$assign2[sideX] = hasX ? x3 + "px" : "", _Object$assign2.transform = "", _Object$assign2));
-}
-function computeStyles(_ref5) {
-  var state = _ref5.state, options = _ref5.options;
-  var _options$gpuAccelerat = options.gpuAcceleration, gpuAcceleration = _options$gpuAccelerat === void 0 ? true : _options$gpuAccelerat, _options$adaptive = options.adaptive, adaptive = _options$adaptive === void 0 ? true : _options$adaptive, _options$roundOffsets = options.roundOffsets, roundOffsets = _options$roundOffsets === void 0 ? true : _options$roundOffsets;
-  var commonStyles = {
-    placement: getBasePlacement(state.placement),
-    variation: getVariation(state.placement),
-    popper: state.elements.popper,
-    popperRect: state.rects.popper,
-    gpuAcceleration,
-    isFixed: state.options.strategy === "fixed"
-  };
-  if (state.modifiersData.popperOffsets != null) {
-    state.styles.popper = Object.assign({}, state.styles.popper, mapToStyles(Object.assign({}, commonStyles, {
-      offsets: state.modifiersData.popperOffsets,
-      position: state.options.strategy,
-      adaptive,
-      roundOffsets
-    })));
-  }
-  if (state.modifiersData.arrow != null) {
-    state.styles.arrow = Object.assign({}, state.styles.arrow, mapToStyles(Object.assign({}, commonStyles, {
-      offsets: state.modifiersData.arrow,
-      position: "absolute",
-      adaptive: false,
-      roundOffsets
-    })));
-  }
-  state.attributes.popper = Object.assign({}, state.attributes.popper, {
-    "data-popper-placement": state.placement
-  });
-}
-var computeStyles_default = {
-  name: "computeStyles",
-  enabled: true,
-  phase: "beforeWrite",
-  fn: computeStyles,
-  data: {}
-};
-
-// node_modules/@popperjs/core/lib/modifiers/eventListeners.js
-var passive = {
-  passive: true
-};
-function effect3(_ref) {
-  var state = _ref.state, instance = _ref.instance, options = _ref.options;
-  var _options$scroll = options.scroll, scroll = _options$scroll === void 0 ? true : _options$scroll, _options$resize = options.resize, resize = _options$resize === void 0 ? true : _options$resize;
-  var window2 = getWindow(state.elements.popper);
-  var scrollParents = [].concat(state.scrollParents.reference, state.scrollParents.popper);
-  if (scroll) {
-    scrollParents.forEach(function(scrollParent) {
-      scrollParent.addEventListener("scroll", instance.update, passive);
-    });
-  }
-  if (resize) {
-    window2.addEventListener("resize", instance.update, passive);
-  }
-  return function() {
-    if (scroll) {
-      scrollParents.forEach(function(scrollParent) {
-        scrollParent.removeEventListener("scroll", instance.update, passive);
-      });
-    }
-    if (resize) {
-      window2.removeEventListener("resize", instance.update, passive);
-    }
-  };
-}
-var eventListeners_default = {
-  name: "eventListeners",
-  enabled: true,
-  phase: "write",
-  fn: function fn() {
-  },
-  effect: effect3,
-  data: {}
-};
-
-// node_modules/@popperjs/core/lib/utils/getOppositePlacement.js
-var hash = {
-  left: "right",
-  right: "left",
-  bottom: "top",
-  top: "bottom"
-};
-function getOppositePlacement(placement) {
-  return placement.replace(/left|right|bottom|top/g, function(matched) {
-    return hash[matched];
-  });
-}
-
-// node_modules/@popperjs/core/lib/utils/getOppositeVariationPlacement.js
-var hash2 = {
-  start: "end",
-  end: "start"
-};
-function getOppositeVariationPlacement(placement) {
-  return placement.replace(/start|end/g, function(matched) {
-    return hash2[matched];
-  });
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getWindowScroll.js
-function getWindowScroll(node) {
-  var win = getWindow(node);
-  var scrollLeft = win.pageXOffset;
-  var scrollTop = win.pageYOffset;
-  return {
-    scrollLeft,
-    scrollTop
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getWindowScrollBarX.js
-function getWindowScrollBarX(element) {
-  return getBoundingClientRect(getDocumentElement(element)).left + getWindowScroll(element).scrollLeft;
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getViewportRect.js
-function getViewportRect(element, strategy) {
-  var win = getWindow(element);
-  var html = getDocumentElement(element);
-  var visualViewport = win.visualViewport;
-  var width = html.clientWidth;
-  var height = html.clientHeight;
-  var x3 = 0;
-  var y3 = 0;
-  if (visualViewport) {
-    width = visualViewport.width;
-    height = visualViewport.height;
-    var layoutViewport = isLayoutViewport();
-    if (layoutViewport || !layoutViewport && strategy === "fixed") {
-      x3 = visualViewport.offsetLeft;
-      y3 = visualViewport.offsetTop;
-    }
-  }
-  return {
-    width,
-    height,
-    x: x3 + getWindowScrollBarX(element),
-    y: y3
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getDocumentRect.js
-function getDocumentRect(element) {
-  var _element$ownerDocumen;
-  var html = getDocumentElement(element);
-  var winScroll = getWindowScroll(element);
-  var body = (_element$ownerDocumen = element.ownerDocument) == null ? void 0 : _element$ownerDocumen.body;
-  var width = max(html.scrollWidth, html.clientWidth, body ? body.scrollWidth : 0, body ? body.clientWidth : 0);
-  var height = max(html.scrollHeight, html.clientHeight, body ? body.scrollHeight : 0, body ? body.clientHeight : 0);
-  var x3 = -winScroll.scrollLeft + getWindowScrollBarX(element);
-  var y3 = -winScroll.scrollTop;
-  if (getComputedStyle(body || html).direction === "rtl") {
-    x3 += max(html.clientWidth, body ? body.clientWidth : 0) - width;
-  }
-  return {
-    width,
-    height,
-    x: x3,
-    y: y3
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/isScrollParent.js
-function isScrollParent(element) {
-  var _getComputedStyle = getComputedStyle(element), overflow = _getComputedStyle.overflow, overflowX = _getComputedStyle.overflowX, overflowY = _getComputedStyle.overflowY;
-  return /auto|scroll|overlay|hidden/.test(overflow + overflowY + overflowX);
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getScrollParent.js
-function getScrollParent(node) {
-  if (["html", "body", "#document"].indexOf(getNodeName(node)) >= 0) {
-    return node.ownerDocument.body;
-  }
-  if (isHTMLElement(node) && isScrollParent(node)) {
-    return node;
-  }
-  return getScrollParent(getParentNode(node));
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/listScrollParents.js
-function listScrollParents(element, list) {
-  var _element$ownerDocumen;
-  if (list === void 0) {
-    list = [];
-  }
-  var scrollParent = getScrollParent(element);
-  var isBody = scrollParent === ((_element$ownerDocumen = element.ownerDocument) == null ? void 0 : _element$ownerDocumen.body);
-  var win = getWindow(scrollParent);
-  var target = isBody ? [win].concat(win.visualViewport || [], isScrollParent(scrollParent) ? scrollParent : []) : scrollParent;
-  var updatedList = list.concat(target);
-  return isBody ? updatedList : (
-    // $FlowFixMe[incompatible-call]: isBody tells us target will be an HTMLElement here
-    updatedList.concat(listScrollParents(getParentNode(target)))
-  );
-}
-
-// node_modules/@popperjs/core/lib/utils/rectToClientRect.js
-function rectToClientRect(rect) {
-  return Object.assign({}, rect, {
-    left: rect.x,
-    top: rect.y,
-    right: rect.x + rect.width,
-    bottom: rect.y + rect.height
-  });
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getClippingRect.js
-function getInnerBoundingClientRect(element, strategy) {
-  var rect = getBoundingClientRect(element, false, strategy === "fixed");
-  rect.top = rect.top + element.clientTop;
-  rect.left = rect.left + element.clientLeft;
-  rect.bottom = rect.top + element.clientHeight;
-  rect.right = rect.left + element.clientWidth;
-  rect.width = element.clientWidth;
-  rect.height = element.clientHeight;
-  rect.x = rect.left;
-  rect.y = rect.top;
-  return rect;
-}
-function getClientRectFromMixedType(element, clippingParent, strategy) {
-  return clippingParent === viewport ? rectToClientRect(getViewportRect(element, strategy)) : isElement(clippingParent) ? getInnerBoundingClientRect(clippingParent, strategy) : rectToClientRect(getDocumentRect(getDocumentElement(element)));
-}
-function getClippingParents(element) {
-  var clippingParents2 = listScrollParents(getParentNode(element));
-  var canEscapeClipping = ["absolute", "fixed"].indexOf(getComputedStyle(element).position) >= 0;
-  var clipperElement = canEscapeClipping && isHTMLElement(element) ? getOffsetParent(element) : element;
-  if (!isElement(clipperElement)) {
-    return [];
-  }
-  return clippingParents2.filter(function(clippingParent) {
-    return isElement(clippingParent) && contains(clippingParent, clipperElement) && getNodeName(clippingParent) !== "body";
-  });
-}
-function getClippingRect(element, boundary, rootBoundary, strategy) {
-  var mainClippingParents = boundary === "clippingParents" ? getClippingParents(element) : [].concat(boundary);
-  var clippingParents2 = [].concat(mainClippingParents, [rootBoundary]);
-  var firstClippingParent = clippingParents2[0];
-  var clippingRect = clippingParents2.reduce(function(accRect, clippingParent) {
-    var rect = getClientRectFromMixedType(element, clippingParent, strategy);
-    accRect.top = max(rect.top, accRect.top);
-    accRect.right = min(rect.right, accRect.right);
-    accRect.bottom = min(rect.bottom, accRect.bottom);
-    accRect.left = max(rect.left, accRect.left);
-    return accRect;
-  }, getClientRectFromMixedType(element, firstClippingParent, strategy));
-  clippingRect.width = clippingRect.right - clippingRect.left;
-  clippingRect.height = clippingRect.bottom - clippingRect.top;
-  clippingRect.x = clippingRect.left;
-  clippingRect.y = clippingRect.top;
-  return clippingRect;
-}
-
-// node_modules/@popperjs/core/lib/utils/computeOffsets.js
-function computeOffsets(_ref) {
-  var reference2 = _ref.reference, element = _ref.element, placement = _ref.placement;
-  var basePlacement = placement ? getBasePlacement(placement) : null;
-  var variation = placement ? getVariation(placement) : null;
-  var commonX = reference2.x + reference2.width / 2 - element.width / 2;
-  var commonY = reference2.y + reference2.height / 2 - element.height / 2;
-  var offsets;
-  switch (basePlacement) {
-    case top:
-      offsets = {
-        x: commonX,
-        y: reference2.y - element.height
-      };
-      break;
-    case bottom:
-      offsets = {
-        x: commonX,
-        y: reference2.y + reference2.height
-      };
-      break;
-    case right:
-      offsets = {
-        x: reference2.x + reference2.width,
-        y: commonY
-      };
-      break;
-    case left:
-      offsets = {
-        x: reference2.x - element.width,
-        y: commonY
-      };
-      break;
-    default:
-      offsets = {
-        x: reference2.x,
-        y: reference2.y
-      };
-  }
-  var mainAxis = basePlacement ? getMainAxisFromPlacement(basePlacement) : null;
-  if (mainAxis != null) {
-    var len = mainAxis === "y" ? "height" : "width";
-    switch (variation) {
-      case start:
-        offsets[mainAxis] = offsets[mainAxis] - (reference2[len] / 2 - element[len] / 2);
-        break;
-      case end:
-        offsets[mainAxis] = offsets[mainAxis] + (reference2[len] / 2 - element[len] / 2);
-        break;
-      default:
-    }
-  }
-  return offsets;
-}
-
-// node_modules/@popperjs/core/lib/utils/detectOverflow.js
-function detectOverflow(state, options) {
-  if (options === void 0) {
-    options = {};
-  }
-  var _options = options, _options$placement = _options.placement, placement = _options$placement === void 0 ? state.placement : _options$placement, _options$strategy = _options.strategy, strategy = _options$strategy === void 0 ? state.strategy : _options$strategy, _options$boundary = _options.boundary, boundary = _options$boundary === void 0 ? clippingParents : _options$boundary, _options$rootBoundary = _options.rootBoundary, rootBoundary = _options$rootBoundary === void 0 ? viewport : _options$rootBoundary, _options$elementConte = _options.elementContext, elementContext = _options$elementConte === void 0 ? popper : _options$elementConte, _options$altBoundary = _options.altBoundary, altBoundary = _options$altBoundary === void 0 ? false : _options$altBoundary, _options$padding = _options.padding, padding = _options$padding === void 0 ? 0 : _options$padding;
-  var paddingObject = mergePaddingObject(typeof padding !== "number" ? padding : expandToHashMap(padding, basePlacements));
-  var altContext = elementContext === popper ? reference : popper;
-  var popperRect = state.rects.popper;
-  var element = state.elements[altBoundary ? altContext : elementContext];
-  var clippingClientRect = getClippingRect(isElement(element) ? element : element.contextElement || getDocumentElement(state.elements.popper), boundary, rootBoundary, strategy);
-  var referenceClientRect = getBoundingClientRect(state.elements.reference);
-  var popperOffsets2 = computeOffsets({
-    reference: referenceClientRect,
-    element: popperRect,
-    strategy: "absolute",
-    placement
-  });
-  var popperClientRect = rectToClientRect(Object.assign({}, popperRect, popperOffsets2));
-  var elementClientRect = elementContext === popper ? popperClientRect : referenceClientRect;
-  var overflowOffsets = {
-    top: clippingClientRect.top - elementClientRect.top + paddingObject.top,
-    bottom: elementClientRect.bottom - clippingClientRect.bottom + paddingObject.bottom,
-    left: clippingClientRect.left - elementClientRect.left + paddingObject.left,
-    right: elementClientRect.right - clippingClientRect.right + paddingObject.right
-  };
-  var offsetData = state.modifiersData.offset;
-  if (elementContext === popper && offsetData) {
-    var offset2 = offsetData[placement];
-    Object.keys(overflowOffsets).forEach(function(key) {
-      var multiply = [right, bottom].indexOf(key) >= 0 ? 1 : -1;
-      var axis = [top, bottom].indexOf(key) >= 0 ? "y" : "x";
-      overflowOffsets[key] += offset2[axis] * multiply;
-    });
-  }
-  return overflowOffsets;
-}
-
-// node_modules/@popperjs/core/lib/utils/computeAutoPlacement.js
-function computeAutoPlacement(state, options) {
-  if (options === void 0) {
-    options = {};
-  }
-  var _options = options, placement = _options.placement, boundary = _options.boundary, rootBoundary = _options.rootBoundary, padding = _options.padding, flipVariations = _options.flipVariations, _options$allowedAutoP = _options.allowedAutoPlacements, allowedAutoPlacements = _options$allowedAutoP === void 0 ? placements : _options$allowedAutoP;
-  var variation = getVariation(placement);
-  var placements2 = variation ? flipVariations ? variationPlacements : variationPlacements.filter(function(placement2) {
-    return getVariation(placement2) === variation;
-  }) : basePlacements;
-  var allowedPlacements = placements2.filter(function(placement2) {
-    return allowedAutoPlacements.indexOf(placement2) >= 0;
-  });
-  if (allowedPlacements.length === 0) {
-    allowedPlacements = placements2;
-  }
-  var overflows = allowedPlacements.reduce(function(acc, placement2) {
-    acc[placement2] = detectOverflow(state, {
-      placement: placement2,
-      boundary,
-      rootBoundary,
-      padding
-    })[getBasePlacement(placement2)];
-    return acc;
-  }, {});
-  return Object.keys(overflows).sort(function(a3, b2) {
-    return overflows[a3] - overflows[b2];
-  });
-}
-
-// node_modules/@popperjs/core/lib/modifiers/flip.js
-function getExpandedFallbackPlacements(placement) {
-  if (getBasePlacement(placement) === auto) {
-    return [];
-  }
-  var oppositePlacement = getOppositePlacement(placement);
-  return [getOppositeVariationPlacement(placement), oppositePlacement, getOppositeVariationPlacement(oppositePlacement)];
-}
-function flip(_ref) {
-  var state = _ref.state, options = _ref.options, name = _ref.name;
-  if (state.modifiersData[name]._skip) {
-    return;
-  }
-  var _options$mainAxis = options.mainAxis, checkMainAxis = _options$mainAxis === void 0 ? true : _options$mainAxis, _options$altAxis = options.altAxis, checkAltAxis = _options$altAxis === void 0 ? true : _options$altAxis, specifiedFallbackPlacements = options.fallbackPlacements, padding = options.padding, boundary = options.boundary, rootBoundary = options.rootBoundary, altBoundary = options.altBoundary, _options$flipVariatio = options.flipVariations, flipVariations = _options$flipVariatio === void 0 ? true : _options$flipVariatio, allowedAutoPlacements = options.allowedAutoPlacements;
-  var preferredPlacement = state.options.placement;
-  var basePlacement = getBasePlacement(preferredPlacement);
-  var isBasePlacement = basePlacement === preferredPlacement;
-  var fallbackPlacements = specifiedFallbackPlacements || (isBasePlacement || !flipVariations ? [getOppositePlacement(preferredPlacement)] : getExpandedFallbackPlacements(preferredPlacement));
-  var placements2 = [preferredPlacement].concat(fallbackPlacements).reduce(function(acc, placement2) {
-    return acc.concat(getBasePlacement(placement2) === auto ? computeAutoPlacement(state, {
-      placement: placement2,
-      boundary,
-      rootBoundary,
-      padding,
-      flipVariations,
-      allowedAutoPlacements
-    }) : placement2);
-  }, []);
-  var referenceRect = state.rects.reference;
-  var popperRect = state.rects.popper;
-  var checksMap = /* @__PURE__ */ new Map();
-  var makeFallbackChecks = true;
-  var firstFittingPlacement = placements2[0];
-  for (var i4 = 0; i4 < placements2.length; i4++) {
-    var placement = placements2[i4];
-    var _basePlacement = getBasePlacement(placement);
-    var isStartVariation = getVariation(placement) === start;
-    var isVertical = [top, bottom].indexOf(_basePlacement) >= 0;
-    var len = isVertical ? "width" : "height";
-    var overflow = detectOverflow(state, {
-      placement,
-      boundary,
-      rootBoundary,
-      altBoundary,
-      padding
-    });
-    var mainVariationSide = isVertical ? isStartVariation ? right : left : isStartVariation ? bottom : top;
-    if (referenceRect[len] > popperRect[len]) {
-      mainVariationSide = getOppositePlacement(mainVariationSide);
-    }
-    var altVariationSide = getOppositePlacement(mainVariationSide);
-    var checks = [];
-    if (checkMainAxis) {
-      checks.push(overflow[_basePlacement] <= 0);
-    }
-    if (checkAltAxis) {
-      checks.push(overflow[mainVariationSide] <= 0, overflow[altVariationSide] <= 0);
-    }
-    if (checks.every(function(check) {
-      return check;
-    })) {
-      firstFittingPlacement = placement;
-      makeFallbackChecks = false;
-      break;
-    }
-    checksMap.set(placement, checks);
-  }
-  if (makeFallbackChecks) {
-    var numberOfChecks = flipVariations ? 3 : 1;
-    var _loop = function _loop2(_i2) {
-      var fittingPlacement = placements2.find(function(placement2) {
-        var checks2 = checksMap.get(placement2);
-        if (checks2) {
-          return checks2.slice(0, _i2).every(function(check) {
-            return check;
-          });
-        }
-      });
-      if (fittingPlacement) {
-        firstFittingPlacement = fittingPlacement;
-        return "break";
-      }
-    };
-    for (var _i = numberOfChecks; _i > 0; _i--) {
-      var _ret = _loop(_i);
-      if (_ret === "break") break;
-    }
-  }
-  if (state.placement !== firstFittingPlacement) {
-    state.modifiersData[name]._skip = true;
-    state.placement = firstFittingPlacement;
-    state.reset = true;
-  }
-}
-var flip_default = {
-  name: "flip",
-  enabled: true,
-  phase: "main",
-  fn: flip,
-  requiresIfExists: ["offset"],
-  data: {
-    _skip: false
-  }
-};
-
-// node_modules/@popperjs/core/lib/modifiers/hide.js
-function getSideOffsets(overflow, rect, preventedOffsets) {
-  if (preventedOffsets === void 0) {
-    preventedOffsets = {
-      x: 0,
-      y: 0
-    };
-  }
-  return {
-    top: overflow.top - rect.height - preventedOffsets.y,
-    right: overflow.right - rect.width + preventedOffsets.x,
-    bottom: overflow.bottom - rect.height + preventedOffsets.y,
-    left: overflow.left - rect.width - preventedOffsets.x
-  };
-}
-function isAnySideFullyClipped(overflow) {
-  return [top, right, bottom, left].some(function(side) {
-    return overflow[side] >= 0;
-  });
-}
-function hide(_ref) {
-  var state = _ref.state, name = _ref.name;
-  var referenceRect = state.rects.reference;
-  var popperRect = state.rects.popper;
-  var preventedOffsets = state.modifiersData.preventOverflow;
-  var referenceOverflow = detectOverflow(state, {
-    elementContext: "reference"
-  });
-  var popperAltOverflow = detectOverflow(state, {
-    altBoundary: true
-  });
-  var referenceClippingOffsets = getSideOffsets(referenceOverflow, referenceRect);
-  var popperEscapeOffsets = getSideOffsets(popperAltOverflow, popperRect, preventedOffsets);
-  var isReferenceHidden = isAnySideFullyClipped(referenceClippingOffsets);
-  var hasPopperEscaped = isAnySideFullyClipped(popperEscapeOffsets);
-  state.modifiersData[name] = {
-    referenceClippingOffsets,
-    popperEscapeOffsets,
-    isReferenceHidden,
-    hasPopperEscaped
-  };
-  state.attributes.popper = Object.assign({}, state.attributes.popper, {
-    "data-popper-reference-hidden": isReferenceHidden,
-    "data-popper-escaped": hasPopperEscaped
-  });
-}
-var hide_default = {
-  name: "hide",
-  enabled: true,
-  phase: "main",
-  requiresIfExists: ["preventOverflow"],
-  fn: hide
-};
-
-// node_modules/@popperjs/core/lib/modifiers/offset.js
-function distanceAndSkiddingToXY(placement, rects, offset2) {
-  var basePlacement = getBasePlacement(placement);
-  var invertDistance = [left, top].indexOf(basePlacement) >= 0 ? -1 : 1;
-  var _ref = typeof offset2 === "function" ? offset2(Object.assign({}, rects, {
-    placement
-  })) : offset2, skidding = _ref[0], distance = _ref[1];
-  skidding = skidding || 0;
-  distance = (distance || 0) * invertDistance;
-  return [left, right].indexOf(basePlacement) >= 0 ? {
-    x: distance,
-    y: skidding
-  } : {
-    x: skidding,
-    y: distance
-  };
-}
-function offset(_ref2) {
-  var state = _ref2.state, options = _ref2.options, name = _ref2.name;
-  var _options$offset = options.offset, offset2 = _options$offset === void 0 ? [0, 0] : _options$offset;
-  var data = placements.reduce(function(acc, placement) {
-    acc[placement] = distanceAndSkiddingToXY(placement, state.rects, offset2);
-    return acc;
-  }, {});
-  var _data$state$placement = data[state.placement], x3 = _data$state$placement.x, y3 = _data$state$placement.y;
-  if (state.modifiersData.popperOffsets != null) {
-    state.modifiersData.popperOffsets.x += x3;
-    state.modifiersData.popperOffsets.y += y3;
-  }
-  state.modifiersData[name] = data;
-}
-var offset_default = {
-  name: "offset",
-  enabled: true,
-  phase: "main",
-  requires: ["popperOffsets"],
-  fn: offset
-};
-
-// node_modules/@popperjs/core/lib/modifiers/popperOffsets.js
-function popperOffsets(_ref) {
-  var state = _ref.state, name = _ref.name;
-  state.modifiersData[name] = computeOffsets({
-    reference: state.rects.reference,
-    element: state.rects.popper,
-    strategy: "absolute",
-    placement: state.placement
-  });
-}
-var popperOffsets_default = {
-  name: "popperOffsets",
-  enabled: true,
-  phase: "read",
-  fn: popperOffsets,
-  data: {}
-};
-
-// node_modules/@popperjs/core/lib/utils/getAltAxis.js
-function getAltAxis(axis) {
-  return axis === "x" ? "y" : "x";
-}
-
-// node_modules/@popperjs/core/lib/modifiers/preventOverflow.js
-function preventOverflow(_ref) {
-  var state = _ref.state, options = _ref.options, name = _ref.name;
-  var _options$mainAxis = options.mainAxis, checkMainAxis = _options$mainAxis === void 0 ? true : _options$mainAxis, _options$altAxis = options.altAxis, checkAltAxis = _options$altAxis === void 0 ? false : _options$altAxis, boundary = options.boundary, rootBoundary = options.rootBoundary, altBoundary = options.altBoundary, padding = options.padding, _options$tether = options.tether, tether = _options$tether === void 0 ? true : _options$tether, _options$tetherOffset = options.tetherOffset, tetherOffset = _options$tetherOffset === void 0 ? 0 : _options$tetherOffset;
-  var overflow = detectOverflow(state, {
-    boundary,
-    rootBoundary,
-    padding,
-    altBoundary
-  });
-  var basePlacement = getBasePlacement(state.placement);
-  var variation = getVariation(state.placement);
-  var isBasePlacement = !variation;
-  var mainAxis = getMainAxisFromPlacement(basePlacement);
-  var altAxis = getAltAxis(mainAxis);
-  var popperOffsets2 = state.modifiersData.popperOffsets;
-  var referenceRect = state.rects.reference;
-  var popperRect = state.rects.popper;
-  var tetherOffsetValue = typeof tetherOffset === "function" ? tetherOffset(Object.assign({}, state.rects, {
-    placement: state.placement
-  })) : tetherOffset;
-  var normalizedTetherOffsetValue = typeof tetherOffsetValue === "number" ? {
-    mainAxis: tetherOffsetValue,
-    altAxis: tetherOffsetValue
-  } : Object.assign({
-    mainAxis: 0,
-    altAxis: 0
-  }, tetherOffsetValue);
-  var offsetModifierState = state.modifiersData.offset ? state.modifiersData.offset[state.placement] : null;
-  var data = {
-    x: 0,
-    y: 0
-  };
-  if (!popperOffsets2) {
-    return;
-  }
-  if (checkMainAxis) {
-    var _offsetModifierState$;
-    var mainSide = mainAxis === "y" ? top : left;
-    var altSide = mainAxis === "y" ? bottom : right;
-    var len = mainAxis === "y" ? "height" : "width";
-    var offset2 = popperOffsets2[mainAxis];
-    var min2 = offset2 + overflow[mainSide];
-    var max2 = offset2 - overflow[altSide];
-    var additive = tether ? -popperRect[len] / 2 : 0;
-    var minLen = variation === start ? referenceRect[len] : popperRect[len];
-    var maxLen = variation === start ? -popperRect[len] : -referenceRect[len];
-    var arrowElement = state.elements.arrow;
-    var arrowRect = tether && arrowElement ? getLayoutRect(arrowElement) : {
-      width: 0,
-      height: 0
-    };
-    var arrowPaddingObject = state.modifiersData["arrow#persistent"] ? state.modifiersData["arrow#persistent"].padding : getFreshSideObject();
-    var arrowPaddingMin = arrowPaddingObject[mainSide];
-    var arrowPaddingMax = arrowPaddingObject[altSide];
-    var arrowLen = within(0, referenceRect[len], arrowRect[len]);
-    var minOffset = isBasePlacement ? referenceRect[len] / 2 - additive - arrowLen - arrowPaddingMin - normalizedTetherOffsetValue.mainAxis : minLen - arrowLen - arrowPaddingMin - normalizedTetherOffsetValue.mainAxis;
-    var maxOffset = isBasePlacement ? -referenceRect[len] / 2 + additive + arrowLen + arrowPaddingMax + normalizedTetherOffsetValue.mainAxis : maxLen + arrowLen + arrowPaddingMax + normalizedTetherOffsetValue.mainAxis;
-    var arrowOffsetParent = state.elements.arrow && getOffsetParent(state.elements.arrow);
-    var clientOffset = arrowOffsetParent ? mainAxis === "y" ? arrowOffsetParent.clientTop || 0 : arrowOffsetParent.clientLeft || 0 : 0;
-    var offsetModifierValue = (_offsetModifierState$ = offsetModifierState == null ? void 0 : offsetModifierState[mainAxis]) != null ? _offsetModifierState$ : 0;
-    var tetherMin = offset2 + minOffset - offsetModifierValue - clientOffset;
-    var tetherMax = offset2 + maxOffset - offsetModifierValue;
-    var preventedOffset = within(tether ? min(min2, tetherMin) : min2, offset2, tether ? max(max2, tetherMax) : max2);
-    popperOffsets2[mainAxis] = preventedOffset;
-    data[mainAxis] = preventedOffset - offset2;
-  }
-  if (checkAltAxis) {
-    var _offsetModifierState$2;
-    var _mainSide = mainAxis === "x" ? top : left;
-    var _altSide = mainAxis === "x" ? bottom : right;
-    var _offset = popperOffsets2[altAxis];
-    var _len = altAxis === "y" ? "height" : "width";
-    var _min = _offset + overflow[_mainSide];
-    var _max = _offset - overflow[_altSide];
-    var isOriginSide = [top, left].indexOf(basePlacement) !== -1;
-    var _offsetModifierValue = (_offsetModifierState$2 = offsetModifierState == null ? void 0 : offsetModifierState[altAxis]) != null ? _offsetModifierState$2 : 0;
-    var _tetherMin = isOriginSide ? _min : _offset - referenceRect[_len] - popperRect[_len] - _offsetModifierValue + normalizedTetherOffsetValue.altAxis;
-    var _tetherMax = isOriginSide ? _offset + referenceRect[_len] + popperRect[_len] - _offsetModifierValue - normalizedTetherOffsetValue.altAxis : _max;
-    var _preventedOffset = tether && isOriginSide ? withinMaxClamp(_tetherMin, _offset, _tetherMax) : within(tether ? _tetherMin : _min, _offset, tether ? _tetherMax : _max);
-    popperOffsets2[altAxis] = _preventedOffset;
-    data[altAxis] = _preventedOffset - _offset;
-  }
-  state.modifiersData[name] = data;
-}
-var preventOverflow_default = {
-  name: "preventOverflow",
-  enabled: true,
-  phase: "main",
-  fn: preventOverflow,
-  requiresIfExists: ["offset"]
-};
-
-// node_modules/@popperjs/core/lib/dom-utils/getHTMLElementScroll.js
-function getHTMLElementScroll(element) {
-  return {
-    scrollLeft: element.scrollLeft,
-    scrollTop: element.scrollTop
-  };
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getNodeScroll.js
-function getNodeScroll(node) {
-  if (node === getWindow(node) || !isHTMLElement(node)) {
-    return getWindowScroll(node);
-  } else {
-    return getHTMLElementScroll(node);
-  }
-}
-
-// node_modules/@popperjs/core/lib/dom-utils/getCompositeRect.js
-function isElementScaled(element) {
-  var rect = element.getBoundingClientRect();
-  var scaleX = round(rect.width) / element.offsetWidth || 1;
-  var scaleY = round(rect.height) / element.offsetHeight || 1;
-  return scaleX !== 1 || scaleY !== 1;
-}
-function getCompositeRect(elementOrVirtualElement, offsetParent, isFixed) {
-  if (isFixed === void 0) {
-    isFixed = false;
-  }
-  var isOffsetParentAnElement = isHTMLElement(offsetParent);
-  var offsetParentIsScaled = isHTMLElement(offsetParent) && isElementScaled(offsetParent);
-  var documentElement = getDocumentElement(offsetParent);
-  var rect = getBoundingClientRect(elementOrVirtualElement, offsetParentIsScaled, isFixed);
-  var scroll = {
-    scrollLeft: 0,
-    scrollTop: 0
-  };
-  var offsets = {
-    x: 0,
-    y: 0
-  };
-  if (isOffsetParentAnElement || !isOffsetParentAnElement && !isFixed) {
-    if (getNodeName(offsetParent) !== "body" || // https://github.com/popperjs/popper-core/issues/1078
-    isScrollParent(documentElement)) {
-      scroll = getNodeScroll(offsetParent);
-    }
-    if (isHTMLElement(offsetParent)) {
-      offsets = getBoundingClientRect(offsetParent, true);
-      offsets.x += offsetParent.clientLeft;
-      offsets.y += offsetParent.clientTop;
-    } else if (documentElement) {
-      offsets.x = getWindowScrollBarX(documentElement);
-    }
-  }
-  return {
-    x: rect.left + scroll.scrollLeft - offsets.x,
-    y: rect.top + scroll.scrollTop - offsets.y,
-    width: rect.width,
-    height: rect.height
-  };
-}
-
-// node_modules/@popperjs/core/lib/utils/orderModifiers.js
-function order(modifiers) {
-  var map = /* @__PURE__ */ new Map();
-  var visited = /* @__PURE__ */ new Set();
-  var result = [];
-  modifiers.forEach(function(modifier) {
-    map.set(modifier.name, modifier);
-  });
-  function sort(modifier) {
-    visited.add(modifier.name);
-    var requires = [].concat(modifier.requires || [], modifier.requiresIfExists || []);
-    requires.forEach(function(dep) {
-      if (!visited.has(dep)) {
-        var depModifier = map.get(dep);
-        if (depModifier) {
-          sort(depModifier);
-        }
-      }
-    });
-    result.push(modifier);
-  }
-  modifiers.forEach(function(modifier) {
-    if (!visited.has(modifier.name)) {
-      sort(modifier);
-    }
-  });
-  return result;
-}
-function orderModifiers(modifiers) {
-  var orderedModifiers = order(modifiers);
-  return modifierPhases.reduce(function(acc, phase) {
-    return acc.concat(orderedModifiers.filter(function(modifier) {
-      return modifier.phase === phase;
-    }));
-  }, []);
-}
-
-// node_modules/@popperjs/core/lib/utils/debounce.js
-function debounce(fn3) {
-  var pending;
-  return function() {
-    if (!pending) {
-      pending = new Promise(function(resolve) {
-        Promise.resolve().then(function() {
-          pending = void 0;
-          resolve(fn3());
-        });
-      });
-    }
-    return pending;
-  };
-}
-
-// node_modules/@popperjs/core/lib/utils/mergeByName.js
-function mergeByName(modifiers) {
-  var merged = modifiers.reduce(function(merged2, current) {
-    var existing = merged2[current.name];
-    merged2[current.name] = existing ? Object.assign({}, existing, current, {
-      options: Object.assign({}, existing.options, current.options),
-      data: Object.assign({}, existing.data, current.data)
-    }) : current;
-    return merged2;
-  }, {});
-  return Object.keys(merged).map(function(key) {
-    return merged[key];
-  });
-}
-
-// node_modules/@popperjs/core/lib/createPopper.js
-var DEFAULT_OPTIONS = {
-  placement: "bottom",
-  modifiers: [],
-  strategy: "absolute"
-};
-function areValidElements() {
-  for (var _len = arguments.length, args = new Array(_len), _key = 0; _key < _len; _key++) {
-    args[_key] = arguments[_key];
-  }
-  return !args.some(function(element) {
-    return !(element && typeof element.getBoundingClientRect === "function");
-  });
-}
-function popperGenerator(generatorOptions) {
-  if (generatorOptions === void 0) {
-    generatorOptions = {};
-  }
-  var _generatorOptions = generatorOptions, _generatorOptions$def = _generatorOptions.defaultModifiers, defaultModifiers2 = _generatorOptions$def === void 0 ? [] : _generatorOptions$def, _generatorOptions$def2 = _generatorOptions.defaultOptions, defaultOptions = _generatorOptions$def2 === void 0 ? DEFAULT_OPTIONS : _generatorOptions$def2;
-  return function createPopper2(reference2, popper2, options) {
-    if (options === void 0) {
-      options = defaultOptions;
-    }
-    var state = {
-      placement: "bottom",
-      orderedModifiers: [],
-      options: Object.assign({}, DEFAULT_OPTIONS, defaultOptions),
-      modifiersData: {},
-      elements: {
-        reference: reference2,
-        popper: popper2
-      },
-      attributes: {},
-      styles: {}
-    };
-    var effectCleanupFns = [];
-    var isDestroyed = false;
-    var instance = {
-      state,
-      setOptions: function setOptions(setOptionsAction) {
-        var options2 = typeof setOptionsAction === "function" ? setOptionsAction(state.options) : setOptionsAction;
-        cleanupModifierEffects();
-        state.options = Object.assign({}, defaultOptions, state.options, options2);
-        state.scrollParents = {
-          reference: isElement(reference2) ? listScrollParents(reference2) : reference2.contextElement ? listScrollParents(reference2.contextElement) : [],
-          popper: listScrollParents(popper2)
-        };
-        var orderedModifiers = orderModifiers(mergeByName([].concat(defaultModifiers2, state.options.modifiers)));
-        state.orderedModifiers = orderedModifiers.filter(function(m3) {
-          return m3.enabled;
-        });
-        runModifierEffects();
-        return instance.update();
-      },
-      // Sync update – it will always be executed, even if not necessary. This
-      // is useful for low frequency updates where sync behavior simplifies the
-      // logic.
-      // For high frequency updates (e.g. `resize` and `scroll` events), always
-      // prefer the async Popper#update method
-      forceUpdate: function forceUpdate() {
-        if (isDestroyed) {
-          return;
-        }
-        var _state$elements = state.elements, reference3 = _state$elements.reference, popper3 = _state$elements.popper;
-        if (!areValidElements(reference3, popper3)) {
-          return;
-        }
-        state.rects = {
-          reference: getCompositeRect(reference3, getOffsetParent(popper3), state.options.strategy === "fixed"),
-          popper: getLayoutRect(popper3)
-        };
-        state.reset = false;
-        state.placement = state.options.placement;
-        state.orderedModifiers.forEach(function(modifier) {
-          return state.modifiersData[modifier.name] = Object.assign({}, modifier.data);
-        });
-        for (var index = 0; index < state.orderedModifiers.length; index++) {
-          if (state.reset === true) {
-            state.reset = false;
-            index = -1;
-            continue;
-          }
-          var _state$orderedModifie = state.orderedModifiers[index], fn3 = _state$orderedModifie.fn, _state$orderedModifie2 = _state$orderedModifie.options, _options = _state$orderedModifie2 === void 0 ? {} : _state$orderedModifie2, name = _state$orderedModifie.name;
-          if (typeof fn3 === "function") {
-            state = fn3({
-              state,
-              options: _options,
-              name,
-              instance
-            }) || state;
-          }
-        }
-      },
-      // Async and optimistically optimized update – it will not be executed if
-      // not necessary (debounced to run at most once-per-tick)
-      update: debounce(function() {
-        return new Promise(function(resolve) {
-          instance.forceUpdate();
-          resolve(state);
-        });
-      }),
-      destroy: function destroy() {
-        cleanupModifierEffects();
-        isDestroyed = true;
-      }
-    };
-    if (!areValidElements(reference2, popper2)) {
-      return instance;
-    }
-    instance.setOptions(options).then(function(state2) {
-      if (!isDestroyed && options.onFirstUpdate) {
-        options.onFirstUpdate(state2);
-      }
-    });
-    function runModifierEffects() {
-      state.orderedModifiers.forEach(function(_ref) {
-        var name = _ref.name, _ref$options = _ref.options, options2 = _ref$options === void 0 ? {} : _ref$options, effect4 = _ref.effect;
-        if (typeof effect4 === "function") {
-          var cleanupFn = effect4({
-            state,
-            name,
-            instance,
-            options: options2
-          });
-          var noopFn = function noopFn2() {
-          };
-          effectCleanupFns.push(cleanupFn || noopFn);
-        }
-      });
-    }
-    function cleanupModifierEffects() {
-      effectCleanupFns.forEach(function(fn3) {
-        return fn3();
-      });
-      effectCleanupFns = [];
-    }
-    return instance;
-  };
-}
-
-// node_modules/@popperjs/core/lib/popper.js
-var defaultModifiers = [eventListeners_default, popperOffsets_default, computeStyles_default, applyStyles_default, offset_default, flip_default, preventOverflow_default, arrow_default, hide_default];
-var createPopper = /* @__PURE__ */ popperGenerator({
-  defaultModifiers
-});
 
 // node_modules/preact/dist/preact.module.js
 var n;
@@ -2087,7 +629,7 @@ var cn;
 var ln = { enumerable: false, configurable: true, get: function() {
   return this.class;
 } };
-var fn2 = l.vnode;
+var fn = l.vnode;
 l.vnode = function(n2) {
   "string" == typeof n2.type && function(n3) {
     var t3 = n3.props, e3 = n3.type, u4 = {}, o3 = -1 === e3.indexOf("-");
@@ -2103,7 +645,7 @@ l.vnode = function(n2) {
     })), "select" == e3 && null != u4.defaultValue && (u4.value = H(t3.children).forEach(function(n4) {
       n4.props.selected = u4.multiple ? -1 != u4.defaultValue.indexOf(n4.props.value) : u4.defaultValue == n4.props.value;
     })), t3.class && !t3.className ? (u4.class = t3.class, Object.defineProperty(u4, "className", ln)) : (t3.className && !t3.class || t3.class && t3.className) && (u4.class = u4.className = t3.className), n3.props = u4;
-  }(n2), n2.$$typeof = q3, fn2 && fn2(n2);
+  }(n2), n2.$$typeof = q3, fn && fn(n2);
 };
 var an = l.__r;
 l.__r = function(n2) {
@@ -2292,8 +834,11 @@ var OptionsListbox_default = OptionsListbox;
 
 // lib/calendarUtils.js
 var tzFormatterCache = /* @__PURE__ */ new Map();
+var resolveTimezone = (timezone) => timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+var resolveLocale = (locale) => locale || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
 var pad = (n2, size = 2) => String(n2).padStart(size, "0");
 var daysInMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+var isValidDate = (year, month, day) => month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 var formatISODate = (d3) => `${d3.year}-${pad(d3.month)}-${pad(d3.day)}`;
 function parseISODate(str) {
   const m3 = str?.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -2301,38 +846,34 @@ function parseISODate(str) {
   const year = Number(m3[1]);
   const month = Number(m3[2]);
   const day = Number(m3[3]);
-  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month) ? { year, month, day } : null;
+  return isValidDate(year, month, day) ? { year, month, day } : null;
 }
 var compareDates = (a3, b2) => (
   /** @type {-1 | 0 | 1} */
   Math.sign(a3.year - b2.year || a3.month - b2.month || a3.day - b2.day)
 );
-function addDays(d3, deltaDays) {
-  const u4 = new Date(Date.UTC(d3.year, d3.month - 1, d3.day + deltaDays));
+function shiftDate(d3, delta) {
+  const u4 = new Date(Date.UTC(d3.year + (delta.years || 0), d3.month - 1 + (delta.months || 0), 1));
+  u4.setUTCDate(
+    Math.min(d3.day, daysInMonth(u4.getUTCFullYear(), u4.getUTCMonth() + 1)) + (delta.days || 0)
+  );
   return { year: u4.getUTCFullYear(), month: u4.getUTCMonth() + 1, day: u4.getUTCDate() };
 }
-function addMonths(d3, deltaMonths) {
-  const u4 = new Date(Date.UTC(d3.year, d3.month - 1 + deltaMonths, 1));
-  const year = u4.getUTCFullYear();
-  const month = u4.getUTCMonth() + 1;
-  return { year, month, day: Math.min(d3.day, daysInMonth(year, month)) };
-}
-var addYears = (d3, deltaYears) => addMonths(d3, deltaYears * 12);
 function startOfWeek(d3, firstDayOfWeek) {
   const dow = new Date(Date.UTC(d3.year, d3.month - 1, d3.day)).getUTCDay();
-  return addDays(d3, -((dow - firstDayOfWeek + 7) % 7));
+  return shiftDate(d3, { days: -((dow - firstDayOfWeek + 7) % 7) });
 }
-var endOfWeek = (d3, firstDayOfWeek) => addDays(startOfWeek(d3, firstDayOfWeek), 6);
+var endOfWeek = (d3, firstDayOfWeek) => shiftDate(startOfWeek(d3, firstDayOfWeek), { days: 6 });
 function getCalendarMonthGrid(year, month, firstDayOfWeek = 0) {
-  const start2 = (firstDayOfWeek % 7 + 7) % 7;
-  const leading = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - start2 + 7) % 7;
+  const start = (firstDayOfWeek % 7 + 7) % 7;
+  const leading = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - start + 7) % 7;
   const weekCount = Math.ceil((leading + daysInMonth(year, month)) / 7);
   const weeks = [];
-  let offset2 = 1 - leading;
+  let offset = 1 - leading;
   for (let w3 = 0; w3 < weekCount; w3 += 1) {
     const week = [];
-    for (let d3 = 0; d3 < 7; d3 += 1, offset2 += 1) {
-      const u4 = new Date(Date.UTC(year, month - 1, offset2));
+    for (let d3 = 0; d3 < 7; d3 += 1, offset += 1) {
+      const u4 = new Date(Date.UTC(year, month - 1, offset));
       const cy = u4.getUTCFullYear();
       const cm = u4.getUTCMonth() + 1;
       const cd = u4.getUTCDate();
@@ -2410,23 +951,36 @@ function getZonedParts(epochMs, timezone) {
     second: p3.second || 0
   };
 }
-function getTodayInTimezone(timezone, now = /* @__PURE__ */ new Date()) {
+function getCalendarDateInTimeZone(date, timezone) {
   try {
-    const { year, month, day } = getZonedParts(now.getTime(), timezone);
-    return { year, month, day };
+    const p3 = getZonedParts(date.getTime(), timezone);
+    if (p3.year && p3.month && p3.day) {
+      return {
+        year: p3.year,
+        month: p3.month,
+        day: p3.day,
+        weekday: new Date(Date.UTC(p3.year, p3.month - 1, p3.day)).getUTCDay()
+      };
+    }
   } catch {
-    return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
   }
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    weekday: date.getDay()
+  };
 }
 function isoToCalendarParts(value, mode, timezone) {
   if (!value) return null;
   const ms = mode === "datetime" ? Date.parse(value) : Number.NaN;
   if (Number.isNaN(ms)) {
     const p3 = parseISODate(value);
-    return p3 ? { ...p3, hour: 0, minute: 0, second: 0 } : null;
+    return p3 ? { ...p3, hour: 0, minute: 0, second: 0, millisecond: 0 } : null;
   }
+  const millisecond = new Date(ms).getUTCMilliseconds();
   try {
-    return getZonedParts(ms, timezone);
+    return { ...getZonedParts(ms, timezone), millisecond };
   } catch {
     const d3 = new Date(ms);
     return {
@@ -2435,7 +989,8 @@ function isoToCalendarParts(value, mode, timezone) {
       day: d3.getUTCDate(),
       hour: d3.getUTCHours(),
       minute: d3.getUTCMinutes(),
-      second: d3.getUTCSeconds()
+      second: d3.getUTCSeconds(),
+      millisecond
     };
   }
 }
@@ -2471,6 +1026,7 @@ function calendarPartsToUTCISO(parts, timezone, millisecond = 0) {
     return { iso: new Date(desired + millisecond).toISOString(), dstGap: false };
   }
 }
+var formatInvalidDateMessage = (detail, timezone) => detail === "dst_gap" ? `Invalid time (skipped for daylight saving in ${timezone || "selected timezone"})` : detail === "invalid_date" ? "Invalid calendar date" : detail === "out_of_bounds" ? "Outside allowed date range" : null;
 function isCalendarDateAllowed(date, { minDate, maxDate, mode, minValue, maxValue, timezone }) {
   if (mode === "date") {
     return (!minDate || compareDates(date, minDate) >= 0) && (!maxDate || compareDates(date, maxDate) <= 0);
@@ -2492,16 +1048,10 @@ function isCalendarDateAllowed(date, { minDate, maxDate, mode, minValue, maxValu
 // lib/PreactCalendar.jsx
 var HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 var SIXTY = Array.from({ length: 60 }, (_3, i4) => i4);
-function parseRangeValue(value) {
-  if (!value) return { start: null, end: null };
-  const [s3, e3] = value.split("/");
-  return { start: parseISODate(s3 || ""), end: parseISODate(e3 || "") };
-}
 function PreactCalendar({
   id: idProp,
   className = "",
   mode = "date",
-  selectionMode = "single",
   value = "",
   onChange,
   onClose,
@@ -2512,27 +1062,24 @@ function PreactCalendar({
   allowSeconds = false,
   minValue,
   maxValue,
-  months: monthsProp = 1,
   theme = "system",
   autoFocus = false,
   now
 }) {
   const autoId = g2();
   const id = idProp || autoId;
-  const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
+  const timezone = resolveTimezone(timezoneProp);
+  const locale = resolveLocale(localeProp);
   const firstDayOfWeek = firstDayProp ?? getFirstDayOfWeek(locale);
-  const monthCount = monthsProp >= 2 ? 2 : 1;
-  const today = T2(() => getTodayInTimezone(timezone, now), [timezone, now]);
-  const parsedSingle = T2(
-    () => selectionMode === "single" ? isoToCalendarParts(value, mode, timezone) : null,
-    [selectionMode, value, mode, timezone]
+  const today = T2(
+    () => getCalendarDateInTimeZone(now || /* @__PURE__ */ new Date(), timezone),
+    [timezone, now]
   );
-  const parsedRange = T2(
-    () => selectionMode === "range" ? parseRangeValue(value) : { start: null, end: null },
-    [selectionMode, value]
+  const parsedValue = T2(
+    () => isoToCalendarParts(value, mode, timezone),
+    [value, mode, timezone]
   );
-  const initialAnchor = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : parsedRange.start || today;
+  const initialAnchor = parsedValue ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day } : today;
   const [viewMonth, setViewMonth] = h2(() => ({
     year: initialAnchor.year,
     month: initialAnchor.month
@@ -2541,31 +1088,23 @@ function PreactCalendar({
     /** @type {PlainDate} */
     initialAnchor
   );
-  const [pendingStart, setPendingStart] = h2(
-    /** @type {PlainDate | null} */
-    null
-  );
-  const [hoveredDate, setHoveredDate] = h2(
-    /** @type {PlainDate | null} */
-    null
-  );
   const [announcement, setAnnouncement] = h2("");
   const [timeError, setTimeError] = h2("");
   const isEndFavor = timeFavor === "end";
   const [timeParts, setTimeParts] = h2(() => ({
-    hour: parsedSingle ? parsedSingle.hour : isEndFavor ? 23 : 0,
-    minute: parsedSingle ? parsedSingle.minute : isEndFavor ? 59 : 0,
-    second: parsedSingle ? parsedSingle.second : isEndFavor ? 59 : 0
+    hour: parsedValue ? parsedValue.hour : isEndFavor ? 23 : 0,
+    minute: parsedValue ? parsedValue.minute : isEndFavor ? 59 : 0,
+    second: parsedValue ? parsedValue.second : isEndFavor ? 59 : 0
   }));
   y2(() => {
-    if (selectionMode === "single" && parsedSingle) {
-      const { year, month, day, hour, minute, second } = parsedSingle;
+    if (parsedValue) {
+      const { year, month, day, hour, minute, second } = parsedValue;
       setTimeParts({ hour, minute, second });
       setFocusedDate({ year, month, day });
       setViewMonth({ year, month });
       setTimeError("");
     }
-  }, [selectionMode, parsedSingle]);
+  }, [parsedValue]);
   const dayButtonRefs = A2(
     /** @type {Map<string, HTMLButtonElement>} */
     /* @__PURE__ */ new Map()
@@ -2591,37 +1130,35 @@ function PreactCalendar({
   );
   const monthNames = T2(() => getLocalizedMonths(locale), [locale]);
   const yearOptions = T2(() => {
-    const start2 = Math.min(
+    const start = Math.min(
       minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100,
       viewMonth.year
     );
-    const end2 = Math.max(
+    const end = Math.max(
       maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20,
       viewMonth.year
     );
-    return Array.from({ length: end2 - start2 + 1 }, (_3, i4) => start2 + i4);
+    return Array.from({ length: end - start + 1 }, (_3, i4) => start + i4);
   }, [minDate, maxDate, today.year, viewMonth.year]);
-  const displayedMonths = T2(
-    () => Array.from({ length: monthCount }, (_3, offset2) => {
-      const m3 = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, offset2);
-      return {
-        offset: offset2,
-        year: m3.year,
-        month: m3.month,
-        label: getLocalizedMonthLabel(m3.year, m3.month, locale),
-        weeks: getCalendarMonthGrid(m3.year, m3.month, firstDayOfWeek)
-      };
-    }),
-    [viewMonth, monthCount, locale, firstDayOfWeek]
+  const monthLabel = T2(
+    () => getLocalizedMonthLabel(viewMonth.year, viewMonth.month, locale),
+    [viewMonth, locale]
+  );
+  const weeks = T2(
+    () => getCalendarMonthGrid(viewMonth.year, viewMonth.month, firstDayOfWeek),
+    [viewMonth, firstDayOfWeek]
   );
   const setView = (year, month) => {
     setViewMonth({ year, month });
     setFocusedDate((d3) => ({ year, month, day: Math.min(d3.day, daysInMonth(year, month)) }));
   };
   const shiftViewMonth = (delta) => {
-    const next = addMonths({ year: viewMonth.year, month: viewMonth.month, day: 1 }, delta);
+    const next = shiftDate(
+      { year: viewMonth.year, month: viewMonth.month, day: 1 },
+      { months: delta }
+    );
     setViewMonth({ year: next.year, month: next.month });
-    setFocusedDate((d3) => addMonths(d3, delta));
+    setFocusedDate((d3) => shiftDate(d3, { months: delta }));
     setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
   };
   const commitDateTime = (date, time) => {
@@ -2629,7 +1166,7 @@ function PreactCalendar({
     const resolved = calendarPartsToUTCISO({ ...date, ...time }, timezone, msPart);
     if (!resolved.iso) {
       setTimeError(
-        resolved.dstGap ? `Invalid time (skipped for daylight saving in ${timezone})` : "Invalid time"
+        resolved.dstGap ? formatInvalidDateMessage("dst_gap", timezone) || "" : "Invalid time"
       );
       return;
     }
@@ -2637,7 +1174,7 @@ function PreactCalendar({
     const minMs = minValue ? Date.parse(minValue) : Number.NaN;
     const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
     if (!Number.isNaN(minMs) && ms < minMs || !Number.isNaN(maxMs) && ms > maxMs) {
-      setTimeError("Outside allowed date range");
+      setTimeError(formatInvalidDateMessage("out_of_bounds") || "");
       return;
     }
     setTimeError("");
@@ -2646,24 +1183,6 @@ function PreactCalendar({
   const handleSelectDay = (date) => {
     if (isDateDisabled(date)) return;
     setFocusedDate(date);
-    if (selectionMode === "range") {
-      if (!pendingStart) {
-        setPendingStart(date);
-        setAnnouncement(
-          `Start date ${getLocalizedDayAriaLabel(date, locale)} selected. Choose an end date.`
-        );
-        return;
-      }
-      const [start2, end2] = compareDates(pendingStart, date) <= 0 ? [pendingStart, date] : [date, pendingStart];
-      setPendingStart(null);
-      setHoveredDate(null);
-      setAnnouncement(
-        `Range selected: ${getLocalizedDayAriaLabel(start2, locale)} to ${getLocalizedDayAriaLabel(end2, locale)}`
-      );
-      onChange(`${formatISODate(start2)}/${formatISODate(end2)}`);
-      onClose?.();
-      return;
-    }
     if (mode === "date") {
       onChange(formatISODate(date));
       onClose?.();
@@ -2674,43 +1193,33 @@ function PreactCalendar({
   const handleGridKeyDown = (e3) => {
     const d3 = focusedDate;
     const moves = {
-      ArrowLeft: () => addDays(d3, -1),
-      ArrowRight: () => addDays(d3, 1),
-      ArrowUp: () => addDays(d3, -7),
-      ArrowDown: () => addDays(d3, 7),
+      ArrowLeft: () => shiftDate(d3, { days: -1 }),
+      ArrowRight: () => shiftDate(d3, { days: 1 }),
+      ArrowUp: () => shiftDate(d3, { days: -7 }),
+      ArrowDown: () => shiftDate(d3, { days: 7 }),
       Home: () => startOfWeek(d3, firstDayOfWeek),
       End: () => endOfWeek(d3, firstDayOfWeek),
-      PageUp: () => e3.shiftKey ? addYears(d3, -1) : addMonths(d3, -1),
-      PageDown: () => e3.shiftKey ? addYears(d3, 1) : addMonths(d3, 1)
+      PageUp: () => shiftDate(d3, e3.shiftKey ? { years: -1 } : { months: -1 }),
+      PageDown: () => shiftDate(d3, e3.shiftKey ? { years: 1 } : { months: 1 })
     };
     const next = moves[e3.key]?.();
     if (!next) return;
     e3.preventDefault();
     shouldFocusGridRef.current = true;
     setFocusedDate(next);
-    const firstVis = viewMonth.year * 12 + viewMonth.month - 1;
-    const idx = next.year * 12 + next.month - 1;
-    if (idx < firstVis || idx > firstVis + monthCount - 1) {
+    if (next.year !== viewMonth.year || next.month !== viewMonth.month) {
       setViewMonth({ year: next.year, month: next.month });
       setAnnouncement(getLocalizedMonthLabel(next.year, next.month, locale));
     }
   };
   const updateTime = (nextTime) => {
     setTimeParts(nextTime);
-    const target = parsedSingle ? { year: parsedSingle.year, month: parsedSingle.month, day: parsedSingle.day } : focusedDate;
+    const target = parsedValue ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day } : focusedDate;
     if (!isDateDisabled(target)) commitDateTime(target, nextTime);
   };
-  const activeRange = T2(() => {
-    if (selectionMode !== "range") return { start: null, end: null };
-    if (!pendingStart) return parsedRange;
-    const end2 = hoveredDate || focusedDate || pendingStart;
-    return compareDates(pendingStart, end2) <= 0 ? { start: pendingStart, end: end2 } : { start: end2, end: pendingStart };
-  }, [selectionMode, pendingStart, hoveredDate, focusedDate, parsedRange]);
   const focusedIso = formatISODate(focusedDate);
   const todayIso = formatISODate(today);
-  const selectedIso = parsedSingle ? formatISODate(parsedSingle) : "";
-  const rangeStartIso = activeRange.start ? formatISODate(activeRange.start) : "";
-  const rangeEndIso = activeRange.end ? formatISODate(activeRange.end) : "";
+  const selectedIso = parsedValue ? formatISODate(parsedValue) : "";
   const hour12 = timeParts.hour % 12 || 12;
   const isPM = timeParts.hour >= 12;
   const renderTimeSelect = (label, val, list, onVal) => /* @__PURE__ */ u3(
@@ -2782,89 +1291,51 @@ function PreactCalendar({
             }
           )
         ] }),
+        /* @__PURE__ */ u3("div", { id: `${id}-calendar-heading`, className: "PreactDatefield-srOnly", children: monthLabel }),
         /* @__PURE__ */ u3(
-          "div",
+          "table",
           {
-            className: cx("PreactCalendar-months", monthCount > 1 && "PreactCalendar-months--multi"),
-            children: displayedMonths.map((monthObj) => {
-              const headingId = `${id}-calendar-heading-${monthObj.offset}`;
-              return /* @__PURE__ */ u3("div", { className: "PreactCalendar-month", children: [
-                /* @__PURE__ */ u3(
-                  "div",
+            className: "PreactCalendar-grid",
+            role: "grid",
+            "aria-labelledby": `${id}-calendar-heading`,
+            onKeyDown: handleGridKeyDown,
+            children: [
+              /* @__PURE__ */ u3("thead", { children: /* @__PURE__ */ u3("tr", { children: weekdays.map((wd) => /* @__PURE__ */ u3("th", { scope: "col", abbr: wd.long, className: "PreactCalendar-weekday", children: wd.short }, wd.long)) }) }),
+              /* @__PURE__ */ u3("tbody", { children: weeks.map((week, wIdx) => /* @__PURE__ */ u3("tr", { children: week.map((cell) => {
+                const disabled = isDateDisabled(cell);
+                const isToday = cell.iso === todayIso;
+                const isSelected = cell.iso === selectedIso;
+                return /* @__PURE__ */ u3("td", { className: "PreactCalendar-cell", children: /* @__PURE__ */ u3(
+                  "button",
                   {
-                    id: headingId,
-                    className: monthCount > 1 ? "PreactCalendar-monthHeading" : "PreactDatefield-srOnly",
-                    children: monthObj.label
+                    type: "button",
+                    ref: (el) => {
+                      if (!cell.inMonth) return;
+                      if (el) dayButtonRefs.current.set(cell.iso, el);
+                      else dayButtonRefs.current.delete(cell.iso);
+                    },
+                    className: cx(
+                      "PreactCalendar-day",
+                      !cell.inMonth && "PreactCalendar-day--outside",
+                      isToday && "PreactCalendar-day--today",
+                      isSelected && "PreactCalendar-day--selected",
+                      disabled && "PreactCalendar-day--disabled"
+                    ),
+                    tabIndex: cell.inMonth && cell.iso === focusedIso ? 0 : -1,
+                    disabled,
+                    "aria-label": getLocalizedDayAriaLabel(cell, locale),
+                    "aria-current": isToday ? "date" : void 0,
+                    "aria-pressed": isSelected ? "true" : "false",
+                    "data-date": cell.iso,
+                    onClick: () => handleSelectDay(cell),
+                    children: cell.day
                   }
-                ),
-                /* @__PURE__ */ u3(
-                  "table",
-                  {
-                    className: "PreactCalendar-grid",
-                    role: "grid",
-                    "aria-labelledby": headingId,
-                    onKeyDown: handleGridKeyDown,
-                    children: [
-                      /* @__PURE__ */ u3("thead", { children: /* @__PURE__ */ u3("tr", { children: weekdays.map((wd) => /* @__PURE__ */ u3(
-                        "th",
-                        {
-                          scope: "col",
-                          abbr: wd.long,
-                          className: "PreactCalendar-weekday",
-                          children: wd.short
-                        },
-                        wd.long
-                      )) }) }),
-                      /* @__PURE__ */ u3("tbody", { children: monthObj.weeks.map((week, wIdx) => /* @__PURE__ */ u3("tr", { children: week.map((cell) => {
-                        const disabled = isDateDisabled(cell);
-                        const isToday = cell.iso === todayIso;
-                        const isRangeStart = selectionMode === "range" && cell.iso === rangeStartIso;
-                        const isRangeEnd = selectionMode === "range" && cell.iso === rangeEndIso;
-                        const isInRange = selectionMode === "range" && activeRange.start !== null && activeRange.end !== null && compareDates(cell, activeRange.start) > 0 && compareDates(cell, activeRange.end) < 0;
-                        const isSelected = selectionMode === "single" && cell.iso === selectedIso || isRangeStart || isRangeEnd;
-                        return /* @__PURE__ */ u3("td", { className: "PreactCalendar-cell", children: /* @__PURE__ */ u3(
-                          "button",
-                          {
-                            type: "button",
-                            ref: (el) => {
-                              if (!cell.inMonth) return;
-                              if (el) dayButtonRefs.current.set(cell.iso, el);
-                              else dayButtonRefs.current.delete(cell.iso);
-                            },
-                            className: cx(
-                              "PreactCalendar-day",
-                              !cell.inMonth && "PreactCalendar-day--outside",
-                              isToday && "PreactCalendar-day--today",
-                              isSelected && "PreactCalendar-day--selected",
-                              isRangeStart && "PreactCalendar-day--rangeStart",
-                              isRangeEnd && "PreactCalendar-day--rangeEnd",
-                              isInRange && "PreactCalendar-day--inRange",
-                              disabled && "PreactCalendar-day--disabled"
-                            ),
-                            tabIndex: cell.inMonth && cell.iso === focusedIso ? 0 : -1,
-                            disabled,
-                            "aria-label": getLocalizedDayAriaLabel(cell, locale),
-                            "aria-current": isToday ? "date" : void 0,
-                            "aria-pressed": isSelected ? "true" : "false",
-                            "data-date": cell.iso,
-                            onClick: () => handleSelectDay(cell),
-                            onMouseEnter: () => {
-                              if (selectionMode === "range" && pendingStart && !disabled) {
-                                setHoveredDate(cell);
-                              }
-                            },
-                            children: cell.day
-                          }
-                        ) }, cell.iso);
-                      }) }, `${monthObj.year}-${monthObj.month}-w${wIdx}`)) })
-                    ]
-                  }
-                )
-              ] }, monthObj.offset);
-            })
+                ) }, cell.iso);
+              }) }, `${viewMonth.year}-${viewMonth.month}-w${wIdx}`)) })
+            ]
           }
         ),
-        mode === "datetime" && selectionMode === "single" ? /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeSection", children: [
+        mode === "datetime" ? /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeSection", children: [
           /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeRow", children: [
             /* @__PURE__ */ u3("span", { className: "PreactCalendar-timeLabel", children: "Time" }),
             /* @__PURE__ */ u3("div", { className: "PreactCalendar-timeControls", children: [
@@ -3143,6 +1614,7 @@ var TraySearchList_default = TraySearchList;
 var MONTH_KEYS = "january february march april may june july august september october november december".split(
   " "
 );
+var MONTH_ALIASES = MONTH_KEYS.map((m3) => [m3.slice(0, 3)]);
 var MONTH_SHORT = MONTH_KEYS.map((m3) => (m3[0] || "").toUpperCase() + m3.slice(1, 3));
 var WEEKDAY_KEYS = "sunday monday tuesday wednesday thursday friday saturday".split(" ");
 var WEEKDAY_LABELS = WEEKDAY_KEYS.map((w3) => (w3[0] || "").toUpperCase() + w3.slice(1));
@@ -3183,8 +1655,11 @@ var QWERTY_COORDS = {};
 var normalizeInput = (s3) => s3.toLowerCase().replace(/[,]+/g, " ").replace(/\s+/g, " ").trim();
 var normalizeToken = (s3) => s3.toLowerCase().replace(/,/g, "").replace(/^[.]+|[.]+$/g, "");
 var toInt = (s3) => /^\d+$/.test(s3) ? Number(s3) : null;
-var isValidDate = (y3, m3, d3) => m3 >= 1 && m3 <= 12 && d3 >= 1 && d3 <= daysInMonth(y3, m3);
 var boundaryLabel = (b2) => b2 === "none" ? "" : b2.replace(/([A-Z])/g, " $1").toLowerCase();
+var makeBoundary = (edge, unit) => (
+  /** @type {InferredBoundary} */
+  `${edge}Of${(unit[0] || "").toUpperCase()}${unit.slice(1)}`
+);
 var plural = (n2, u4) => `${n2} ${u4}${n2 === 1 ? "" : "s"}`;
 function toDayNumber(token) {
   const n2 = toInt(token);
@@ -3236,40 +1711,33 @@ function fuzzyWordMatches(token, keys) {
   }
   return out.sort((a3, b2) => a3.distance - b2.distance || a3.index - b2.index);
 }
-function monthMatches(token) {
+function matchWordList(token, keys, aliases) {
   if (!token || !/^[a-z]+$/.test(token)) return [];
   const out = [];
-  for (let i4 = 0; i4 < 12; i4 += 1) {
-    const full = MONTH_KEYS[i4] || "";
-    const short = full.slice(0, 3);
-    if (full.startsWith(token) || short.startsWith(token)) {
-      out.push({ month: i4 + 1, part: token !== full && token !== short, pen: 0 });
+  for (let i4 = 0; i4 < keys.length; i4 += 1) {
+    const full = keys[i4] || "";
+    const al = aliases[i4] || [];
+    if (full.startsWith(token) || al.some((a3) => a3.startsWith(token))) {
+      out.push({ index: i4, part: full !== token && !al.includes(token), pen: 0 });
     }
   }
   if (out.length || token.length < 4) return out;
-  return fuzzyWordMatches(token, MONTH_KEYS).map((m3) => ({
-    month: m3.index + 1,
+  return fuzzyWordMatches(token, keys).map((m3) => ({
+    index: m3.index,
     part: true,
     pen: m3.distance + 1
   }));
 }
-function weekdayMatches(token) {
-  if (!token || !/^[a-z]+$/.test(token)) return [];
-  const out = [];
-  for (let i4 = 0; i4 < 7; i4 += 1) {
-    const full = WEEKDAY_KEYS[i4] || "";
-    const aliases = WEEKDAY_ALIASES[i4] || [];
-    if (full.startsWith(token) || aliases.some((a3) => a3.startsWith(token))) {
-      out.push({ weekday: i4, part: full !== token && !aliases.includes(token), pen: 0 });
-    }
-  }
-  if (out.length || token.length < 4) return out;
-  return fuzzyWordMatches(token, WEEKDAY_KEYS).map((m3) => ({
-    weekday: m3.index,
-    part: true,
-    pen: m3.distance + 1
-  }));
-}
+var monthMatches = (token) => matchWordList(token, MONTH_KEYS, MONTH_ALIASES).map((m3) => ({
+  month: m3.index + 1,
+  part: m3.part,
+  pen: m3.pen
+}));
+var weekdayMatches = (token) => matchWordList(token, WEEKDAY_KEYS, WEEKDAY_ALIASES).map((w3) => ({
+  weekday: w3.index,
+  part: w3.part,
+  pen: w3.pen
+}));
 function parseMeridiem(token) {
   const n2 = normalizeToken(token).replace(/\./g, "");
   return n2 === "a" || n2 === "am" ? "am" : n2 === "p" || n2 === "pm" ? "pm" : null;
@@ -3288,12 +1756,12 @@ function normalizeYear(year, refYear) {
   }
   return null;
 }
-function getPairMonthDay(first, second, order2) {
+function getPairMonthDay(first, second, order) {
   if (first < 1 || second < 1 || first > 31 || second > 31 || first > 12 && second > 12)
     return [];
   if (first > 12) return [{ month: second, day: first, ambig: false, pen: 0 }];
   if (second > 12) return [{ month: first, day: second, ambig: false, pen: 0 }];
-  return order2 === "DMY" ? [
+  return order === "DMY" ? [
     { month: second, day: first, ambig: true, pen: 0 },
     { month: first, day: second, ambig: true, pen: 1 }
   ] : [
@@ -3371,42 +1839,12 @@ function parseTimeCandidates(tokens, allowS, allowMs) {
   }
   return out;
 }
-function getCalendarDateInTimeZone(date, timezone) {
-  try {
-    const p3 = getZonedParts(date.getTime(), timezone);
-    if (p3.year && p3.month && p3.day) {
-      return {
-        year: p3.year,
-        month: p3.month,
-        day: p3.day,
-        weekday: new Date(Date.UTC(p3.year, p3.month - 1, p3.day)).getUTCDay()
-      };
-    }
-  } catch {
-  }
-  return {
-    year: date.getFullYear(),
-    month: date.getMonth() + 1,
-    day: date.getDate(),
-    weekday: date.getDay()
-  };
-}
-function shiftDate(date, delta) {
-  const s3 = new Date(
-    Date.UTC(date.year + (delta.years || 0), date.month - 1 + (delta.months || 0), 1)
-  );
-  s3.setUTCDate(
-    Math.min(date.day, daysInMonth(s3.getUTCFullYear(), s3.getUTCMonth() + 1)) + (delta.days || 0)
-  );
-  return { year: s3.getUTCFullYear(), month: s3.getUTCMonth() + 1, day: s3.getUTCDate() };
-}
 function getWeekdayDate(today, targetWeekday, dayFavor) {
   if (dayFavor === "past") {
     return shiftDate(today, { days: -((today.weekday - targetWeekday + 7) % 7) });
   }
   return shiftDate(today, { days: (targetWeekday - today.weekday + 7) % 7 || 7 });
 }
-var startOfIsoWeek = (date) => shiftDate(date, { days: -((date.weekday + 6) % 7) });
 function matchRelativeDayKeyword(token) {
   if (!token) return null;
   if (Object.hasOwn(RELATIVE_DAY_SHORTHANDS, token)) {
@@ -3468,59 +1906,34 @@ function normalizeDurationUnit(unit) {
   if (/^(y|yrs?|years?)$/.test(unit)) return "year";
   return null;
 }
+function parseSingularPeriodUnit(tok) {
+  if (tok.length < 2 || tok.endsWith("s")) return null;
+  const u4 = normalizeDurationUnit(tok);
+  return u4 && u4 !== "day" ? u4 : null;
+}
 function parseDurationDelta(amount, unit, sign) {
   if (Number.isNaN(amount) || amount < 0) return null;
   const u4 = normalizeDurationUnit(unit);
   return u4 === "day" ? { days: sign * amount } : u4 === "week" ? { days: sign * amount * 7 } : u4 === "month" ? { months: sign * amount } : u4 === "year" ? { years: sign * amount } : null;
 }
 var resolveYears = (hasPassed, todayYear, dayFavor) => !hasPassed ? [todayYear] : dayFavor === "future" ? [todayYear + 1, todayYear] : [todayYear, todayYear + 1];
-function getPeriodRange(unit, offset2, today) {
-  if (unit === "week" || unit === "weekend") {
-    const base = shiftDate(startOfIsoWeek(today), {
-      days: offset2 * 7 + (unit === "weekend" ? 5 : 0)
-    });
-    return [base, shiftDate(base, { days: unit === "weekend" ? 1 : 6 })];
+function getPeriodRange(unit, offset, today) {
+  if (unit === "week") {
+    const base = shiftDate(startOfWeek(today, 1), { days: offset * 7 });
+    return [base, shiftDate(base, { days: 6 })];
   }
   if (unit === "month") {
-    const t3 = shiftDate({ year: today.year, month: today.month, day: 1 }, { months: offset2 });
+    const t3 = shiftDate({ year: today.year, month: today.month, day: 1 }, { months: offset });
     return [
       { year: t3.year, month: t3.month, day: 1 },
       { year: t3.year, month: t3.month, day: daysInMonth(t3.year, t3.month) }
     ];
   }
-  const y3 = today.year + offset2;
+  const y3 = today.year + offset;
   return [
     { year: y3, month: 1, day: 1 },
     { year: y3, month: 12, day: 31 }
   ];
-}
-function parseQuarterRange(str, refYear) {
-  const m3 = str.match(/^(?:q([1-4])(?:\s+(\d{2,4}))?|(\d{4})\s+q([1-4]))$/);
-  if (!m3) return null;
-  const q4 = Number(m3[1] || m3[4]);
-  const rawY = m3[2] || m3[3];
-  const year = rawY ? normalizeYear(Number(rawY), refYear) : refYear;
-  if (year === null) return null;
-  const sm = (q4 - 1) * 3 + 1;
-  const em = sm + 2;
-  return [
-    { year, month: sm, day: 1 },
-    { year, month: em, day: daysInMonth(year, em) }
-  ];
-}
-function parseMonthTarget(str, today, dayFavor, allowShortYear) {
-  const m3 = str.match(
-    allowShortYear ? /^(?:([a-z]{3,})(?:\s+(\d{2,4}))?|(\d{4})\s+([a-z]{3,}))$/ : /^(?:([a-z]{3,})(?:\s+(\d{4}))?|(\d{4})\s+([a-z]{3,}))$/
-  );
-  if (!m3) return null;
-  const exact = monthMatches(m3[1] || m3[4] || "").filter((x3) => !x3.part);
-  if (exact.length !== 1 || !exact[0]) return null;
-  const month = exact[0].month;
-  const rawY = m3[2] || m3[3] || "";
-  const explicitYear = rawY ? normalizeYear(Number(rawY), today.year) : null;
-  if (rawY && explicitYear === null) return null;
-  const years = explicitYear !== null ? [explicitYear] : resolveYears(month < today.month, today.year, dayFavor);
-  return { month, exY: explicitYear !== null, years };
 }
 function makeParsedDate(date, used, overrides = {}) {
   return {
@@ -3540,13 +1953,13 @@ function makeParsedDate(date, used, overrides = {}) {
   };
 }
 function parsePeriodBoundaryCandidates(joined, allIndices, today, dayFavor) {
-  const build = (edge2, unit, offset2) => {
-    const r3 = getPeriodRange(unit, offset2, today);
-    const boundary = (
-      /** @type {InferredBoundary} */
-      `${edge2}Of${(unit[0] || "").toUpperCase()}${unit.slice(1)}`
-    );
-    return [makeParsedDate(r3[edge2 === "end" ? 1 : 0], allIndices, { boundary })];
+  const build = (edge2, unit, offset) => {
+    const r3 = getPeriodRange(unit, offset, today);
+    return [
+      makeParsedDate(r3[edge2 === "end" ? 1 : 0], allIndices, {
+        boundary: makeBoundary(edge2, unit)
+      })
+    ];
   };
   const sh = joined.match(/^([se])o([wmy])$/);
   if (sh?.[1] && sh[2]) {
@@ -3557,13 +1970,12 @@ function parsePeriodBoundaryCandidates(joined, allIndices, today, dayFavor) {
   if (!bm?.[1] || !bm[2]) return [];
   const edge = bm[1] === "end" ? "end" : "start";
   const target = bm[2].trim();
-  const rm = target.match(
-    /^(?:(this|current|last|past|previous|prev|next|coming|upcoming|following)\s+)?(week|wk|month|mo|year|yr)$/
-  );
-  if (rm?.[2]) {
-    const offset2 = getDirectionOffset(rm[1] || "this") ?? 0;
-    const unit = rm[2].startsWith("w") ? "week" : rm[2].startsWith("m") ? "month" : "year";
-    return build(edge, unit, offset2);
+  const parts = target.split(" ");
+  if (parts.length <= 2) {
+    const uTok = parts[parts.length - 1] || "";
+    const unit = parseSingularPeriodUnit(uTok);
+    const dir = parts.length === 1 ? 0 : getDirectionOffset(parts[0] || "");
+    if (unit && dir !== null) return build(edge, unit, dir);
   }
   if (/^\d{4}$/.test(target)) {
     const y3 = Number(target);
@@ -3571,31 +1983,42 @@ function parsePeriodBoundaryCandidates(joined, allIndices, today, dayFavor) {
       makeParsedDate(
         edge === "end" ? { year: y3, month: 12, day: 31 } : { year: y3, month: 1, day: 1 },
         allIndices,
-        { boundary: edge === "end" ? "endOfYear" : "startOfYear" }
+        { boundary: makeBoundary(edge, "year") }
       )
     ];
   }
-  const qRange = parseQuarterRange(target, today.year);
-  if (qRange) {
-    return [
-      makeParsedDate(qRange[edge === "end" ? 1 : 0], allIndices, {
-        boundary: edge === "end" ? "endOfMonth" : "startOfMonth"
-      })
-    ];
+  const qm = target.match(/^(?:q([1-4])(?:\s+(\d{2,4}))?|(\d{4})\s+q([1-4]))$/);
+  if (qm) {
+    const q4 = Number(qm[1] || qm[4]);
+    const rawY = qm[2] || qm[3];
+    const year = rawY ? normalizeYear(Number(rawY), today.year) : today.year;
+    if (year !== null) {
+      const m3 = (q4 - 1) * 3 + (edge === "end" ? 3 : 1);
+      return [
+        makeParsedDate(
+          { year, month: m3, day: edge === "end" ? daysInMonth(year, m3) : 1 },
+          allIndices,
+          { boundary: makeBoundary(edge, "month") }
+        )
+      ];
+    }
   }
-  const mt = parseMonthTarget(target, today, dayFavor, true);
-  if (mt) {
-    return mt.years.map(
-      (year, idx) => makeParsedDate(
-        { year, month: mt.month, day: edge === "end" ? daysInMonth(year, mt.month) : 1 },
-        allIndices,
-        {
-          exY: mt.exY,
-          pen: idx * 2,
-          boundary: edge === "end" ? "endOfMonth" : "startOfMonth"
-        }
-      )
-    );
+  const mm = target.match(/^(?:([a-z]{3,})(?:\s+(\d{2,4}))?|(\d{4})\s+([a-z]{3,}))$/);
+  if (mm) {
+    const exact = monthMatches(mm[1] || mm[4] || "").filter((x3) => !x3.part);
+    const rawY = mm[2] || mm[3] || "";
+    const explicitYear = rawY ? normalizeYear(Number(rawY), today.year) : null;
+    if (exact.length === 1 && exact[0] && (!rawY || explicitYear !== null)) {
+      const month = exact[0].month;
+      const years = explicitYear !== null ? [explicitYear] : resolveYears(month < today.month, today.year, dayFavor);
+      return years.map(
+        (year, idx) => makeParsedDate(
+          { year, month, day: edge === "end" ? daysInMonth(year, month) : 1 },
+          allIndices,
+          { exY: explicitYear !== null, pen: idx * 2, boundary: makeBoundary(edge, "month") }
+        )
+      );
+    }
   }
   return [];
 }
@@ -3630,7 +2053,7 @@ function parseRelativeDateCandidates(tokens, consumed, today, dayFavor) {
     const [mod, target] = rem;
     const dir = matchWeekdayDirection(mod.token);
     if (dir) {
-      const pu = /^(week|wk)$/.test(target.token) ? "week" : /^(month|mo)$/.test(target.token) ? "month" : /^(year|yr)$/.test(target.token) ? "year" : null;
+      const pu = parseSingularPeriodUnit(target.token);
       if (pu) {
         const sign = dir === "future" ? 1 : -1;
         const startOfPeriod = getPeriodRange(pu, dir === "this" ? 0 : sign, today)[0];
@@ -3701,7 +2124,7 @@ function parseRelativeDateCandidates(tokens, consumed, today, dayFavor) {
   const delta = parseDurationDelta(amount, om[2] || om[4] || "", pastMatch ? -1 : 1);
   return delta ? [makeParsedDate(shiftDate(today, delta), allIndices)] : [];
 }
-function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavor, diag) {
+function parseDateCandidates(tokens, consumed, today, order, timeFavor, dayFavor, diag) {
   const rel = parseRelativeDateCandidates(tokens, consumed, today, dayFavor);
   if (rel.length) return rel;
   const out = [];
@@ -3719,12 +2142,29 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
       (y3, i4) => push(y3, month, day, used, { exY: false, ambig, pen: basePen + i4 * 1.5, part })
     );
   };
+  const pushPair = (a3, b2, year, used) => {
+    for (const p3 of getPairMonthDay(a3, b2, order)) {
+      if (year !== null) push(year, p3.month, p3.day, used, { ambig: p3.ambig, pen: p3.pen });
+      else pushYearless(p3.month, p3.day, used, p3.ambig, p3.pen, false);
+    }
+  };
   const separated = [];
-  const namedSep = [];
   const monthToks = [];
   const numToks = [];
   const dayToks = [];
   const weekdayToks = [];
+  let hadNamedSep = false;
+  const classify = (tok, pos, orig) => {
+    const months = monthMatches(tok);
+    if (months.length) monthToks.push({ pos, orig, len: tok.length, months });
+    const weekdays = weekdayMatches(tok);
+    if (weekdays.length) weekdayToks.push({ orig, weekdays });
+    if (months.length || weekdays.length) return;
+    const day = toDayNumber(tok);
+    if (day !== null) dayToks.push({ pos, orig, value: day });
+    const num = toInt(tok);
+    if (num !== null) numToks.push({ pos, orig, value: num, len: tok.length });
+  };
   for (let i4 = 0; i4 < tokens.length; i4 += 1) {
     if (consumed.has(i4)) continue;
     const token = normalizeToken(tokens[i4] || "");
@@ -3732,7 +2172,7 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
     const sm = token.match(/^(\d{1,4})[/.-](\d{1,2})(?:[/.-](\d{1,4}))?$/);
     if (sm) {
       separated.push({
-        index: i4,
+        orig: i4,
         a: Number(sm[1]),
         b: Number(sm[2]),
         c: sm[3] ? Number(sm[3]) : null
@@ -3743,37 +2183,21 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
     if (nm) {
       const parts = [nm[1] || "", nm[2] || "", ...nm[3] ? [nm[3]] : []];
       const mIdx = parts.findIndex((p3) => /^[a-z]+$/.test(p3) && monthMatches(p3).length);
-      if (mIdx !== -1) {
-        namedSep.push({
-          index: i4,
-          other: parts.filter((_3, idx) => idx !== mIdx),
-          months: monthMatches(parts[mIdx] || "")
-        });
+      if (mIdx !== -1 && parts.every((p3, idx) => idx === mIdx || toInt(p3) !== null || toDayNumber(p3) !== null)) {
+        hadNamedSep = true;
+        parts.forEach((p3, sub) => classify(p3, i4 * 4 + sub, i4));
         continue;
       }
     }
-    const months = monthMatches(token);
-    if (months.length) monthToks.push({ index: i4, len: token.length, months });
-    const weekdays = weekdayMatches(token);
-    if (weekdays.length) weekdayToks.push({ index: i4, weekdays });
-    if (months.length || weekdays.length) continue;
-    const day = toDayNumber(token);
-    if (day !== null) dayToks.push({ index: i4, value: day });
-    const num = toInt(token);
-    if (num !== null) numToks.push({ index: i4, value: num, len: token.length });
+    classify(token, i4 * 4, i4);
   }
-  for (const { a: a3, b: b2, c: c3, index } of separated) {
-    const used = /* @__PURE__ */ new Set([index]);
+  for (const { a: a3, b: b2, c: c3, orig } of separated) {
+    const used = /* @__PURE__ */ new Set([orig]);
     if (c3 !== null) {
-      if (a3 >= 1e3 && a3 <= 9999) {
-        push(a3, b2, c3, used);
-      } else {
+      if (a3 >= 1e3 && a3 <= 9999) push(a3, b2, c3, used);
+      else {
         const ny = normalizeYear(c3, today.year);
-        if (ny !== null) {
-          for (const p3 of getPairMonthDay(a3, b2, order2)) {
-            push(ny, p3.month, p3.day, used, { ambig: p3.ambig, pen: p3.pen });
-          }
-        }
+        if (ny !== null) pushPair(a3, b2, ny, used);
       }
     } else if (a3 >= 1e3 && a3 <= 9999 && b2 >= 1 && b2 <= 12) {
       const isEnd = timeFavor === "end";
@@ -3782,49 +2206,13 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
         boundary: isEnd ? "endOfMonth" : "startOfMonth"
       });
     } else {
-      for (const p3 of getPairMonthDay(a3, b2, order2)) {
-        pushYearless(p3.month, p3.day, used, p3.ambig, p3.pen, false);
-      }
+      pushPair(a3, b2, null, used);
     }
   }
-  for (const { other, months, index } of namedSep) {
-    const entries = other.map((raw) => ({ raw, num: toInt(raw), day: toDayNumber(raw) }));
-    if (entries.some((e3) => e3.num === null && e3.day === null)) continue;
-    const used = /* @__PURE__ */ new Set([index]);
-    if (entries.length === 1 && entries[0]) {
-      const e3 = entries[0];
-      if (e3.day !== null && e3.raw.length <= 4 && (e3.num === null || e3.num <= 31)) {
-        for (const m3 of months) pushYearless(m3.month, e3.day, used, false, m3.pen, m3.part);
-      } else if (diag && e3.num !== null && (e3.num === 0 || e3.num >= 32 && e3.num < 1e3)) {
-        diag.bad = true;
-      }
-    } else if (entries.length === 2 && entries[0] && entries[1]) {
-      const [e1, e22] = entries;
-      const interps = [];
-      const addInterp = (dE, yE, pen) => {
-        if (dE.day === null || yE.num === null || yE.raw.length !== 4 && yE.raw.length !== 2) {
-          return;
-        }
-        const ny = normalizeYear(yE.num, today.year);
-        if (ny !== null) interps.push({ day: dE.day, year: ny, pen });
-      };
-      if (e1.raw.length === 4 && e1.num !== null && e1.num >= 1e3) addInterp(e22, e1, 0);
-      else if (e22.raw.length === 4 && e22.num !== null && e22.num >= 1e3) addInterp(e1, e22, 0);
-      else {
-        addInterp(e1, e22, order2 === "YMD" ? 1 : 0);
-        addInterp(e22, e1, order2 === "YMD" ? 0 : 1);
-      }
-      if (!interps.length && diag) diag.bad = true;
-      for (const m3 of months) {
-        for (const it of interps) {
-          push(it.year, m3.month, it.day, used, { pen: m3.pen + it.pen, part: m3.part });
-        }
-      }
-    }
-  }
-  const yearNums = numToks.filter((t3) => t3.value >= 1e3 && t3.value <= 9999).map((t3) => ({ index: t3.index, value: t3.value, isShort: false }));
+  const yearNums = numToks.filter((t3) => t3.value >= 1e3 && t3.value <= 9999).map((t3) => ({ pos: t3.pos, orig: t3.orig, value: t3.value, isShort: false }));
   const shortYears = numToks.filter((t3) => t3.len === 2 && t3.value >= 0 && t3.value <= 99).map((t3) => ({
-    index: t3.index,
+    pos: t3.pos,
+    orig: t3.orig,
     value: normalizeYear(t3.value, today.year) ?? 2e3 + t3.value,
     isShort: true
   }));
@@ -3833,17 +2221,17 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
     for (const mt of monthToks) {
       for (const m3 of mt.months) {
         for (const dt of dayToks) {
-          const years = allYears.filter((t3) => t3.index !== dt.index);
+          const years = allYears.filter((t3) => t3.pos !== dt.pos);
           if (years.length) {
             for (const yt of years) {
-              const posPen = !yt.isShort ? 0 : mt.index < yt.index && yt.index < dt.index ? 2 : yt.index < dt.index ? order2 === "YMD" ? 0 : 1 : order2 === "YMD" ? 1 : 0;
-              push(yt.value, m3.month, dt.value, /* @__PURE__ */ new Set([mt.index, dt.index, yt.index]), {
+              const posPen = !yt.isShort ? 0 : mt.pos < yt.pos && yt.pos < dt.pos ? 2 : yt.pos < dt.pos ? order === "YMD" ? 0 : 1 : order === "YMD" ? 1 : 0;
+              push(yt.value, m3.month, dt.value, /* @__PURE__ */ new Set([mt.orig, dt.orig, yt.orig]), {
                 pen: m3.pen + posPen,
                 part: m3.part
               });
             }
           } else {
-            pushYearless(m3.month, dt.value, /* @__PURE__ */ new Set([mt.index, dt.index]), false, m3.pen, m3.part);
+            pushYearless(m3.month, dt.value, /* @__PURE__ */ new Set([mt.orig, dt.orig]), false, m3.pen, m3.part);
           }
         }
       }
@@ -3852,7 +2240,7 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
     const hasOutDay = numToks.some((t3) => t3.value >= 32 && t3.value < 1e3);
     if (numToks.some((t3) => t3.value === 0) || yearNums.length > 0 && hasOutDay) {
       if (diag) diag.bad = true;
-    } else if (!separated.length && !namedSep.length && !hasOutDay && numToks.length === yearNums.length) {
+    } else if (!separated.length && !hasOutDay && numToks.length === yearNums.length) {
       for (const mt of monthToks) {
         if (mt.len < 3) continue;
         for (const m3 of mt.months) {
@@ -3860,22 +2248,22 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
           const entries = yearNums.length ? yearNums.map((y3) => ({
             year: y3.value,
             exY: true,
-            yIdx: (
+            yOrig: (
               /** @type {number | null} */
-              y3.index
+              y3.orig
             ),
             pen: 0
           })) : resolveYears(m3.month < today.month, today.year, dayFavor).map((year, idx) => ({
             year,
             exY: false,
-            yIdx: (
+            yOrig: (
               /** @type {number | null} */
               null
             ),
             pen: idx * 2
           }));
           for (const e3 of entries) {
-            const used = /* @__PURE__ */ new Set([mt.index, ...e3.yIdx !== null ? [e3.yIdx] : []]);
+            const used = /* @__PURE__ */ new Set([mt.orig, ...e3.yOrig !== null ? [e3.yOrig] : []]);
             const endDay = daysInMonth(e3.year, m3.month);
             const bounds = timeFavor === "end" ? [
               [endDay, "endOfMonth"],
@@ -3897,10 +2285,10 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
       }
     }
   }
-  if (!monthToks.length && !separated.length && !namedSep.length) {
+  if (!monthToks.length && !separated.length) {
     if (yearNums.length === 1 && yearNums[0] && !dayToks.length && numToks.length === 1) {
       const isEnd = timeFavor === "end";
-      push(yearNums[0].value, isEnd ? 12 : 1, isEnd ? 31 : 1, /* @__PURE__ */ new Set([yearNums[0].index]), {
+      push(yearNums[0].value, isEnd ? 12 : 1, isEnd ? 31 : 1, /* @__PURE__ */ new Set([yearNums[0].orig]), {
         exM: false,
         exD: false,
         boundary: isEnd ? "endOfYear" : "startOfYear"
@@ -3909,17 +2297,13 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
     const nonYear = numToks.filter((t3) => t3.value < 1e3);
     if (nonYear.length >= 2 && nonYear[0] && nonYear[1]) {
       const [first, second] = nonYear;
-      const fy = yearNums[0] || (nonYear.length >= 3 ? shortYears.find((t3) => t3.index !== first.index && t3.index !== second.index) || null : null);
-      for (const p3 of getPairMonthDay(first.value, second.value, order2)) {
-        if (fy) {
-          push(fy.value, p3.month, p3.day, /* @__PURE__ */ new Set([first.index, second.index, fy.index]), {
-            ambig: p3.ambig,
-            pen: p3.pen
-          });
-        } else {
-          pushYearless(p3.month, p3.day, /* @__PURE__ */ new Set([first.index, second.index]), p3.ambig, p3.pen, false);
-        }
-      }
+      const fy = yearNums[0] || (nonYear.length >= 3 ? shortYears.find((t3) => t3.pos !== first.pos && t3.pos !== second.pos) || null : null);
+      pushPair(
+        first.value,
+        second.value,
+        fy ? fy.value : null,
+        /* @__PURE__ */ new Set([first.orig, second.orig, ...fy ? [fy.orig] : []])
+      );
     }
     if (dayToks[0]) {
       const fd = dayToks[0];
@@ -3928,19 +2312,19 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
         fy ? fy.value : today.year,
         today.month,
         fd.value,
-        /* @__PURE__ */ new Set([fd.index, ...fy ? [fy.index] : []]),
+        /* @__PURE__ */ new Set([fd.orig, ...fy ? [fy.orig] : []]),
         { exY: Boolean(fy), exM: false }
       );
     }
   }
-  if (!separated.length && !namedSep.length && !numToks.length && !dayToks.length && weekdayToks.length) {
+  if (!separated.length && !hadNamedSep && !numToks.length && !dayToks.length && weekdayToks.length) {
     for (const wt of weekdayToks) {
       for (const w3 of wt.weekdays) {
         const past = getWeekdayDate(today, w3.weekday, "past");
         const up = getWeekdayDate(today, w3.weekday, "future");
         const cands = w3.weekday === today.weekday ? dayFavor === "future" ? [up, today, shiftDate(today, { days: -7 })] : [shiftDate(today, { days: -7 }), today, up] : dayFavor === "future" ? [up, past] : [past, up];
         cands.forEach(
-          (c3, idx) => push(c3.year, c3.month, c3.day, /* @__PURE__ */ new Set([wt.index]), {
+          (c3, idx) => push(c3.year, c3.month, c3.day, /* @__PURE__ */ new Set([wt.orig]), {
             exY: false,
             exM: false,
             exD: false,
@@ -3952,20 +2336,20 @@ function parseDateCandidates(tokens, consumed, today, order2, timeFavor, dayFavo
       }
     }
   }
-  if (diag && (separated.length || namedSep.length) && !out.length) diag.bad = true;
+  if (diag && (separated.length || hadNamedSep) && !out.length) diag.bad = true;
   return out;
 }
 function scoreCandidate(c3, exTime, assumed, ignored, mode) {
   return 100 + (c3.exY ? 9 : -9) + (c3.exM ? 8 : -8) + (c3.exD ? 8 : -8) + (exTime ? 12 : mode === "datetime" ? -4 : 0) - (c3.ambig ? 3 : 0) - c3.pen * 2 - (c3.part ? 2 : 0) - (assumed ? 2 : 0) - (c3.boundary !== "none" ? 2 : 0) - ignored * 2;
 }
-function toTimeLabel(h3, min2, s3, ms, incS, incMs) {
+function toTimeLabel(h3, min, s3, ms, incS, incMs) {
   const sec = incMs ? `:${pad(s3)}.${pad(ms, 3)}` : incS ? `:${pad(s3)}` : "";
-  return `${h3 % 12 || 12}:${pad(min2)}${sec} ${h3 >= 12 ? "PM" : "AM"}`;
+  return `${h3 % 12 || 12}:${pad(min)}${sec} ${h3 >= 12 ? "PM" : "AM"}`;
 }
 var toDateLabel = (y3, m3, d3) => `${MONTH_SHORT[m3 - 1] || MONTH_SHORT[0]} ${d3}, ${y3}`;
-var formatDateTimeLabel = (y3, m3, d3, h3, min2, s3, ms, tz, allowS, allowMs, dateLbl) => `${dateLbl || toDateLabel(y3, m3, d3)} - ${toTimeLabel(
+var formatDateTimeLabel = (y3, m3, d3, h3, min, s3, ms, tz, allowS, allowMs) => `${toDateLabel(y3, m3, d3)} - ${toTimeLabel(
   h3,
-  min2,
+  min,
   s3,
   ms,
   (allowS || allowMs) && (s3 !== 0 || ms !== 0),
@@ -4010,10 +2394,9 @@ function toComparableValue(value, mode) {
   const t3 = Date.parse(value);
   return Number.isNaN(t3) ? null : t3;
 }
-var suggestionComparableValue = (s3) => s3.mode === "date" ? Date.UTC(s3.year, s3.month - 1, s3.day) : Date.parse(s3.value);
-function isWithinBounds(s3, min2, max2) {
-  const v3 = suggestionComparableValue(s3);
-  return !Number.isNaN(v3) && (min2 === null || v3 >= min2) && (max2 === null || v3 <= max2);
+function isWithinBounds(s3, min, max) {
+  const v3 = s3.mode === "date" ? Date.UTC(s3.year, s3.month - 1, s3.day) : Date.parse(s3.value);
+  return !Number.isNaN(v3) && (min === null || v3 >= min) && (max === null || v3 <= max);
 }
 function formatRelativeHint(year, month, day, valueIso, inferredTime, today, now, mode) {
   const diffDays = Math.round(
@@ -4038,29 +2421,6 @@ function formatRelativeHint(year, month, day, valueIso, inferredTime, today, now
     return rel(diffDays, plural(Math.max(1, Math.min(11, Math.round(abs / 30.4375))), "month"));
   return rel(diffDays, plural(Math.max(1, Math.round(abs / 365.25)), "year"));
 }
-function formatRangeDurationHint(start2, end2, mode, swapped = false) {
-  let base = "";
-  if (mode === "datetime" && !start2.inferredTime && !end2.inferredTime) {
-    const sm = Date.parse(start2.value);
-    const em = Date.parse(end2.value);
-    if (!Number.isNaN(sm) && !Number.isNaN(em) && em >= sm) {
-      const mins = Math.round((em - sm) / 6e4);
-      if (mins < 2880) {
-        base = mins < 60 ? `${mins} min` : mins % 60 === 0 ? plural(mins / 60, "hour") : `${Math.floor(mins / 60)}h ${mins % 60}m`;
-      }
-    }
-  }
-  if (!base) {
-    const days = Math.max(
-      1,
-      Math.round(
-        (Date.UTC(end2.year, end2.month - 1, end2.day) - Date.UTC(start2.year, start2.month - 1, start2.day)) / 864e5
-      ) + 1
-    );
-    base = days <= 31 ? plural(days, "day") : days < 365 ? `~${plural(Math.max(1, Math.round(days / 30.4375)), "month")}` : `~${plural(Math.max(1, Math.round(days / 365.25)), "year")}`;
-  }
-  return swapped ? `${base} (swapped)` : base;
-}
 function makeSuggestion(f4, today, now) {
   return {
     inferredBoundary: "none",
@@ -4072,48 +2432,67 @@ function makeSuggestion(f4, today, now) {
     hint: f4.hint ?? formatRelativeHint(f4.year, f4.month, f4.day, f4.value, f4.inferredTime, today, now, f4.mode)
   };
 }
-function buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate, now) {
-  const { year, month, day } = getCalendarDateInTimeZone(defaultDate, timezone);
-  const today = getCalendarDateInTimeZone(now, timezone);
-  const common = {
-    score: -1e3,
+function buildBoundarySuggestion(dc, opts, today, { boundary, score, inferredTime, srcTz }) {
+  const { mode, timezone, now, allowS, allowMs } = opts;
+  const base = {
     timezone,
     mode,
-    inferredYear: true,
-    inferredMonth: true,
-    inferredDay: true,
-    inferredTime: true
+    score,
+    inferredYear: !dc.exY,
+    inferredMonth: !dc.exM,
+    inferredDay: !dc.exD,
+    inferredBoundary: boundary,
+    inferredTime
   };
   if (mode === "date") {
+    const value = formatISODate(dc);
+    const rel = formatRelativeHint(dc.year, dc.month, dc.day, value, true, today, now, mode);
+    const pref = boundaryLabel(boundary);
     return makeSuggestion(
       {
-        ...common,
-        label: toDateLabel(year, month, day),
-        value: formatISODate({ year, month, day }),
-        year,
-        month,
-        day
+        ...base,
+        label: toParsedDateLabel(dc, today),
+        hint: pref ? `${pref} \xB7 ${rel}` : rel,
+        value,
+        year: dc.year,
+        month: dc.month,
+        day: dc.day
       },
       today,
       now
     );
   }
-  const isEnd = timeFavor === "end";
-  const [hour, minute, second, millisecond] = isEnd ? [23, 59, 59, 999] : [0, 0, 0, 0];
-  const inferredBoundary = isEnd ? "endOfDay" : "startOfDay";
+  const [hour, minute, second, millisecond] = boundary.startsWith("end") ? [23, 59, 59, 999] : [0, 0, 0, 0];
   const res = resolveZonedDateTime(
-    { year, month, day, hour, minute, second },
+    { year: dc.year, month: dc.month, day: dc.day, hour, minute, second },
     millisecond,
-    timezone,
+    srcTz,
     true
+  );
+  if (!res.iso) return null;
+  const { parts: p3, conv } = projectToTimeZone(
+    res.iso,
+    srcTz,
+    timezone,
+    res.parts || { year: dc.year, month: dc.month, day: dc.day, hour, minute, second, millisecond }
   );
   return makeSuggestion(
     {
-      ...common,
-      label: `${toDateLabel(year, month, day)} - ${boundaryLabel(inferredBoundary)} (${timezone})`,
-      value: res.iso || "",
-      inferredBoundary,
-      ...res.parts || { year, month, day, hour, minute, second, millisecond }
+      ...base,
+      label: conv ? formatDateTimeLabel(
+        p3.year,
+        p3.month,
+        p3.day,
+        p3.hour,
+        p3.minute,
+        p3.second,
+        p3.millisecond,
+        timezone,
+        allowS,
+        allowMs
+      ) : `${toParsedDateLabel(dc, today)} - ${boundaryLabel(boundary)} (${timezone})`,
+      value: res.iso,
+      ...p3
     },
     today,
     now
@@ -4129,7 +2508,7 @@ function resolveParserOptions(options = {}) {
     now,
     defaultDate: options.defaultDate || now,
     includeDefault: options.includeDefaultOption !== false,
-    timezone: options.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    timezone: resolveTimezone(options.timezone),
     order: resolveDateOrder(options.dateOrder || "DMY", options.locale),
     allowS: Boolean(options.allowSeconds),
     allowMs: Boolean(options.allowMilliseconds),
@@ -4174,8 +2553,7 @@ function extractExplicitDisplayHints(tokens, defaultTz) {
     if (normalizeToken(tokens[i4 + 1] || "") !== "of" || t3 !== "start" && t3 !== "end" || !/^(day|week|month|year)$/.test(third) || third !== "day" && !(i4 > 0 && tokens[i4 - 1] === "-")) {
       continue;
     }
-    explicitBoundary = /** @type {InferredBoundary} */
-    `${t3}Of${(third[0] || "").toUpperCase()}${third.slice(1)}`;
+    explicitBoundary = makeBoundary(t3, third);
     consumed.add(i4);
     consumed.add(i4 + 1);
     consumed.add(i4 + 2);
@@ -4205,7 +2583,7 @@ function parseISODateTimeSuggestion(input, opts) {
   const offsetRaw = m3[8] || null;
   if (!isValidDate(year, month, day)) return { suggestion: null, detail: "invalid_date" };
   if (hour > 23 || minute > 59 || second > 59) return { suggestion: null, detail: null };
-  const { mode, timezone, allowS, allowMs, min: min2, max: max2 } = opts;
+  const { mode, timezone, allowS, allowMs, min, max } = opts;
   let target = { year, month, day, hour, minute, second, millisecond };
   let isoValue = "";
   if (offsetRaw) {
@@ -4230,46 +2608,41 @@ function parseISODateTimeSuggestion(input, opts) {
   }
   const today = getCalendarDateInTimeZone(opts.now, timezone);
   const suggestion = makeSuggestion(
-    mode === "date" ? {
-      label: toDateLabel(target.year, target.month, target.day),
-      value: formatISODate(target),
+    {
       score: 140,
       timezone,
       mode,
       inferredYear: false,
       inferredMonth: false,
       inferredDay: false,
-      inferredTime: true,
-      year: target.year,
-      month: target.month,
-      day: target.day
-    } : {
-      label: formatDateTimeLabel(
-        target.year,
-        target.month,
-        target.day,
-        target.hour,
-        target.minute,
-        target.second,
-        target.millisecond,
-        timezone,
-        allowS,
-        allowMs
-      ),
-      value: isoValue,
-      score: 140,
-      timezone,
-      mode,
-      inferredYear: false,
-      inferredMonth: false,
-      inferredDay: false,
-      inferredTime: false,
-      ...target
+      inferredTime: mode === "date",
+      ...mode === "date" ? {
+        label: toDateLabel(target.year, target.month, target.day),
+        value: formatISODate(target),
+        year: target.year,
+        month: target.month,
+        day: target.day
+      } : {
+        label: formatDateTimeLabel(
+          target.year,
+          target.month,
+          target.day,
+          target.hour,
+          target.minute,
+          target.second,
+          target.millisecond,
+          timezone,
+          allowS,
+          allowMs
+        ),
+        value: isoValue,
+        ...target
+      }
     },
     today,
     opts.now
   );
-  const ok = !(min2 !== null && max2 !== null && min2 > max2) && isWithinBounds(suggestion, min2, max2);
+  const ok = !(min !== null && max !== null && min > max) && isWithinBounds(suggestion, min, max);
   return { suggestion: ok ? suggestion : null, detail: ok ? null : "out_of_bounds" };
 }
 function parsePointInput(input, opts) {
@@ -4282,20 +2655,31 @@ function parsePointInput(input, opts) {
     defaultDate,
     includeDefault,
     timezone,
-    order: order2,
+    order,
     allowS,
     allowMs,
-    min: min2,
-    max: max2,
+    min,
+    max,
     maxOpts
   } = opts;
-  const inverted = min2 !== null && max2 !== null && min2 > max2;
+  const inverted = min !== null && max !== null && min > max;
+  const today = getCalendarDateInTimeZone(now, timezone);
   if (!normalized) {
     if (!includeDefault || inverted)
       return { suggestions: [], invalidDetail: null, invalidTimezone: null };
-    const def = buildDefaultSuggestion(mode, timeFavor, timezone, defaultDate, now);
+    const defDc = makeParsedDate(getCalendarDateInTimeZone(defaultDate, timezone), /* @__PURE__ */ new Set(), {
+      exY: false,
+      exM: false,
+      exD: false
+    });
+    const def = buildBoundarySuggestion(defDc, opts, today, {
+      boundary: mode === "date" ? "none" : timeFavor === "end" ? "endOfDay" : "startOfDay",
+      score: -1e3,
+      inferredTime: true,
+      srcTz: timezone
+    });
     return {
-      suggestions: isWithinBounds(def, min2, max2) ? [def] : [],
+      suggestions: def && isWithinBounds(def, min, max) ? [def] : [],
       invalidDetail: null,
       invalidTimezone: null
     };
@@ -4318,9 +2702,8 @@ function parsePointInput(input, opts) {
   const timeCands = parseTimeCandidates(tokens, allowS, allowMs);
   const consumed = new Set(hintIndices);
   for (const t3 of timeCands) addTimeIndices(tokens, t3.used, consumed);
-  const today = getCalendarDateInTimeZone(now, timezone);
   const diag = { bad: false };
-  let dateCands = parseDateCandidates(tokens, consumed, today, order2, effFavor, dayFavor, diag);
+  let dateCands = parseDateCandidates(tokens, consumed, today, order, effFavor, dayFavor, diag);
   if (!dateCands.length && mode === "datetime" && (timeCands.length || explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay")) {
     dateCands = [makeParsedDate(today, /* @__PURE__ */ new Set(), { exY: false, exM: false, exD: false })];
   }
@@ -4336,46 +2719,8 @@ function parsePointInput(input, opts) {
   let sawDstGap = false;
   for (const dc of dateCands) {
     const baseUsed = /* @__PURE__ */ new Set([...dc.used, ...hintIndices]);
-    const inferredFlags = {
-      timezone,
-      mode,
-      inferredYear: !dc.exY,
-      inferredMonth: !dc.exM,
-      inferredDay: !dc.exD
-    };
-    if (mode === "date") {
-      const value = formatISODate(dc);
-      if (seen.has(value)) continue;
-      seen.add(value);
-      const rel = formatRelativeHint(dc.year, dc.month, dc.day, value, true, today, now, mode);
-      const pref = boundaryLabel(dc.boundary);
-      suggestions.push(
-        makeSuggestion(
-          {
-            ...inferredFlags,
-            label: toParsedDateLabel(dc, today),
-            hint: pref ? `${pref} \xB7 ${rel}` : rel,
-            value,
-            score: scoreCandidate(
-              dc,
-              false,
-              false,
-              Math.max(0, tokens.length - baseUsed.size),
-              mode
-            ),
-            inferredBoundary: dc.boundary,
-            inferredTime: true,
-            year: dc.year,
-            month: dc.month,
-            day: dc.day
-          },
-          today,
-          now
-        )
-      );
-      continue;
-    }
-    if (timeCands.length) {
+    const baseIgnored = Math.max(0, tokens.length - baseUsed.size);
+    if (mode === "datetime" && timeCands.length) {
       for (const tc of timeCands) {
         const rawParts = {
           year: dc.year,
@@ -4385,26 +2730,30 @@ function parsePointInput(input, opts) {
           minute: tc.minute,
           second: tc.second
         };
-        const res2 = resolveZonedDateTime(rawParts, tc.millisecond, sourceTimezone);
-        if (!res2.iso) {
-          if (res2.dstGap) sawDstGap = true;
+        const res = resolveZonedDateTime(rawParts, tc.millisecond, sourceTimezone);
+        if (!res.iso) {
+          if (res.dstGap) sawDstGap = true;
           continue;
         }
-        if (seen.has(res2.iso)) continue;
-        seen.add(res2.iso);
+        if (seen.has(res.iso)) continue;
+        seen.add(res.iso);
         const used = new Set(baseUsed);
         addTimeIndices(tokens, tc.used, used);
-        const { parts: p4, conv: conv2 } = projectToTimeZone(res2.iso, sourceTimezone, timezone, {
+        const { parts: p3, conv } = projectToTimeZone(res.iso, sourceTimezone, timezone, {
           ...rawParts,
           millisecond: tc.millisecond
         });
-        const dLbl = conv2 ? toDateLabel(p4.year, p4.month, p4.day) : toParsedDateLabel(dc, today);
+        const dLbl = conv ? toDateLabel(p3.year, p3.month, p3.day) : toParsedDateLabel(dc, today);
         suggestions.push(
           makeSuggestion(
             {
-              ...inferredFlags,
-              label: `${dLbl} - ${toTimeLabel(p4.hour, p4.minute, p4.second, p4.millisecond, tc.hadS, tc.hadMs)} (${timezone})`,
-              value: res2.iso,
+              timezone,
+              mode,
+              inferredYear: !dc.exY,
+              inferredMonth: !dc.exM,
+              inferredDay: !dc.exD,
+              label: `${dLbl} - ${toTimeLabel(p3.hour, p3.minute, p3.second, p3.millisecond, tc.hadS, tc.hadMs)} (${timezone})`,
+              value: res.iso,
               score: scoreCandidate(
                 dc,
                 true,
@@ -4413,7 +2762,7 @@ function parsePointInput(input, opts) {
                 mode
               ),
               inferredTime: false,
-              ...p4
+              ...p3
             },
             today,
             now
@@ -4422,59 +2771,20 @@ function parsePointInput(input, opts) {
       }
       continue;
     }
-    const b2 = explicitBoundary || (dc.boundary === "none" ? effFavor === "end" ? "endOfDay" : "startOfDay" : dc.boundary);
-    const [hour, minute, second, millisecond] = b2.startsWith("end") ? [23, 59, 59, 999] : [0, 0, 0, 0];
-    const res = resolveZonedDateTime(
-      { year: dc.year, month: dc.month, day: dc.day, hour, minute, second },
-      millisecond,
-      sourceTimezone,
-      true
-    );
-    if (!res.iso || seen.has(res.iso)) continue;
-    seen.add(res.iso);
-    const { parts: p3, conv } = projectToTimeZone(
-      res.iso,
-      sourceTimezone,
-      timezone,
-      res.parts || {
-        year: dc.year,
-        month: dc.month,
-        day: dc.day,
-        hour,
-        minute,
-        second,
-        millisecond
-      }
-    );
-    const score = scoreCandidate(dc, false, false, Math.max(0, tokens.length - baseUsed.size), mode) + (b2 === "startOfYear" || b2 === "endOfYear" ? 1 : 0);
-    suggestions.push(
-      makeSuggestion(
-        {
-          ...inferredFlags,
-          label: conv ? formatDateTimeLabel(
-            p3.year,
-            p3.month,
-            p3.day,
-            p3.hour,
-            p3.minute,
-            p3.second,
-            p3.millisecond,
-            timezone,
-            allowS,
-            allowMs
-          ) : `${toParsedDateLabel(dc, today)} - ${boundaryLabel(b2)} (${timezone})`,
-          value: res.iso,
-          score,
-          inferredBoundary: b2,
-          inferredTime: !explicitBoundary,
-          ...p3
-        },
-        today,
-        now
-      )
-    );
+    const boundary = mode === "date" ? dc.boundary : explicitBoundary || (dc.boundary === "none" ? effFavor === "end" ? "endOfDay" : "startOfDay" : dc.boundary);
+    const score = scoreCandidate(dc, false, false, baseIgnored, mode) + (mode === "datetime" && (boundary === "startOfYear" || boundary === "endOfYear") ? 1 : 0);
+    const s3 = buildBoundarySuggestion(dc, opts, today, {
+      boundary,
+      score,
+      inferredTime: mode === "date" || !explicitBoundary,
+      srcTz: sourceTimezone
+    });
+    if (s3 && !seen.has(s3.value)) {
+      seen.add(s3.value);
+      suggestions.push(s3);
+    }
   }
-  const sliced = (inverted ? [] : suggestions.filter((s3) => isWithinBounds(s3, min2, max2))).sort(
+  const sliced = (inverted ? [] : suggestions.filter((s3) => isWithinBounds(s3, min, max))).sort(
     (a3, b2) => b2.score - a3.score || a3.year - b2.year || a3.month - b2.month || a3.day - b2.day || a3.hour - b2.hour || a3.minute - b2.minute || a3.second - b2.second || a3.millisecond - b2.millisecond || a3.label.localeCompare(b2.label)
   ).slice(0, maxOpts);
   const invalidDetail = sliced.length ? null : suggestions.length ? "out_of_bounds" : sawDstGap ? "dst_gap" : diag.bad ? "invalid_date" : null;
@@ -4484,39 +2794,11 @@ function parsePointInput(input, opts) {
     invalidTimezone: invalidDetail === "dst_gap" ? sourceTimezone : null
   };
 }
-var buildPointSuggestions = (input, opts) => parsePointInput(input, opts).suggestions;
 function buildDateSuggestions(input, options = {}) {
-  return buildPointSuggestions(input, resolveParserOptions(options));
+  return parsePointInput(input, resolveParserOptions(options)).suggestions;
 }
-function anchorDate(y3, m3, d3, tz) {
-  const { iso } = calendarPartsToUTCISO(
-    { year: y3, month: m3, day: d3, hour: 12, minute: 0, second: 0 },
-    tz
-  );
-  return new Date(iso || Date.UTC(y3, m3 - 1, d3, 12));
-}
-function isTimeOnlySegment(input, opts) {
-  if (opts.mode !== "datetime") return false;
-  const norm = normalizeInput(input || "");
-  if (!norm || parseISODateTimeSuggestion(norm, opts)) return false;
-  const tokens = norm.split(" ").filter(Boolean);
-  const { consumed, explicitBoundary } = extractExplicitDisplayHints(tokens, opts.timezone);
-  const times = parseTimeCandidates(tokens, opts.allowS, opts.allowMs);
-  if (!times.length && explicitBoundary !== "startOfDay" && explicitBoundary !== "endOfDay")
-    return false;
-  for (const t3 of times) addTimeIndices(tokens, t3.used, consumed);
-  return !parseDateCandidates(
-    tokens,
-    consumed,
-    getCalendarDateInTimeZone(opts.now, opts.timezone),
-    opts.order,
-    opts.timeFavor,
-    opts.dayFavor
-  ).length;
-}
-var isBareDaySegment = (list) => list.length > 0 && list.every((s3) => s3.inferredMonth && !s3.inferredDay);
-var isYearlessMonthDay = (s3) => s3.inferredYear && !s3.inferredMonth;
-var GHOST_UNIT_WORDS = ["days", "weeks", "months", "years"];
+var GHOST_UNITS = ["day", "week", "month", "year"];
+var GHOST_PLURAL_UNITS = GHOST_UNITS.map((u4) => `${u4}s`);
 var GHOST_GENERAL_WORDS = [
   ...RELATIVE_DAY_KEYS,
   ...WEEKDAY_KEYS,
@@ -4524,7 +2806,6 @@ var GHOST_GENERAL_WORDS = [
   ...WEEKDAY_DIRECTION_KEYS,
   "this",
   "from",
-  "between",
   "start",
   "beginning",
   "end",
@@ -4543,7 +2824,7 @@ function getDateGhostCompletion(input) {
   const prevNum = prev ? parseWordOrInt(prev) : null;
   if (prevNum !== null) {
     const isDigit = /^\d+$/.test(prev);
-    candidates = prevNum === 1 ? ["day", "week", "month", "year", ...isDigit ? MONTH_KEYS : []] : isDigit && prevNum <= 31 ? [...GHOST_UNIT_WORDS, ...MONTH_KEYS] : GHOST_UNIT_WORDS;
+    candidates = prevNum === 1 ? [...GHOST_UNITS, ...isDigit ? MONTH_KEYS : []] : isDigit && prevNum <= 31 ? [...GHOST_PLURAL_UNITS, ...MONTH_KEYS] : GHOST_PLURAL_UNITS;
     minLen = 1;
   } else if (prev === "of") {
     candidates = [
@@ -4557,7 +2838,7 @@ function getDateGhostCompletion(input) {
     ];
     minLen = 1;
   } else if (getDirectionOffset(prev) !== null && prev !== "current") {
-    candidates = [...WEEKDAY_KEYS, "week", "weekend", "month", "year"];
+    candidates = [...WEEKDAY_KEYS, "week", "month", "year"];
   } else if (/^(days?|weeks?|months?|years?)$/.test(prev)) {
     candidates = ["ago", "from"];
     minLen = 1;
@@ -4574,314 +2855,26 @@ function getDateGhostCompletion(input) {
   const tail = best.slice(word.length);
   return rawWord.length > 1 && rawWord === rawWord.toUpperCase() ? tail.toUpperCase() : tail;
 }
-var RANGE_CONNECTOR_FUZZY_KEYS = ["until", "through", "upto"];
-function splitRangeInput(norm) {
-  const between = norm.match(/^between\s+(.+?)\s+and\s+(.+)$/);
-  if (between?.[1] && between[2]) return [between[1], between[2]];
-  const cleaned = norm.replace(/^from\s+/, "");
-  const direct = cleaned.match(
-    /^(.*?)\s(?:to|until|til|till|through|thru|upto|up to|->|[–—])\s(.*)$|^(.*?)\s*\.\.\s*(.*)$/
-  );
-  if (direct) {
-    const l3 = direct[1] || direct[3] || "";
-    const r3 = direct[2] || direct[4] || "";
-    if (l3 && r3) return [l3, r3];
-  }
-  const yr = cleaned.match(/^(\d{4})-(\d{4})$/);
-  if (yr?.[1] && yr[2]) return [yr[1], yr[2]];
-  const md = cleaned.match(/^([a-z]+)\s+(\d{1,2})-(\d{1,2})(?:\s+(\d{2,4}))?$/);
-  if (md?.[1] && monthMatches(md[1]).length) {
-    return [`${md[1]} ${md[2]}`, `${md[3]}${md[4] ? ` ${md[4]}` : ""}`];
-  }
-  const dm = cleaned.match(/^(\d{1,2})-(\d{1,2})\s+([a-z]+)(?:\s+(\d{2,4}))?$/);
-  if (dm?.[3] && monthMatches(dm[3]).length) {
-    return [dm[1] || "", `${dm[2]} ${dm[3]}${dm[4] ? ` ${dm[4]}` : ""}`];
-  }
-  const tokens = cleaned.split(" ").filter(Boolean);
-  for (let i4 = 1; i4 < tokens.length - 1; i4 += 1) {
-    const t3 = normalizeToken(tokens[i4] || "");
-    if (t3.length >= 4 && /^[a-z]+$/.test(t3) && !monthMatches(t3).length && !weekdayMatches(t3).length && !matchRelativeDayKeyword(t3) && fuzzyWordMatches(t3, RANGE_CONNECTOR_FUZZY_KEYS).length) {
-      return [tokens.slice(0, i4).join(" "), tokens.slice(i4 + 1).join(" ")];
-    }
-  }
-  const hy = cleaned.match(/^(.*?)\s-\s(.*)$/);
-  return hy?.[1] && hy[2] ? [hy[1], hy[2]] : null;
-}
-function resolveRangePresetBounds(norm, today, dayFavor) {
-  const rm = norm.match(
-    /^(last|past|previous|prev|next|coming|upcoming)\s+(?:(\d+)\s*([a-z]+)|(.+?)\s+([a-z]+))$/
-  );
-  if (rm) {
-    const amount = parseWordOrInt(rm[2] || rm[4] || "");
-    const unit = normalizeDurationUnit(rm[3] || rm[5] || "");
-    if (amount && amount >= 1 && unit) {
-      const sign = getDirectionOffset(rm[1] || "") === 1 ? 1 : -1;
-      const shift = unit === "day" ? { days: sign * (amount - 1) } : unit === "week" ? { days: sign * (amount * 7 - 1) } : unit === "month" ? { months: sign * amount, days: -sign } : { years: sign * amount, days: -sign };
-      const other = shiftDate(today, shift);
-      return [sign > 0 ? [today, other] : [other, today]];
-    }
-  }
-  const pm = norm.match(
-    /^(this|last|past|previous|prev|next|coming|upcoming)\s+(week|wk|month|mo|year|yr|weekend)$/
-  );
-  if (pm?.[1] && pm[2]) {
-    const unit = pm[2] === "weekend" ? "weekend" : pm[2].startsWith("w") ? "week" : pm[2].startsWith("m") ? "month" : "year";
-    return [getPeriodRange(unit, getDirectionOffset(pm[1]) ?? 0, today)];
-  }
-  const qRange = parseQuarterRange(norm, today.year);
-  if (qRange) return [qRange];
-  if (norm === "ytd" || norm === "year to date")
-    return [[{ year: today.year, month: 1, day: 1 }, today]];
-  if (norm === "mtd" || norm === "month to date")
-    return [[{ year: today.year, month: today.month, day: 1 }, today]];
-  if (norm === "wtd" || norm === "week to date") return [[startOfIsoWeek(today), today]];
-  const mt = parseMonthTarget(norm, today, dayFavor, false);
-  if (mt) {
-    return mt.years.map((year) => [
-      { year, month: mt.month, day: 1 },
-      { year, month: mt.month, day: daysInMonth(year, mt.month) }
-    ]);
-  }
-  return [];
-}
-function formatRangeLabel(s3, e3, tz, mode) {
-  const hasWd = /^(Past|Upcoming|Today)\s+/.test(s3.label) || /^(Past|Upcoming|Today)\s+/.test(e3.label);
-  const sameDay = s3.year === e3.year && s3.month === e3.month && s3.day === e3.day;
-  if (mode === "date") {
-    if (hasWd) return `${s3.label} to ${e3.label}`;
-    if (sameDay) return s3.label;
-    const sm = MONTH_SHORT[s3.month - 1] || MONTH_SHORT[0];
-    const em = MONTH_SHORT[e3.month - 1] || MONTH_SHORT[0];
-    if (s3.year === e3.year && s3.month === e3.month) return `${sm} ${s3.day} \u2013 ${e3.day}, ${s3.year}`;
-    if (s3.year === e3.year) return `${sm} ${s3.day} \u2013 ${em} ${e3.day}, ${s3.year}`;
-    return `${s3.label} \u2013 ${e3.label}`;
-  }
-  const suf = ` (${tz})`;
-  const strip = (lbl) => lbl.endsWith(suf) ? lbl.slice(0, -suf.length) : lbl;
-  const sc = strip(s3.label);
-  const ec = strip(e3.label);
-  if (sameDay && !hasWd) {
-    const si = sc.indexOf(" - ");
-    const ei = ec.indexOf(" - ");
-    if (si !== -1 && ei !== -1)
-      return `${sc.slice(0, si)} - ${sc.slice(si + 3)} \u2013 ${ec.slice(ei + 3)}${suf}`;
-  }
-  return `${sc} to ${ec}${suf}`;
-}
-function buildDateRangeSuggestions(input, options = {}) {
-  const norm = normalizeInput(input || "");
-  if (!norm) return [];
-  const opts = resolveParserOptions({ ...options, includeDefaultOption: false });
-  const { min: min2, max: max2, maxOpts, mode, now, timezone } = opts;
-  const unbounded = { ...opts, min: null, max: null };
-  const leftOpts = { ...unbounded, timeFavor: (
-    /** @type {const} */
-    "start"
-  ) };
-  const rightOpts = { ...unbounded, timeFavor: (
-    /** @type {const} */
-    "end"
-  ) };
-  const parseAt = (seg, so, y3, m3, d3) => buildPointSuggestions(seg, { ...so, now: anchorDate(y3, m3, d3, timezone) });
-  const ranges = [];
-  const seen = /* @__PURE__ */ new Set();
-  const addPair = (s3, e3, bonus = 10, swapped = false) => {
-    const sc = suggestionComparableValue(s3);
-    const ec = suggestionComparableValue(e3);
-    if (Number.isNaN(sc) || Number.isNaN(ec) || sc > ec || !isWithinBounds(s3, min2, max2) || !isWithinBounds(e3, min2, max2)) {
-      return false;
-    }
-    const key = `${s3.value}::${e3.value}`;
-    if (seen.has(key)) return true;
-    seen.add(key);
-    ranges.push({
-      label: formatRangeLabel(s3, e3, timezone, mode),
-      hint: formatRangeDurationHint(s3, e3, mode, swapped),
-      startLabel: s3.label,
-      endLabel: e3.label,
-      startValue: s3.value,
-      endValue: e3.value,
-      score: s3.score + e3.score + bonus,
-      timezone,
-      mode
-    });
-    return true;
-  };
-  const today = getCalendarDateInTimeZone(now, timezone);
-  const presets = resolveRangePresetBounds(norm, today, opts.dayFavor);
-  if (presets.length) {
-    presets.forEach(([sd, ed], idx) => {
-      const s3 = buildPointSuggestions(formatISODate(sd), leftOpts)[0];
-      const e3 = buildPointSuggestions(formatISODate(ed), rightOpts)[0];
-      if (s3 && e3) addPair(s3, e3, 20 - idx * 2);
-    });
-    return ranges.slice(0, maxOpts);
-  }
-  const split = splitRangeInput(norm);
-  if (!split) return [];
-  let [leftInput, rightInput] = split;
-  let sharedTz = null;
-  const rTz = rightInput.match(/\s\(([^()]+)\)$/);
-  if (rTz?.[1] && !/\([^()]+\)$/.test(leftInput)) {
-    const canonical = resolveCanonicalTimeZone(rTz[1], timezone);
-    if (canonical) {
-      sharedTz = canonical;
-      leftInput = `${leftInput} (${canonical})`;
-    }
-  }
-  const lTime = isTimeOnlySegment(leftInput, leftOpts);
-  const rTime = isTimeOnlySegment(rightInput, rightOpts);
-  if (rTime && !lTime) {
-    for (const s3 of buildPointSuggestions(leftInput, leftOpts)) {
-      const cal = sharedTz && sharedTz !== timezone ? getCalendarDateInTimeZone(new Date(s3.value), sharedTz) : s3;
-      let matched = false;
-      for (const e3 of parseAt(rightInput, rightOpts, cal.year, cal.month, cal.day)) {
-        if (addPair(s3, e3, 12)) matched = true;
-      }
-      if (!matched) {
-        const next = shiftDate(cal, { days: 1 });
-        for (const e3 of parseAt(rightInput, rightOpts, next.year, next.month, next.day))
-          addPair(s3, e3, 10);
-      }
-    }
-  } else if (lTime && !rTime) {
-    for (const e3 of buildPointSuggestions(rightInput, rightOpts)) {
-      for (const s3 of parseAt(leftInput, leftOpts, e3.year, e3.month, e3.day)) addPair(s3, e3, 12);
-    }
-  } else if (lTime && rTime) {
-    const starts = buildPointSuggestions(leftInput, leftOpts);
-    const ends = buildPointSuggestions(rightInput, rightOpts);
-    let matched = false;
-    for (const s3 of starts) for (const e3 of ends) if (addPair(s3, e3, 10)) matched = true;
-    if (!matched) {
-      for (const s3 of starts) {
-        const next = shiftDate(s3, { days: 1 });
-        for (const e3 of parseAt(rightInput, rightOpts, next.year, next.month, next.day))
-          addPair(s3, e3, 8);
-      }
-    }
-  } else {
-    let starts = buildPointSuggestions(leftInput, leftOpts);
-    let ends = buildPointSuggestions(rightInput, rightOpts);
-    const recover = (known, target, to, dy) => known.flatMap(
-      (s3) => s3.inferredYear ? [] : [...parseAt(target, to, s3.year, s3.month, 1), ...parseAt(target, to, s3.year + dy, 1, 1)]
-    );
-    if (starts.length && !ends.length) ends = recover(starts, rightInput, rightOpts, 1);
-    else if (ends.length && !starts.length) starts = recover(ends, leftInput, leftOpts, -1);
-    if (!starts.length || !ends.length) return [];
-    const lBare = isBareDaySegment(starts);
-    const rBare = isBareDaySegment(ends);
-    if (rBare && !lBare) {
-      const addBareEnd = (s3, e3, bonus) => {
-        if (s3.inferredYear && !e3.inferredYear) {
-          let ok = false;
-          for (const rs of parseAt(leftInput, leftOpts, e3.year, 1, 1))
-            if (addPair(rs, e3, bonus)) ok = true;
-          return ok;
-        }
-        return addPair(s3, e3, bonus);
-      };
-      for (const s3 of starts) {
-        if (s3.inferredMonth) continue;
-        const ctxEnds = parseAt(rightInput, rightOpts, s3.year, s3.month, 1);
-        let matched = false;
-        for (const e3 of ctxEnds) if (addBareEnd(s3, e3, 14)) matched = true;
-        if (!matched && ctxEnds.length) {
-          const nm = shiftDate({ year: s3.year, month: s3.month, day: 1 }, { months: 1 });
-          for (const e3 of parseAt(rightInput, rightOpts, nm.year, nm.month, 1))
-            addBareEnd(s3, e3, 10);
-        }
-      }
-    } else if (lBare && !rBare) {
-      for (const e3 of ends) {
-        if (e3.inferredMonth) continue;
-        for (const s3 of parseAt(leftInput, leftOpts, e3.year, e3.month, 1)) addPair(s3, e3, 14);
-      }
-    } else {
-      const tryYears = (seg, so, y1, y22, fn3) => {
-        let ok = false;
-        for (const c3 of parseAt(seg, so, y1, 1, 1)) if (fn3(c3, 16)) ok = true;
-        if (!ok) for (const c3 of parseAt(seg, so, y22, 1, 1)) fn3(c3, 14);
-      };
-      for (const s3 of starts) {
-        for (const e3 of ends) {
-          if (isYearlessMonthDay(s3) && !e3.inferredYear) {
-            tryYears(leftInput, leftOpts, e3.year, e3.year - 1, (rs, b2) => addPair(rs, e3, b2));
-            addPair(s3, e3, 10);
-          } else if (!s3.inferredYear && isYearlessMonthDay(e3)) {
-            tryYears(rightInput, rightOpts, s3.year, s3.year + 1, (re, b2) => addPair(s3, re, b2));
-          } else {
-            addPair(s3, e3, 10);
-          }
-        }
-      }
-      if (!ranges.length && ends.some(isYearlessMonthDay)) {
-        for (const s3 of starts) {
-          for (const re of parseAt(rightInput, rightOpts, s3.year + 1, 1, 1)) addPair(s3, re, 10);
-        }
-      }
-      const [pS, pE] = [starts[0], ends[0]];
-      const sameMonthRev = Boolean(
-        pS && pE && pS.year === pE.year && pS.month === pE.month && pS.day > pE.day
-      );
-      if (!ranges.length || sameMonthRev) {
-        const swStarts = buildPointSuggestions(rightInput, leftOpts);
-        const swEnds = buildPointSuggestions(leftInput, rightOpts);
-        for (const ss of swStarts) {
-          for (const se of swEnds) {
-            if (sameMonthRev && (ss.year !== se.year || ss.month !== se.month)) continue;
-            addPair(ss, se, sameMonthRev ? 14 : -5, true);
-          }
-        }
-      }
-    }
-  }
-  return ranges.sort(
-    (a3, b2) => b2.score - a3.score || a3.startValue.localeCompare(b2.startValue) || a3.endValue.localeCompare(b2.endValue) || a3.label.localeCompare(b2.label)
-  ).slice(0, maxOpts);
-}
 function isoToDisplayLabel(value, options = {}) {
   if (!value) return "";
   const mode = options.mode || "date";
-  const timezone = options.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  try {
-    if (mode === "date") {
-      const p3 = parseISODate(value);
-      if (!p3) return "";
-      if (options.labelFormatter) {
-        return options.labelFormatter({
-          ...p3,
-          hour: 0,
-          minute: 0,
-          second: 0,
-          millisecond: 0,
-          timezone,
-          mode
-        });
-      }
-      return toDateLabel(p3.year, p3.month, p3.day);
-    }
-    const msEpoch = Date.parse(value);
-    if (Number.isNaN(msEpoch)) return "";
-    const z3 = getZonedParts(msEpoch, timezone);
-    const ms = new Date(msEpoch).getUTCMilliseconds();
-    if (options.labelFormatter)
-      return options.labelFormatter({ ...z3, millisecond: ms, timezone, mode });
-    return formatDateTimeLabel(
-      z3.year,
-      z3.month,
-      z3.day,
-      z3.hour,
-      z3.minute,
-      z3.second,
-      ms,
-      timezone,
-      Boolean(options.allowSeconds),
-      Boolean(options.allowMilliseconds)
-    );
-  } catch {
-    return "";
-  }
+  const timezone = resolveTimezone(options.timezone);
+  if (mode === "datetime" && Number.isNaN(Date.parse(value))) return "";
+  const p3 = isoToCalendarParts(value, mode, timezone);
+  if (!p3) return "";
+  if (options.labelFormatter) return options.labelFormatter({ ...p3, timezone, mode });
+  return mode === "date" ? toDateLabel(p3.year, p3.month, p3.day) : formatDateTimeLabel(
+    p3.year,
+    p3.month,
+    p3.day,
+    p3.hour,
+    p3.minute,
+    p3.second,
+    p3.millisecond,
+    timezone,
+    Boolean(options.allowSeconds),
+    Boolean(options.allowMilliseconds)
+  );
 }
 function validateDateInput(input, options = {}) {
   if (!normalizeInput(input || "")) {
@@ -4900,13 +2893,12 @@ function validateDateInput(input, options = {}) {
   );
   const isValid = parsed.suggestions.length > 0;
   const invalidDetail = isValid ? null : parsed.invalidDetail;
-  const message = invalidDetail === "dst_gap" ? `Invalid time (skipped for daylight saving in ${parsed.invalidTimezone || "selected timezone"})` : invalidDetail === "invalid_date" ? "Invalid calendar date" : invalidDetail === "out_of_bounds" ? "Outside allowed date range" : null;
   return {
     isValid,
     isEmpty: false,
     reason: isValid ? null : "invalid",
     invalidDetail,
-    message,
+    message: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone),
     suggestions: parsed.suggestions
   };
 }
@@ -4933,32 +2925,63 @@ var Portal = ({ parent, children, rootElementRef }) => {
     target
   );
 };
-var BASE_POPPER_MODIFIERS = [
-  { name: "flip", enabled: true },
-  { name: "eventListeners", enabled: true, options: { scroll: true, resize: true } }
-];
-var dropdownPopperModifiers = [
-  ...BASE_POPPER_MODIFIERS,
-  {
-    name: "referenceElementWidth",
-    enabled: true,
-    phase: "beforeWrite",
-    requires: ["computeStyles"],
-    // @ts-ignore
-    fn: ({ state }) => {
-      state.styles.popper.minWidth = `${state.rects.reference.width}px`;
-    },
-    // @ts-ignore
-    effect: ({ state }) => {
-      state.elements.popper.style.minWidth = `${state.elements.reference.offsetWidth}px`;
-    }
+function attachPopover(anchor, popper, { offset = 0, matchWidth = false } = {}) {
+  const s3 = popper.style;
+  const isRtl = window.getComputedStyle(anchor).direction === "rtl";
+  s3.position = "fixed";
+  s3.inset = "auto";
+  s3.margin = "0";
+  const reset = () => {
+    s3.position = "";
+    s3.inset = "";
+    s3.top = "";
+    s3.left = "";
+    s3.right = "";
+    s3.margin = "";
+    s3.minWidth = "";
+  };
+  if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("anchor-name", "--a") && CSS.supports("position-try-fallbacks", "flip-block")) {
+    const name = `--pdf-${anchor.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+    anchor.style.setProperty("anchor-name", name);
+    s3.setProperty("position-anchor", name);
+    s3.top = "anchor(bottom)";
+    if (offset) s3.marginTop = `${offset}px`;
+    if (isRtl) s3.right = "anchor(right)";
+    else s3.left = "anchor(left)";
+    s3.setProperty("position-try-fallbacks", "flip-block, flip-inline, flip-block flip-inline");
+    if (matchWidth) s3.minWidth = "anchor-size(width)";
+    return () => {
+      anchor.style.removeProperty("anchor-name");
+      s3.removeProperty("position-anchor");
+      s3.removeProperty("position-try-fallbacks");
+      reset();
+    };
   }
-];
-var calendarPopperModifiers = [
-  ...BASE_POPPER_MODIFIERS,
-  { name: "offset", options: { offset: [0, 4] } }
-];
-var getPlacement = (el) => window.getComputedStyle(el).direction === "rtl" ? "bottom-end" : "bottom-start";
+  const update = () => {
+    const ar = anchor.getBoundingClientRect();
+    if (matchWidth && ar.width) s3.minWidth = `${ar.width}px`;
+    const pr = popper.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const flipY = ar.bottom + offset + pr.height > vh && ar.top - offset - pr.height >= 0;
+    const top = flipY ? ar.top - offset - pr.height : ar.bottom + offset;
+    const rawLeft = isRtl ? ar.right - pr.width : ar.left;
+    const left = vw > 0 ? Math.max(8, Math.min(rawLeft, vw - pr.width - 8)) : rawLeft;
+    s3.top = `${Math.max(0, top)}px`;
+    s3.left = `${left}px`;
+  };
+  update();
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+  ro?.observe(popper);
+  window.addEventListener("scroll", update, true);
+  window.addEventListener("resize", update);
+  return () => {
+    ro?.disconnect();
+    window.removeEventListener("scroll", update, true);
+    window.removeEventListener("resize", update);
+    reset();
+  };
+}
 var preventMouseDown = (e3) => e3.preventDefault();
 var NAV_KEY_METHOD = {
   ArrowDown: "navigateDown",
@@ -5004,8 +3027,8 @@ var PreactDatefield = ({
   firstDayOfWeek
 }) => {
   const CalendarComponent = showCalendar ? calendarProp || PreactCalendar : null;
-  const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const locale = localeProp || (typeof navigator !== "undefined" ? navigator.language : void 0) || void 0;
+  const timezone = resolveTimezone(timezoneProp);
+  const locale = resolveLocale(localeProp);
   const resolvedTimeFavor = (
     /** @type {DateBoundaryPreference} */
     timeFavor === "end" ? "end" : "start"
@@ -5135,30 +3158,22 @@ var PreactDatefield = ({
   const closeDropdown = () => {
     setIsDropdownOpen(false);
     setHasUserNavigated(false);
-    if (dropdownPopperRef.current) dropdownPopperRef.current.style.display = "none";
     optionsListboxRef.current?.clearActiveDescendant();
   };
   _2(() => {
-    if (getIsDropdownOpen() && !shouldUseTray && rootElementRef.current && dropdownPopperRef.current) {
-      const popper2 = createPopper(rootElementRef.current, dropdownPopperRef.current, {
-        placement: getPlacement(rootElementRef.current),
-        // @ts-ignore
-        modifiers: dropdownPopperModifiers
+    if (shouldUseTray || !rootElementRef.current) return;
+    if (getIsDropdownOpen() && dropdownPopperRef.current) {
+      return attachPopover(rootElementRef.current, dropdownPopperRef.current, {
+        offset: 2,
+        matchWidth: true
       });
-      dropdownPopperRef.current.style.display = "block";
-      return () => popper2.destroy();
     }
-    if (shouldUseTray && dropdownPopperRef.current) {
-      dropdownPopperRef.current.style.display = "none";
+    if (getIsCalendarOpen() && CalendarComponent && calendarPopperRef.current) {
+      return attachPopover(rootElementRef.current, calendarPopperRef.current, { offset: 4 });
     }
-  }, [getIsDropdownOpen, shouldUseTray]);
-  _2(() => {
+  }, [getIsDropdownOpen, getIsCalendarOpen, CalendarComponent, shouldUseTray]);
+  y2(() => {
     if (!getIsCalendarOpen() || !CalendarComponent) return;
-    const popper2 = !shouldUseTray && rootElementRef.current && calendarPopperRef.current ? createPopper(rootElementRef.current, calendarPopperRef.current, {
-      placement: getPlacement(rootElementRef.current),
-      // @ts-ignore
-      modifiers: calendarPopperModifiers
-    }) : null;
     const onOutside = (e3) => {
       const t3 = (
         /** @type {Node | null} */
@@ -5173,9 +3188,8 @@ var PreactDatefield = ({
     return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("focusin", onOutside);
-      popper2?.destroy();
     };
-  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
+  }, [getIsCalendarOpen, CalendarComponent, setIsCalendarOpen]);
   const clearCommitted = () => {
     previousValidValueRef.current = "";
     lastCommittedRef.current = { value: "", label: "" };

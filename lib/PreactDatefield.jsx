@@ -1,9 +1,9 @@
-import { createPopper } from "@popperjs/core";
 import { createPortal } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import OptionsListbox from "./OptionsListbox.jsx";
 import PreactCalendar from "./PreactCalendar.jsx";
 import TraySearchList from "./TraySearchList.jsx";
+import { resolveLocale, resolveTimezone } from "./calendarUtils.js";
 import {
   buildDateSuggestions,
   getDateGhostCompletion,
@@ -85,37 +85,81 @@ const Portal = ({ parent, children, rootElementRef }) => {
   );
 };
 
-const BASE_POPPER_MODIFIERS = [
-  { name: "flip", enabled: true },
-  { name: "eventListeners", enabled: true, options: { scroll: true, resize: true } },
-];
+/**
+ * Position a floating popover relative to an anchor element.
+ * Uses native CSS Anchor Positioning when supported, with a lightweight
+ * fixed-position JS fallback for older browsers.
+ *
+ * @param {HTMLElement} anchor
+ * @param {HTMLElement} popper
+ * @param {{ offset?: number, matchWidth?: boolean }} [opts]
+ */
+function attachPopover(anchor, popper, { offset = 0, matchWidth = false } = {}) {
+  const s = popper.style;
+  const isRtl = window.getComputedStyle(anchor).direction === "rtl";
+  s.position = "fixed";
+  s.inset = "auto";
+  s.margin = "0";
 
-const dropdownPopperModifiers = [
-  ...BASE_POPPER_MODIFIERS,
-  {
-    name: "referenceElementWidth",
-    enabled: true,
-    phase: "beforeWrite",
-    requires: ["computeStyles"],
-    // @ts-ignore
-    fn: ({ state }) => {
-      state.styles.popper.minWidth = `${state.rects.reference.width}px`;
-    },
-    // @ts-ignore
-    effect: ({ state }) => {
-      state.elements.popper.style.minWidth = `${state.elements.reference.offsetWidth}px`;
-    },
-  },
-];
+  const reset = () => {
+    s.position = "";
+    s.inset = "";
+    s.top = "";
+    s.left = "";
+    s.right = "";
+    s.margin = "";
+    s.minWidth = "";
+  };
 
-const calendarPopperModifiers = [
-  ...BASE_POPPER_MODIFIERS,
-  { name: "offset", options: { offset: [0, 4] } },
-];
+  if (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("anchor-name", "--a") &&
+    CSS.supports("position-try-fallbacks", "flip-block")
+  ) {
+    const name = `--pdf-${anchor.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+    anchor.style.setProperty("anchor-name", name);
+    s.setProperty("position-anchor", name);
+    s.top = "anchor(bottom)";
+    if (offset) s.marginTop = `${offset}px`;
+    if (isRtl) s.right = "anchor(right)";
+    else s.left = "anchor(left)";
+    s.setProperty("position-try-fallbacks", "flip-block, flip-inline, flip-block flip-inline");
+    if (matchWidth) s.minWidth = "anchor-size(width)";
+    return () => {
+      anchor.style.removeProperty("anchor-name");
+      s.removeProperty("position-anchor");
+      s.removeProperty("position-try-fallbacks");
+      reset();
+    };
+  }
 
-/** @param {HTMLElement} el */
-const getPlacement = (el) =>
-  window.getComputedStyle(el).direction === "rtl" ? "bottom-end" : "bottom-start";
+  const update = () => {
+    const ar = anchor.getBoundingClientRect();
+    if (matchWidth && ar.width) s.minWidth = `${ar.width}px`;
+    const pr = popper.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const flipY = ar.bottom + offset + pr.height > vh && ar.top - offset - pr.height >= 0;
+    const top = flipY ? ar.top - offset - pr.height : ar.bottom + offset;
+    const rawLeft = isRtl ? ar.right - pr.width : ar.left;
+    const left = vw > 0 ? Math.max(8, Math.min(rawLeft, vw - pr.width - 8)) : rawLeft;
+    s.top = `${Math.max(0, top)}px`;
+    s.left = `${left}px`;
+  };
+
+  update();
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+  ro?.observe(popper);
+  window.addEventListener("scroll", update, true);
+  window.addEventListener("resize", update);
+  return () => {
+    ro?.disconnect();
+    window.removeEventListener("scroll", update, true);
+    window.removeEventListener("resize", update);
+    reset();
+  };
+}
 
 /** @param {Event} e */
 const preventMouseDown = (e) => e.preventDefault();
@@ -170,9 +214,8 @@ const PreactDatefield = ({
   firstDayOfWeek,
 }) => {
   const CalendarComponent = showCalendar ? calendarProp || PreactCalendar : null;
-  const timezone = timezoneProp || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const locale =
-    localeProp || (typeof navigator !== "undefined" ? navigator.language : undefined) || undefined;
+  const timezone = resolveTimezone(timezoneProp);
+  const locale = resolveLocale(localeProp);
   const resolvedTimeFavor = /** @type {DateBoundaryPreference} */ (
     timeFavor === "end" ? "end" : "start"
   );
@@ -320,42 +363,26 @@ const PreactDatefield = ({
   const closeDropdown = () => {
     setIsDropdownOpen(false);
     setHasUserNavigated(false);
-    if (dropdownPopperRef.current) dropdownPopperRef.current.style.display = "none";
     optionsListboxRef.current?.clearActiveDescendant();
   };
 
+  // Position whichever desktop popover (dropdown or calendar) is open synchronously before
+  // paint and before child autoFocus runs, preventing unwanted page scrolling.
   useLayoutEffect(() => {
-    if (
-      getIsDropdownOpen() &&
-      !shouldUseTray &&
-      rootElementRef.current &&
-      dropdownPopperRef.current
-    ) {
-      const popper = createPopper(rootElementRef.current, dropdownPopperRef.current, {
-        placement: getPlacement(rootElementRef.current),
-        // @ts-ignore
-        modifiers: dropdownPopperModifiers,
+    if (shouldUseTray || !rootElementRef.current) return;
+    if (getIsDropdownOpen() && dropdownPopperRef.current) {
+      return attachPopover(rootElementRef.current, dropdownPopperRef.current, {
+        offset: 2,
+        matchWidth: true,
       });
-      dropdownPopperRef.current.style.display = "block";
-      return () => popper.destroy();
     }
-    if (shouldUseTray && dropdownPopperRef.current) {
-      dropdownPopperRef.current.style.display = "none";
+    if (getIsCalendarOpen() && CalendarComponent && calendarPopperRef.current) {
+      return attachPopover(rootElementRef.current, calendarPopperRef.current, { offset: 4 });
     }
-  }, [getIsDropdownOpen, shouldUseTray]);
+  }, [getIsDropdownOpen, getIsCalendarOpen, CalendarComponent, shouldUseTray]);
 
-  // Use useLayoutEffect so Popper positions the calendar synchronously before paint
-  // and before child autoFocus runs, preventing unwanted page scrolling.
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!getIsCalendarOpen() || !CalendarComponent) return;
-    const popper =
-      !shouldUseTray && rootElementRef.current && calendarPopperRef.current
-        ? createPopper(rootElementRef.current, calendarPopperRef.current, {
-            placement: getPlacement(rootElementRef.current),
-            // @ts-ignore
-            modifiers: calendarPopperModifiers,
-          })
-        : null;
     const onOutside = (/** @type {Event} */ e) => {
       const t = /** @type {Node | null} */ (e.target);
       if (t && !rootElementRef.current?.contains(t) && !calendarPopperRef.current?.contains(t)) {
@@ -367,9 +394,8 @@ const PreactDatefield = ({
     return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("focusin", onOutside);
-      popper?.destroy();
     };
-  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
+  }, [getIsCalendarOpen, CalendarComponent, setIsCalendarOpen]);
 
   const clearCommitted = () => {
     previousValidValueRef.current = "";
@@ -841,7 +867,6 @@ const PreactDatefield = ({
 };
 
 export {
-  buildDateRangeSuggestions,
   buildDateSuggestions,
   getDateGhostCompletion,
   isoToDisplayLabel,

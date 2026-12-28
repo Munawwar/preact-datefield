@@ -3,10 +3,17 @@
  * @returns {PlainDate | null}
  */
 export function parseISODate(str: string | undefined | null): PlainDate | null;
-/** @param {PlainDate} d @param {number} deltaDays @returns {PlainDate} */
-export function addDays(d: PlainDate, deltaDays: number): PlainDate;
-/** @param {PlainDate} d @param {number} deltaMonths @returns {PlainDate} */
-export function addMonths(d: PlainDate, deltaMonths: number): PlainDate;
+/**
+ * Shift a calendar date by years, months (clamped to end of month), and/or days.
+ * @param {PlainDate} d
+ * @param {{ days?: number, months?: number, years?: number }} delta
+ * @returns {PlainDate}
+ */
+export function shiftDate(d: PlainDate, delta: {
+    days?: number;
+    months?: number;
+    years?: number;
+}): PlainDate;
 /** @param {PlainDate} d @param {number} firstDayOfWeek @returns {PlainDate} */
 export function startOfWeek(d: PlainDate, firstDayOfWeek: number): PlainDate;
 /**
@@ -38,16 +45,18 @@ export function getLocalizedMonths(locale: string | undefined): string[];
  * @returns {ZonedDateTimeParts}
  */
 export function getZonedParts(epochMs: number, timezone: string): ZonedDateTimeParts;
-/** @param {string} timezone @param {Date} [now] @returns {PlainDate} */
-export function getTodayInTimezone(timezone: string, now?: Date): PlainDate;
+/** @param {Date} date @param {string} timezone @returns {CalendarDate} */
+export function getCalendarDateInTimeZone(date: Date, timezone: string): CalendarDate;
 /**
- * Extract PlainDate + time parts from an ISO value in date or datetime mode.
+ * Extract PlainDate + time parts (including milliseconds) from an ISO value.
  * @param {string | undefined} value
  * @param {"date" | "datetime"} mode
  * @param {string} timezone
- * @returns {ZonedDateTimeParts | null}
+ * @returns {(ZonedDateTimeParts & { millisecond: number }) | null}
  */
-export function isoToCalendarParts(value: string | undefined, mode: "date" | "datetime", timezone: string): ZonedDateTimeParts | null;
+export function isoToCalendarParts(value: string | undefined, mode: "date" | "datetime", timezone: string): (ZonedDateTimeParts & {
+    millisecond: number;
+}) | null;
 /**
  * Compute timezone offset in milliseconds (local - UTC) for an epoch timestamp.
  * @param {number} epochMs
@@ -82,14 +91,17 @@ export function isCalendarDateAllowed(date: PlainDate, { minDate, maxDate, mode,
     maxValue?: string;
     timezone: string;
 }): boolean;
+export function resolveTimezone(timezone: string | undefined): string;
+export function resolveLocale(locale: string | undefined): string | undefined;
 export function pad(n: number, size?: number): string;
 export function daysInMonth(year: number, month: number): number;
+export function isValidDate(year: number, month: number, day: number): boolean;
 export function formatISODate(d: PlainDate): string;
 export function compareDates(a: PlainDate, b: PlainDate): -1 | 0 | 1;
-export function addYears(d: PlainDate, deltaYears: number): PlainDate;
 export function endOfWeek(d: PlainDate, firstDayOfWeek: number): PlainDate;
 export function getLocalizedMonthLabel(year: number, month: number, locale: string | undefined): string;
 export function getLocalizedDayAriaLabel(d: PlainDate, locale: string | undefined): string;
+export function formatInvalidDateMessage(detail: InvalidDateDetail, timezone?: string | null): string | null;
 export type PlainDate = {
     year: number;
     /**
@@ -100,6 +112,9 @@ export type PlainDate = {
      * 1-31
      */
     day: number;
+};
+export type CalendarDate = PlainDate & {
+    weekday: number;
 };
 export type CalendarCell = {
     year: number;
@@ -125,3 +140,4 @@ export type ZonedDateTimeParts = {
     minute: number;
     second: number;
 };
+export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;

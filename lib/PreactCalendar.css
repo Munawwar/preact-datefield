@@ -1,9 +1,10 @@
-.PreactCalendar {
-  --preact-calendar-accent: #0f766e;
-  --preact-calendar-accent-text: #fff;
-  --preact-calendar-range-bg: rgba(15, 118, 110, 0.14);
-  --preact-calendar-error: #dc2626;
+:where(:root) {
+  --preact-calendar-accent: light-dark(#0f766e, #2dd4bf);
+  --preact-calendar-accent-text: light-dark(#fff, #0f172a);
+  --preact-calendar-error: light-dark(#dc2626, #f87171);
+}
 
+.PreactCalendar {
   display: inline-block;
   width: max-content;
   max-width: calc(100vw - 16px);
@@ -18,22 +19,6 @@
   border-radius: 8px;
   box-shadow: 0 8px 24px var(--preact-datefield-shadow, rgba(0, 0, 0, 0.14));
   z-index: 100;
-}
-
-@media (prefers-color-scheme: dark) {
-  .PreactCalendar.PreactDatefield--system {
-    --preact-calendar-accent: #2dd4bf;
-    --preact-calendar-accent-text: #0f172a;
-    --preact-calendar-range-bg: rgba(45, 212, 191, 0.18);
-    --preact-calendar-error: #f87171;
-  }
-}
-
-.PreactCalendar.PreactDatefield--dark {
-  --preact-calendar-accent: #2dd4bf;
-  --preact-calendar-accent-text: #0f172a;
-  --preact-calendar-range-bg: rgba(45, 212, 191, 0.18);
-  --preact-calendar-error: #f87171;
 }
 
 .PreactCalendar-header,
@@ -118,33 +103,8 @@
   padding: 4px 6px;
 }
 
-.PreactCalendar-months {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-}
-
-.PreactCalendar-months--multi {
-  flex-wrap: wrap;
-}
-
-.PreactCalendar-month,
 .PreactCalendar-grid {
   width: 252px;
-}
-
-.PreactCalendar-month {
-  flex-shrink: 0;
-}
-
-.PreactCalendar-monthHeading {
-  text-align: center;
-  font-weight: 600;
-  font-size: 0.8125rem;
-  margin-bottom: 6px;
-}
-
-.PreactCalendar-grid {
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -184,25 +144,6 @@
 .PreactCalendar-day--today:hover:not(:disabled) {
   border-color: var(--preact-calendar-accent);
   font-weight: 600;
-}
-
-.PreactCalendar-day--inRange {
-  background: var(--preact-calendar-range-bg);
-  border-radius: 0;
-}
-
-.PreactCalendar-day--rangeStart {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.PreactCalendar-day--rangeEnd {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-.PreactCalendar-day--rangeStart.PreactCalendar-day--rangeEnd {
-  border-radius: 6px;
 }
 
 .PreactCalendar-day--selected,

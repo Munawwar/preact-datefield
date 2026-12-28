@@ -1,9 +1,10 @@
 /* lib/PreactCalendar.css */
+:where(:root) {
+  --preact-calendar-accent: light-dark(#0f766e, #2dd4bf);
+  --preact-calendar-accent-text: light-dark(#fff, #0f172a);
+  --preact-calendar-error: light-dark(#dc2626, #f87171);
+}
 .PreactCalendar {
-  --preact-calendar-accent: #0f766e;
-  --preact-calendar-accent-text: #fff;
-  --preact-calendar-range-bg: rgba(15, 118, 110, 0.14);
-  --preact-calendar-error: #dc2626;
   display: inline-block;
   width: max-content;
   max-width: calc(100vw - 16px);
@@ -18,20 +19,6 @@
   border-radius: 8px;
   box-shadow: 0 8px 24px var(--preact-datefield-shadow, rgba(0, 0, 0, 0.14));
   z-index: 100;
-}
-@media (prefers-color-scheme: dark) {
-  .PreactCalendar.PreactDatefield--system {
-    --preact-calendar-accent: #2dd4bf;
-    --preact-calendar-accent-text: #0f172a;
-    --preact-calendar-range-bg: rgba(45, 212, 191, 0.18);
-    --preact-calendar-error: #f87171;
-  }
-}
-.PreactCalendar.PreactDatefield--dark {
-  --preact-calendar-accent: #2dd4bf;
-  --preact-calendar-accent-text: #0f172a;
-  --preact-calendar-range-bg: rgba(45, 212, 191, 0.18);
-  --preact-calendar-error: #f87171;
 }
 .PreactCalendar-header,
 .PreactCalendar-timeRow,
@@ -105,28 +92,8 @@
   font-weight: 600;
   padding: 4px 6px;
 }
-.PreactCalendar-months {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-}
-.PreactCalendar-months--multi {
-  flex-wrap: wrap;
-}
-.PreactCalendar-month,
 .PreactCalendar-grid {
   width: 252px;
-}
-.PreactCalendar-month {
-  flex-shrink: 0;
-}
-.PreactCalendar-monthHeading {
-  text-align: center;
-  font-weight: 600;
-  font-size: 0.8125rem;
-  margin-bottom: 6px;
-}
-.PreactCalendar-grid {
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -163,21 +130,6 @@
 .PreactCalendar-day--today:hover:not(:disabled) {
   border-color: var(--preact-calendar-accent);
   font-weight: 600;
-}
-.PreactCalendar-day--inRange {
-  background: var(--preact-calendar-range-bg);
-  border-radius: 0;
-}
-.PreactCalendar-day--rangeStart {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.PreactCalendar-day--rangeEnd {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-.PreactCalendar-day--rangeStart.PreactCalendar-day--rangeEnd {
-  border-radius: 6px;
 }
 .PreactCalendar-day--selected,
 .PreactCalendar-day--selected:hover:not(:disabled) {
@@ -253,97 +205,33 @@
 }
 
 /* lib/PreactDatefield.css */
-:root {
+:where(:root) {
   --preact-datefield-font-size: 0.875rem;
-  --preact-datefield-light-text: #222;
-  --preact-datefield-light-border: #c7c7c7;
-  --preact-datefield-light-field-bg: #fff;
-  --preact-datefield-light-field-disabled-bg: #f0f0f0;
-  --preact-datefield-light-badge-bg: #e5e5e5;
-  --preact-datefield-light-placeholder: #888;
-  --preact-datefield-light-options-bg: #fff;
-  --preact-datefield-light-options-border: #ccc;
-  --preact-datefield-light-option-hover-bg: #f0f0f0;
-  --preact-datefield-light-option-active-bg: #e0e0e0;
-  --preact-datefield-light-clear-button-color: #4a4a4a;
-  --preact-datefield-light-chevron-fill: #666;
-  --preact-datefield-light-shadow: rgba(0, 0, 0, 0.1);
-  --preact-datefield-light-hover-clear-bg: rgba(0, 0, 0, 0.1);
-  --preact-datefield-light-option-disabled-text: #999;
-  --preact-datefield-light-option-disabled-bg: #fafafa;
-  --preact-datefield-dark-text: #f7f7f7;
-  --preact-datefield-dark-border: #555;
-  --preact-datefield-dark-field-bg: #222;
-  --preact-datefield-dark-field-disabled-bg: #282828;
-  --preact-datefield-dark-badge-bg: #555;
-  --preact-datefield-dark-placeholder: #999;
-  --preact-datefield-dark-options-bg: #222;
-  --preact-datefield-dark-options-border: #555;
-  --preact-datefield-dark-option-hover-bg: #444;
-  --preact-datefield-dark-option-active-bg: #555;
-  --preact-datefield-dark-clear-button-color: #aaa;
-  --preact-datefield-dark-chevron-fill: #aaa;
-  --preact-datefield-dark-shadow: rgba(0, 0, 0, 0.3);
-  --preact-datefield-dark-hover-clear-bg: rgba(255, 255, 255, 0.1);
-  --preact-datefield-dark-option-disabled-text: #777;
-  --preact-datefield-dark-option-disabled-bg: #2a2a2a;
+  --preact-datefield-text: light-dark(#222, #f7f7f7);
+  --preact-datefield-border: light-dark(#c7c7c7, #555);
+  --preact-datefield-field-bg: light-dark(#fff, #222);
+  --preact-datefield-field-disabled-bg: light-dark(#f0f0f0, #282828);
+  --preact-datefield-badge-bg: light-dark(#e5e5e5, #555);
+  --preact-datefield-placeholder: light-dark(#888, #999);
+  --preact-datefield-options-bg: light-dark(#fff, #222);
+  --preact-datefield-options-border: light-dark(#ccc, #555);
+  --preact-datefield-option-hover-bg: light-dark(#f0f0f0, #444);
+  --preact-datefield-option-active-bg: light-dark(#e0e0e0, #555);
+  --preact-datefield-clear-button-color: light-dark(#4a4a4a, #aaa);
+  --preact-datefield-chevron-fill: light-dark(#666, #aaa);
+  --preact-datefield-shadow: light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.3));
+  --preact-datefield-hover-clear-bg: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --preact-datefield-option-disabled-text: light-dark(#999, #777);
+  --preact-datefield-option-disabled-bg: light-dark(#fafafa, #2a2a2a);
 }
-:root,
-.PreactDatefield--light {
-  --preact-datefield-text: var(--preact-datefield-light-text);
-  --preact-datefield-border: var(--preact-datefield-light-border);
-  --preact-datefield-field-bg: var(--preact-datefield-light-field-bg);
-  --preact-datefield-field-disabled-bg: var(--preact-datefield-light-field-disabled-bg);
-  --preact-datefield-badge-bg: var(--preact-datefield-light-badge-bg);
-  --preact-datefield-placeholder: var(--preact-datefield-light-placeholder);
-  --preact-datefield-options-bg: var(--preact-datefield-light-options-bg);
-  --preact-datefield-options-border: var(--preact-datefield-light-options-border);
-  --preact-datefield-option-hover-bg: var(--preact-datefield-light-option-hover-bg);
-  --preact-datefield-option-active-bg: var(--preact-datefield-light-option-active-bg);
-  --preact-datefield-clear-button-color: var(--preact-datefield-light-clear-button-color);
-  --preact-datefield-chevron-fill: var(--preact-datefield-light-chevron-fill);
-  --preact-datefield-shadow: var(--preact-datefield-light-shadow);
-  --preact-datefield-hover-clear-bg: var(--preact-datefield-light-hover-clear-bg);
-  --preact-datefield-option-disabled-text: var(--preact-datefield-light-option-disabled-text);
-  --preact-datefield-option-disabled-bg: var(--preact-datefield-light-option-disabled-bg);
+:where(.PreactDatefield--light) {
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  .PreactDatefield--system {
-    --preact-datefield-text: var(--preact-datefield-dark-text);
-    --preact-datefield-border: var(--preact-datefield-dark-border);
-    --preact-datefield-field-bg: var(--preact-datefield-dark-field-bg);
-    --preact-datefield-field-disabled-bg: var(--preact-datefield-dark-field-disabled-bg);
-    --preact-datefield-badge-bg: var(--preact-datefield-dark-badge-bg);
-    --preact-datefield-placeholder: var(--preact-datefield-dark-placeholder);
-    --preact-datefield-options-bg: var(--preact-datefield-dark-options-bg);
-    --preact-datefield-options-border: var(--preact-datefield-dark-options-border);
-    --preact-datefield-option-hover-bg: var(--preact-datefield-dark-option-hover-bg);
-    --preact-datefield-option-active-bg: var(--preact-datefield-dark-option-active-bg);
-    --preact-datefield-clear-button-color: var(--preact-datefield-dark-clear-button-color);
-    --preact-datefield-chevron-fill: var(--preact-datefield-dark-chevron-fill);
-    --preact-datefield-shadow: var(--preact-datefield-dark-shadow);
-    --preact-datefield-hover-clear-bg: var(--preact-datefield-dark-hover-clear-bg);
-    --preact-datefield-option-disabled-text: var(--preact-datefield-dark-option-disabled-text);
-    --preact-datefield-option-disabled-bg: var(--preact-datefield-dark-option-disabled-bg);
-  }
+:where(.PreactDatefield--dark) {
+  color-scheme: dark;
 }
-.PreactDatefield--dark {
-  --preact-datefield-text: var(--preact-datefield-dark-text);
-  --preact-datefield-border: var(--preact-datefield-dark-border);
-  --preact-datefield-field-bg: var(--preact-datefield-dark-field-bg);
-  --preact-datefield-field-disabled-bg: var(--preact-datefield-dark-field-disabled-bg);
-  --preact-datefield-badge-bg: var(--preact-datefield-dark-badge-bg);
-  --preact-datefield-placeholder: var(--preact-datefield-dark-placeholder);
-  --preact-datefield-options-bg: var(--preact-datefield-dark-options-bg);
-  --preact-datefield-options-border: var(--preact-datefield-dark-options-border);
-  --preact-datefield-option-hover-bg: var(--preact-datefield-dark-option-hover-bg);
-  --preact-datefield-option-active-bg: var(--preact-datefield-dark-option-active-bg);
-  --preact-datefield-clear-button-color: var(--preact-datefield-dark-clear-button-color);
-  --preact-datefield-chevron-fill: var(--preact-datefield-dark-chevron-fill);
-  --preact-datefield-shadow: var(--preact-datefield-dark-shadow);
-  --preact-datefield-hover-clear-bg: var(--preact-datefield-dark-hover-clear-bg);
-  --preact-datefield-option-disabled-text: var(--preact-datefield-dark-option-disabled-text);
-  --preact-datefield-option-disabled-bg: var(--preact-datefield-dark-option-disabled-bg);
+:where(.PreactDatefield--system) {
+  color-scheme: light dark;
 }
 .PreactDatefield {
   position: relative;
@@ -478,9 +366,7 @@
   fill: currentColor;
 }
 .PreactDatefield-calendarPopper {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: fixed;
   width: max-content;
   z-index: 100;
 }
@@ -510,11 +396,11 @@
   transform: rotate(180deg);
 }
 .PreactDatefield-options {
-  inset-block-start: 2px;
   list-style-type: none;
   padding: 0;
   margin: 0;
   min-width: 50px;
+  max-width: calc(100vw - 16px);
   max-height: 200px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -661,6 +547,7 @@
   border: none;
   border-radius: 0;
   box-shadow: none;
+  max-width: none;
   max-height: none;
   overflow-y: auto;
   overscroll-behavior: contain;

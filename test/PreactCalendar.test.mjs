@@ -197,50 +197,6 @@ test("U3: PreactCalendar enforces minValue/maxValue bounds and disables Today wh
   }
 });
 
-test("U3: PreactCalendar range mode supports dual months and auto-orders reversed clicks", async () => {
-  const dom = setupMiniDom();
-  const container = dom.document.createElement("div");
-  dom.document.body.appendChild(container);
-  const changes = [];
-
-  try {
-    render(
-      h(PreactCalendar, {
-        id: "cal-range",
-        mode: "date",
-        selectionMode: "range",
-        months: 2,
-        timezone: "Asia/Dubai",
-        locale: "en-US",
-        now: FIXED_NOW,
-        onChange: (v) => changes.push(v),
-      }),
-      container,
-    );
-    await dom.flush();
-
-    // Two grids rendered (March 2026 and April 2026)
-    assert.equal(container.querySelectorAll('[role="grid"]').length, 2);
-
-    // Click April 5 first, then March 26 -> should emit ordered "2026-03-26/2026-04-05"
-    const apr5 = container.querySelector('button[data-date="2026-04-05"]');
-    const mar26 = container.querySelector('button[data-date="2026-03-26"]');
-    assert.ok(apr5 && mar26);
-
-    apr5.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
-    await dom.flush();
-    assert.deepEqual(changes, [], "first click only sets pending range start");
-
-    mar26.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
-    await dom.flush();
-    assert.deepEqual(changes, ["2026-03-26/2026-04-05"]);
-  } finally {
-    render(null, container);
-    await dom.flush();
-    dom.teardown();
-  }
-});
-
 test("U3: PreactCalendar datetime mode updates time controls and rejects DST spring-forward gaps", async () => {
   const dom = setupMiniDom();
   const container = dom.document.createElement("div");

@@ -688,9 +688,38 @@ function parseRelativeDateCandidates(tokens, consumed, today, dayFavor) {
     }
   }
   const offset = matchRelativeOffset(joined);
-  if (!offset) return [];
-  const delta = parseDurationDelta(offset.amount, offset.unit, offset.sign);
-  return delta ? [makeParsedDate(shiftDate(today, delta), allIndices)] : [];
+  if (offset) {
+    const delta = parseDurationDelta(offset.amount, offset.unit, offset.sign);
+    if (delta) return [makeParsedDate(shiftDate(today, delta), allIndices)];
+  }
+  if (rem.length > 1) {
+    const hasNonRelDate = rem.some(
+      (r) => /^(\d{1,4})[/.-](\d{1,2})/.test(r.token) || monthMatches(r.token).length > 0
+    );
+    if (!hasNonRelDate) {
+      for (let i = 0; i < rem.length - 1; i += 1) {
+        const a = rem[i];
+        const b = rem[i + 1];
+        if (a && b && matchWeekdayDirection(a.token) && weekdayMatches(b.token).length) {
+          return parseRelativeDateCandidates(
+            tokens,
+            new Set(
+              tokens.map((_, idx) => idx).filter((idx) => idx !== a.index && idx !== b.index)
+            ),
+            today,
+            dayFavor
+          );
+        }
+      }
+      for (const r of rem) {
+        const kw = matchRelativeDayKeyword(r.token);
+        if (kw && !kw.part) {
+          return [makeParsedDate(shiftDate(today, { days: kw.days }), /* @__PURE__ */ new Set([r.index]))];
+        }
+      }
+    }
+  }
+  return [];
 }
 function parseDateCandidates(tokens, consumed, today, order, timeFavor, dayFavor, diag) {
   const rel = parseRelativeDateCandidates(tokens, consumed, today, dayFavor);
@@ -873,7 +902,7 @@ function parseDateCandidates(tokens, consumed, today, order, timeFavor, dayFavor
         /* @__PURE__ */ new Set([first.orig, second.orig, ...fy ? [fy.orig] : []])
       );
     }
-    if (dayToks[0]) {
+    if (dayToks[0] && !weekdayToks.length) {
       const fd = dayToks[0];
       const fy = yearNums[0] || null;
       push(
@@ -1099,9 +1128,11 @@ function extractExplicitDisplayHints(tokens, defaultTz) {
   let explicitBoundary = null;
   let sourceTimezone = defaultTz;
   const lastIdx = tokens.length - 1;
-  const tzMatch = (tokens[lastIdx] || "").match(/^\(([^()]+)\)$/);
-  if (tzMatch?.[1]) {
-    const canonical = resolveCanonicalTimeZone(tzMatch[1], defaultTz);
+  const lastTok = tokens[lastIdx] || "";
+  const tzMatch = lastTok.match(/^\(([^()]+)\)$/);
+  const rawTz = tzMatch?.[1] || (tokens.length > 1 && (/^(utc|gmt)$/.test(lastTok) || /^[a-z][a-z_+-]+\/[a-z][a-z0-9_+-]+(?:\/[a-z0-9_+-]+)?$/.test(lastTok)) ? lastTok : "");
+  if (rawTz) {
+    const canonical = resolveCanonicalTimeZone(rawTz, defaultTz);
     if (canonical) {
       sourceTimezone = canonical;
       consumed.add(lastIdx);
@@ -1334,8 +1365,43 @@ function parsePointInput(input, opts) {
   for (const t of timeCands) addTimeIndices(tokens, t.used, consumed);
   const diag = { bad: false };
   let dateCands = parseDateCandidates(tokens, consumed, today, order, effFavor, dayFavor, diag);
-  if (!dateCands.length && mode === "datetime" && (timeCands.length || explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay")) {
-    dateCands = [makeParsedDate(today, /* @__PURE__ */ new Set(), { exY: false, exM: false, exD: false })];
+  if (mode === "datetime" && !timeCands.length) {
+    for (let i = tokens.length - 1; i >= 0; i -= 1) {
+      if (consumed.has(i)) continue;
+      const t = normalizeToken(tokens[i] || "");
+      const h = toInt(t);
+      if (h === null || h > 23 || t.length > 2) continue;
+      const unusedByDates = dateCands.length > 0 && dateCands.every((dc) => !dc.used.has(i) && (dc.exM || dc.weekday != null));
+      if (!unusedByDates && dateCands.length > 0) continue;
+      let nextDates = dateCands;
+      if (!nextDates.length) {
+        const tryConsumed = new Set(consumed);
+        addTimeIndices(tokens, /* @__PURE__ */ new Set([i]), tryConsumed);
+        if (tryConsumed.size >= tokens.length) continue;
+        nextDates = parseDateCandidates(tokens, tryConsumed, today, order, effFavor, dayFavor);
+      }
+      if (nextDates.length) {
+        const parsedHours = parseTimeFields(
+          t,
+          void 0,
+          void 0,
+          void 0,
+          null,
+          allowS,
+          allowMs
+        );
+        if (parsedHours.length) {
+          dateCands = nextDates;
+          for (const item of parsedHours) timeCands.push({ ...item, used: /* @__PURE__ */ new Set([i]) });
+          addTimeIndices(tokens, /* @__PURE__ */ new Set([i]), consumed);
+          break;
+        }
+      }
+    }
+  }
+  if (!dateCands.length && mode === "datetime" && consumed.size === tokens.length && (timeCands.length || explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay")) {
+    const fallbackDay = sourceTimezone !== timezone ? getCalendarDateInTimeZone(now, sourceTimezone) : today;
+    dateCands = [makeParsedDate(fallbackDay, /* @__PURE__ */ new Set(), { exY: false, exM: false, exD: false })];
   }
   if (!dateCands.length) {
     return {

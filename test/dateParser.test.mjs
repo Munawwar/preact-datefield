@@ -956,3 +956,45 @@ test("M1: relative time words and offsets in datetime mode (now, in 30 mins, 2 h
   assert.equal(getDateGhostCompletion("30 mi"), "nutes");
   assert.equal(getDateGhostCompletion("2 hours a"), "go");
 });
+
+test("B1 (UI review): bare timezones, extra tokens, invalid dates with time, and weekday + bare hour", () => {
+  // NOW is 2026-03-24T12:00:00+04:00 (Asia/Dubai)
+  // Bare UTC / GMT / IANA timezones are parsed instead of ignored
+  assert.equal(first("3pm UTC", { mode: "datetime" })?.value, "2026-03-24T15:00:00.000Z");
+  assert.equal(
+    first("3pm UTC", { mode: "datetime" })?.label,
+    "Mar 24, 2026 - 7:00 PM (Asia/Dubai)",
+  );
+  assert.equal(first("tomorrow 3pm utc", { mode: "datetime" })?.value, "2026-03-25T15:00:00.000Z");
+  assert.equal(first("tomorrow 3pm gmt", { mode: "datetime" })?.value, "2026-03-25T15:00:00.000Z");
+  assert.equal(
+    first("Mar 25 10am America/New_York", { mode: "datetime" })?.value,
+    "2026-03-25T14:00:00.000Z",
+  );
+
+  // Unknown trailing token does NOT silently drop "tomorrow" and turn it into today
+  const tomorrowWithExtra = first("tomorrow 3pm xyz", { mode: "datetime" });
+  assert.equal(tomorrowWithExtra?.value, "2026-03-25T11:00:00.000Z");
+  assert.equal(tomorrowWithExtra?.label, "Mar 25, 2026 - 3:00 PM (Asia/Dubai)");
+
+  // Unrecognized non-date word or invalid calendar date + time does NOT silently fall back to today
+  assert.deepEqual(labels("banana 3pm", { mode: "datetime" }), []);
+  const invalidWithTime = parseDate("Feb 30 3pm", { ...BASE, mode: "datetime" });
+  assert.equal(invalidWithTime.isValid, false);
+  assert.equal(invalidWithTime.invalidDetail, "invalid_date");
+
+  // Weekday / relative day + bare hour does NOT silently drop weekday into day-of-month
+  assert.deepEqual(labels("fri 9", { mode: "date" }), []);
+  assert.deepEqual(labels("fri 9", { mode: "datetime" }).slice(0, 2), [
+    "Past Friday, Mar 20, 2026 - 9:00 AM (Asia/Dubai)",
+    "Past Friday, Mar 20, 2026 - 9:00 PM (Asia/Dubai)",
+  ]);
+  assert.deepEqual(labels("tomorrow 9", { mode: "datetime" }), [
+    "Mar 25, 2026 - 9:00 AM (Asia/Dubai)",
+    "Mar 25, 2026 - 9:00 PM (Asia/Dubai)",
+  ]);
+  assert.equal(
+    first("next fri at 14", { mode: "datetime" })?.label,
+    "Upcoming Friday, Mar 27, 2026 - 2:00 PM (Asia/Dubai)",
+  );
+});

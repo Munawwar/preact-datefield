@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import {
   calendarPartsToUTCISO,
+  compareDates,
   daysInMonth,
   endOfWeek,
   formatISODate,
@@ -81,10 +82,22 @@ export default function PreactCalendar({
     () => isoToCalendarParts(value, mode, timezone),
     [value, mode, timezone],
   );
+  const minDate = useMemo(
+    () => (minValue ? isoToCalendarParts(minValue, mode, timezone) : null),
+    [minValue, mode, timezone],
+  );
+  const maxDate = useMemo(
+    () => (maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null),
+    [maxValue, mode, timezone],
+  );
 
   const initialAnchor = parsedValue
     ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day }
-    : today;
+    : minDate && compareDates(today, minDate) < 0
+      ? { year: minDate.year, month: minDate.month, day: minDate.day }
+      : maxDate && compareDates(today, maxDate) > 0
+        ? { year: maxDate.year, month: maxDate.month, day: maxDate.day }
+        : today;
 
   const [viewMonth, setViewMonth] = useState(() => ({
     year: initialAnchor.year,
@@ -119,15 +132,6 @@ export default function PreactCalendar({
     shouldFocusGridRef.current = false;
     dayButtonRefs.current.get(formatISODate(focusedDate))?.focus({ preventScroll: true });
   }, [focusedDate]);
-
-  const minDate = useMemo(
-    () => (minValue ? isoToCalendarParts(minValue, mode, timezone) : null),
-    [minValue, mode, timezone],
-  );
-  const maxDate = useMemo(
-    () => (maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null),
-    [maxValue, mode, timezone],
-  );
 
   /** @param {PlainDate} d */
   const isDateDisabled = (d) =>
@@ -241,11 +245,20 @@ export default function PreactCalendar({
 
   /** @param {{ hour: number, minute: number, second: number }} nextTime */
   const updateTime = (nextTime) => {
-    setTimeParts(nextTime);
+    const normalized = {
+      hour: nextTime.hour,
+      minute: nextTime.minute,
+      second: allowSeconds
+        ? nextTime.second
+        : isEndFavor && nextTime.hour === 23 && nextTime.minute === 59
+          ? 59
+          : 0,
+    };
+    setTimeParts(normalized);
     const target = parsedValue
       ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day }
       : focusedDate;
-    if (!isDateDisabled(target)) commitDateTime(target, nextTime);
+    if (!isDateDisabled(target)) commitDateTime(target, normalized);
   };
 
   const focusedIso = formatISODate(focusedDate);
@@ -385,7 +398,7 @@ export default function PreactCalendar({
                         disabled && "PreactCalendar-day--disabled",
                       )}
                       tabIndex={cell.inMonth && cell.iso === focusedIso ? 0 : -1}
-                      disabled={disabled}
+                      aria-disabled={disabled ? "true" : undefined}
                       aria-label={getLocalizedDayAriaLabel(cell, locale)}
                       aria-current={isToday ? "date" : undefined}
                       aria-pressed={isSelected ? "true" : "false"}

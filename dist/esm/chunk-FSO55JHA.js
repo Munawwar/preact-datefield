@@ -1639,6 +1639,7 @@ export {
   pad,
   daysInMonth,
   formatISODate,
+  compareDates,
   shiftDate,
   startOfWeek,
   endOfWeek,
@@ -1657,4 +1658,4 @@ export {
   getDateGhostCompletion,
   isoToDisplayLabel
 };
-//# sourceMappingURL=chunk-VJOSSVL5.js.map
+//# sourceMappingURL=chunk-FSO55JHA.js.map

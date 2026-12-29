@@ -1073,7 +1073,15 @@ function PreactCalendar({
     () => isoToCalendarParts(value, mode, timezone),
     [value, mode, timezone]
   );
-  const initialAnchor = parsedValue ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day } : today;
+  const minDate = T2(
+    () => minValue ? isoToCalendarParts(minValue, mode, timezone) : null,
+    [minValue, mode, timezone]
+  );
+  const maxDate = T2(
+    () => maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null,
+    [maxValue, mode, timezone]
+  );
+  const initialAnchor = parsedValue ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day } : minDate && compareDates(today, minDate) < 0 ? { year: minDate.year, month: minDate.month, day: minDate.day } : maxDate && compareDates(today, maxDate) > 0 ? { year: maxDate.year, month: maxDate.month, day: maxDate.day } : today;
   const [viewMonth, setViewMonth] = h2(() => ({
     year: initialAnchor.year,
     month: initialAnchor.month
@@ -1109,14 +1117,6 @@ function PreactCalendar({
     shouldFocusGridRef.current = false;
     dayButtonRefs.current.get(formatISODate(focusedDate))?.focus({ preventScroll: true });
   }, [focusedDate]);
-  const minDate = T2(
-    () => minValue ? isoToCalendarParts(minValue, mode, timezone) : null,
-    [minValue, mode, timezone]
-  );
-  const maxDate = T2(
-    () => maxValue ? isoToCalendarParts(maxValue, mode, timezone) : null,
-    [maxValue, mode, timezone]
-  );
   const isDateDisabled = (d3) => !isCalendarDateAllowed(d3, { minDate, maxDate, mode, minValue, maxValue, timezone });
   const weekdays = T2(
     () => getLocalizedWeekdays(locale, firstDayOfWeek),
@@ -1207,9 +1207,14 @@ function PreactCalendar({
     }
   };
   const updateTime = (nextTime) => {
-    setTimeParts(nextTime);
+    const normalized = {
+      hour: nextTime.hour,
+      minute: nextTime.minute,
+      second: allowSeconds ? nextTime.second : isEndFavor && nextTime.hour === 23 && nextTime.minute === 59 ? 59 : 0
+    };
+    setTimeParts(normalized);
     const target = parsedValue ? { year: parsedValue.year, month: parsedValue.month, day: parsedValue.day } : focusedDate;
-    if (!isDateDisabled(target)) commitDateTime(target, nextTime);
+    if (!isDateDisabled(target)) commitDateTime(target, normalized);
   };
   const focusedIso = formatISODate(focusedDate);
   const todayIso = formatISODate(today);
@@ -1316,7 +1321,7 @@ function PreactCalendar({
                       disabled && "PreactCalendar-day--disabled"
                     ),
                     tabIndex: cell.inMonth && cell.iso === focusedIso ? 0 : -1,
-                    disabled,
+                    "aria-disabled": disabled ? "true" : void 0,
                     "aria-label": getLocalizedDayAriaLabel(cell, locale),
                     "aria-current": isToday ? "date" : void 0,
                     "aria-pressed": isSelected ? "true" : "false",
@@ -3291,6 +3296,8 @@ var PreactDatefield = ({
       return attachPopover(rootElementRef.current, calendarPopperRef.current, { offset: 4 });
     }
   }, [getIsDropdownOpen, getIsCalendarOpen, CalendarComponent, shouldUseTray]);
+  const finalizeInputRef = A2(() => {
+  });
   y2(() => {
     if (!getIsCalendarOpen() || !CalendarComponent) return;
     const onOutside = (e3) => {
@@ -3300,6 +3307,7 @@ var PreactDatefield = ({
       );
       if (t3 && !rootElementRef.current?.contains(t3) && !calendarPopperRef.current?.contains(t3)) {
         setIsCalendarOpen(false);
+        finalizeInputRef.current();
       }
     };
     document.addEventListener("mousedown", onOutside);
@@ -3384,8 +3392,8 @@ var PreactDatefield = ({
       setIsDropdownOpen(true);
     }
   };
-  const handleInputBlur = () => {
-    if (getIsTrayOpen() || getIsCalendarOpen()) return;
+  const finalizeInput = () => {
+    const wasFocused = getIsFocused();
     setIsFocused(false);
     closeDropdown();
     const input = inputRef.current;
@@ -3411,7 +3419,12 @@ var PreactDatefield = ({
       }
     }
     setAnnouncement("");
-    if (onBlurProp && input) onBlurProp(new FocusEvent("blur"));
+    if (wasFocused && onBlurProp && input) onBlurProp(new FocusEvent("blur"));
+  };
+  finalizeInputRef.current = finalizeInput;
+  const handleInputBlur = () => {
+    if (getIsTrayOpen() || getIsCalendarOpen()) return;
+    finalizeInput();
   };
   const handleKeyDown = (e3, isTray = false) => {
     const navMethod = NAV_KEY_METHOD[e3.key];
@@ -3472,6 +3485,8 @@ var PreactDatefield = ({
     if (restoreFocus && !shouldUseTray && inputRef.current) {
       suppressFocusOpenRef.current = true;
       inputRef.current.focus();
+    } else {
+      finalizeInput();
     }
   };
   const handleCalendarToggle = (e3) => {

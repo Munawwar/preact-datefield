@@ -112,6 +112,10 @@
   background: var(--preact-datefield-field-bg);
   position: relative;
 }
+.PreactDatefield-field:focus-within {
+  outline: 2px solid var(--preact-calendar-accent, #0f766e);
+  outline-offset: 1px;
+}
 .PreactDatefield-field--disabled {
   background-color: var(--preact-datefield-field-disabled-bg);
   cursor: not-allowed;
@@ -212,14 +216,17 @@
 }
 
 .PreactDatefield-clearButton:hover,
-.PreactDatefield-clearButton:focus,
-.PreactDatefield-clearButton:focus-visible,
 .PreactDatefield-calendarButton:hover:not(:disabled),
 .PreactDatefield-calendarButton--open {
   background-color: var(--preact-datefield-hover-clear-bg);
   border-color: transparent;
   color: var(--preact-datefield-text);
-  outline: none;
+}
+
+.PreactDatefield-clearButton:focus-visible,
+.PreactDatefield-calendarButton:focus-visible {
+  outline: 2px solid var(--preact-calendar-accent, #0f766e);
+  outline-offset: 1px;
 }
 
 .PreactDatefield-calendarButton {
@@ -447,4 +454,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
+}
+
+@media (pointer: coarse) {
+  .PreactDatefield-input,
+  .PreactDatefield-ghost,
+  .PreactDatefield-trayInput {
+    font-size: max(16px, var(--preact-datefield-font-size));
+  }
 }

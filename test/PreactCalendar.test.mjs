@@ -176,9 +176,10 @@ test("U3: PreactCalendar enforces minValue/maxValue bounds and disables Today wh
     const mar4 = container.querySelector('button[data-date="2026-03-04"]');
     const mar5 = container.querySelector('button[data-date="2026-03-05"]');
     const mar21 = container.querySelector('button[data-date="2026-03-21"]');
-    assert.equal(mar4.disabled, true);
-    assert.equal(mar5.disabled, false);
-    assert.equal(mar21.disabled, true);
+    assert.equal(mar4.getAttribute("aria-disabled"), "true");
+    assert.equal(mar4.disabled, false, "A3: uses aria-disabled so roving focus keeps working");
+    assert.equal(mar5.getAttribute("aria-disabled"), null);
+    assert.equal(mar21.getAttribute("aria-disabled"), "true");
 
     mar4.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
     await dom.flush();
@@ -188,8 +189,96 @@ test("U3: PreactCalendar enforces minValue/maxValue bounds and disables Today wh
     await dom.flush();
     assert.deepEqual(changes, ["2026-03-05"]);
 
+    // A3: keyboard arrowing across disabled days keeps focusable roving tabindex intact
+    mar5.focus();
+    mar5.dispatchEvent(
+      new dom.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+    );
+    await dom.flush();
+    assert.equal(dom.document.activeElement, mar4);
+    assert.equal(mar4.tabIndex, 0);
+
     const todayBtn = container.querySelector(".PreactCalendar-footerButton");
     assert.equal(todayBtn.disabled, true, "Today button disabled when outside bounds");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("A3/B2: PreactCalendar clamps initial focus into minValue and clears hidden :59 seconds except at 11:59 PM (end)", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+  const changes = [];
+
+  try {
+    // 1. A3: empty value with future minValue opens on minValue's month with minValue focused
+    render(
+      h(PreactCalendar, {
+        id: "cal-clamp",
+        mode: "date",
+        value: "",
+        minValue: "2026-05-10",
+        timezone: "UTC",
+        locale: "en-US",
+        now: FIXED_NOW, // Mar 24 < May 10
+        autoFocus: true,
+        onChange: (v) => changes.push(v),
+      }),
+      container,
+    );
+    await dom.flush();
+    const may10 = container.querySelector('button[data-date="2026-05-10"]');
+    assert.ok(may10, "calendar opens on minValue month");
+    assert.equal(may10.tabIndex, 0);
+    assert.equal(dom.document.activeElement, may10);
+
+    render(null, container);
+    await dom.flush();
+
+    // 2. B2: timeFavor="end" + allowSeconds=false clears hidden :59 on non-11:59 PM edits,
+    //    but keeps 23:59:59.999 when selecting 11:59 PM
+    render(
+      h(PreactCalendar, {
+        id: "cal-b2",
+        mode: "datetime",
+        timeFavor: "end",
+        allowSeconds: false,
+        value: "",
+        timezone: "UTC",
+        locale: "en-US",
+        now: FIXED_NOW,
+        onChange: (v) => changes.push(v),
+      }),
+      container,
+    );
+    await dom.flush();
+
+    const hourSelect = container.querySelector('select[aria-label="Hour"]');
+    const minuteSelect = container.querySelector('select[aria-label="Minute"]');
+    // Change from initial 11:59 PM (23:59:59) -> 5:00 PM
+    hourSelect.value = "5";
+    hourSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    minuteSelect.value = "0";
+    minuteSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    assert.equal(changes.at(-1), "2026-03-24T17:00:00.000Z", "no hidden :59 seconds at 5:00 PM");
+
+    // Change back to 11:59 PM -> restores 23:59:59.999 end-of-day
+    hourSelect.value = "11";
+    hourSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    minuteSelect.value = "59";
+    minuteSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+    assert.equal(
+      changes.at(-1),
+      "2026-03-24T23:59:59.999Z",
+      "11:59 PM with timeFavor=end snaps to 23:59:59.999",
+    );
   } finally {
     render(null, container);
     await dom.flush();
@@ -347,6 +436,24 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
       null,
       "focusing another element outside closes calendar",
     );
+
+    // B3: typing invalid text, opening calendar, then clicking outside finalizes & reverts input
+    const input = container.querySelector("#with-cal");
+    input.focus();
+    await dom.flush();
+    input.value = "foo";
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+    assert.equal(input.value, "foo");
+
+    calBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.ok(dom.document.querySelector("#with-cal-calendar"));
+
+    dom.document.body.dispatchEvent(new dom.MouseEvent("mousedown", { bubbles: true }));
+    await dom.flush();
+    assert.equal(dom.document.querySelector("#with-cal-calendar"), null);
+    assert.equal(input.value, "Mar 18, 2026", "B3: outside click reverts invalid typed text");
   } finally {
     render(null, container);
     await dom.flush();

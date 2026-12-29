@@ -374,12 +374,15 @@ const PreactDatefield = ({
     }
   }, [getIsDropdownOpen, getIsCalendarOpen, CalendarComponent, shouldUseTray]);
 
+  const finalizeInputRef = useRef(() => {});
+
   useEffect(() => {
     if (!getIsCalendarOpen() || !CalendarComponent) return;
     const onOutside = (/** @type {Event} */ e) => {
       const t = /** @type {Node | null} */ (e.target);
       if (t && !rootElementRef.current?.contains(t) && !calendarPopperRef.current?.contains(t)) {
         setIsCalendarOpen(false);
+        finalizeInputRef.current();
       }
     };
     document.addEventListener("mousedown", onOutside);
@@ -483,8 +486,8 @@ const PreactDatefield = ({
     }
   };
 
-  const handleInputBlur = () => {
-    if (getIsTrayOpen() || getIsCalendarOpen()) return;
+  const finalizeInput = () => {
+    const wasFocused = getIsFocused();
     setIsFocused(false);
     closeDropdown();
 
@@ -516,7 +519,13 @@ const PreactDatefield = ({
     }
 
     setAnnouncement("");
-    if (onBlurProp && input) onBlurProp(new FocusEvent("blur"));
+    if (wasFocused && onBlurProp && input) onBlurProp(new FocusEvent("blur"));
+  };
+  finalizeInputRef.current = finalizeInput;
+
+  const handleInputBlur = () => {
+    if (getIsTrayOpen() || getIsCalendarOpen()) return;
+    finalizeInput();
   };
 
   /**
@@ -588,6 +597,8 @@ const PreactDatefield = ({
     if (restoreFocus && !shouldUseTray && inputRef.current) {
       suppressFocusOpenRef.current = true;
       inputRef.current.focus();
+    } else {
+      finalizeInput();
     }
   };
 

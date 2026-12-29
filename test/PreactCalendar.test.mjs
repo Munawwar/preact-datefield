@@ -143,6 +143,30 @@ test("U3: PreactCalendar roving-tabindex ARIA keyboard navigation and selection"
     // Escape calls onClose
     await pressGridKey("Escape");
     assert.equal(closedCount, 2);
+
+    // A2: Tab wraps cleanly between first and last focusable elements inside PreactCalendar
+    const prevBtn = container.querySelector('button[aria-label="Previous month"]');
+    const todayBtn = container.querySelector(".PreactCalendar-footerButton");
+    assert.ok(prevBtn && todayBtn);
+    prevBtn.focus();
+    const shiftTab = new dom.KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    prevBtn.dispatchEvent(shiftTab);
+    assert.equal(shiftTab.defaultPrevented, true);
+    assert.equal(dom.document.activeElement, todayBtn, "Shift+Tab from first wraps to last");
+
+    const fwdTab = new dom.KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    todayBtn.dispatchEvent(fwdTab);
+    assert.equal(fwdTab.defaultPrevented, true);
+    assert.equal(dom.document.activeElement, prevBtn, "Tab from last wraps to first");
   } finally {
     render(null, container);
     await dom.flush();
@@ -486,11 +510,24 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
     await mobileDom.flush();
 
     // Open mobile tray via input focus
-    mobileContainer.querySelector("#mob-cal").focus();
+    const mobInput = mobileContainer.querySelector("#mob-cal");
+    mobInput.focus();
     await mobileDom.flush();
     assert.ok(mobileDom.document.querySelector("#mob-cal-tray-input"), "mobile tray opens");
 
-    // Click calendar icon inside mobile tray -> closes tray and opens centered calendar modal
+    // A4: tray has accessible X close button that closes and returns focus to the field
+    const trayCloseBtn = mobileDom.document.querySelector(".PreactDatefield-trayCloseButton");
+    assert.ok(trayCloseBtn, "A4: tray X close button rendered");
+    assert.equal(trayCloseBtn.getAttribute("aria-label"), "Close");
+    trayCloseBtn.dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
+    await mobileDom.flush();
+    assert.equal(mobileDom.document.querySelector("#mob-cal-tray-input"), null, "tray closed via X");
+    assert.equal(mobileDom.document.activeElement, mobInput, "focus returned to field");
+
+    // Reopen tray -> click calendar icon -> closes tray and opens native <dialog> calendar modal
+    mobInput.blur();
+    mobInput.focus();
+    await mobileDom.flush();
     const trayCalBtn = mobileDom.document.querySelector(".PreactDatefield-trayCalendarButton");
     assert.ok(trayCalBtn, "calendar button present inside mobile tray");
     trayCalBtn.dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
@@ -499,13 +536,33 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
     assert.equal(mobileDom.document.querySelector("#mob-cal-tray-input"), null, "tray closed");
     const modal = mobileDom.document.querySelector(".PreactDatefield-calendarModal");
     assert.ok(modal, "mobile calendar modal opened");
+    assert.equal(modal.tagName, "DIALOG", "A4: mobile calendar uses native <dialog>");
 
-    modal
+    // A4: calendar modal has accessible X close button and returns focus to the field
+    const calCloseBtn = modal.querySelector(".PreactCalendar-closeButton");
+    assert.ok(calCloseBtn, "A4: calendar modal X close button rendered");
+    calCloseBtn.dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
+    await mobileDom.flush();
+    assert.equal(mobileDom.document.querySelector(".PreactDatefield-calendarModal"), null);
+    assert.equal(mobileDom.document.activeElement, mobInput, "focus returned to field on close");
+
+    // Reopen calendar modal and pick a day
+    mobInput.blur();
+    mobInput.focus();
+    await mobileDom.flush();
+    mobileDom.document
+      .querySelector(".PreactDatefield-trayCalendarButton")
+      .dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
+    await mobileDom.flush();
+
+    mobileDom.document
+      .querySelector(".PreactDatefield-calendarModal")
       .querySelector('button[data-date="2026-03-21"]')
       .dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
     await mobileDom.flush();
     assert.deepEqual(mobileChanges, ["2026-03-21"]);
     assert.equal(mobileDom.document.querySelector(".PreactDatefield-calendarModal"), null);
+    assert.equal(mobileDom.document.activeElement, mobInput, "focus returned to field on day pick");
   } finally {
     render(null, mobileContainer);
     await mobileDom.flush();

@@ -42,6 +42,32 @@ import {
 // lib/utils.js
 var toHTMLId = (text) => text.replace(/[^a-zA-Z0-9\-_:.]/g, "");
 var cx = (...classes) => classes.filter(Boolean).join(" ");
+function trapFocusTab(container, e) {
+  if (e.key !== "Tab" || !container) return;
+  const focusables = (
+    /** @type {HTMLElement[]} */
+    Array.from(container.querySelectorAll("button, select, input, [tabindex]")).filter((el) => {
+      const h = (
+        /** @type {HTMLButtonElement} */
+        el
+      );
+      return !h.disabled && h.tabIndex >= 0;
+    })
+  );
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !container.contains(active)) {
+      e.preventDefault();
+      last?.focus();
+    }
+  } else if (active === last || !container.contains(active)) {
+    e.preventDefault();
+    first?.focus();
+  }
+}
 
 // lib/OptionsListbox.jsx
 import { jsx, jsxs } from "preact/jsx-runtime";
@@ -221,6 +247,8 @@ function PreactCalendar({
   maxValue,
   theme = "system",
   autoFocus = false,
+  showCloseButton = false,
+  inNativeDialog = false,
   now
 }) {
   const autoId = useId();
@@ -270,6 +298,10 @@ function PreactCalendar({
       setTimeError("");
     }
   }, [parsedValue]);
+  const dialogRef = useRef2(
+    /** @type {HTMLDivElement | null} */
+    null
+  );
   const dayButtonRefs = useRef2(
     /** @type {Map<string, HTMLButtonElement>} */
     /* @__PURE__ */ new Map()
@@ -398,17 +430,35 @@ function PreactCalendar({
     "div",
     {
       id: `${id}-calendar`,
+      ref: dialogRef,
       className: cx("PreactCalendar", `PreactDatefield--${theme}`, className),
-      role: "dialog",
-      "aria-label": "Calendar",
+      role: inNativeDialog ? void 0 : "dialog",
+      "aria-modal": inNativeDialog ? void 0 : "true",
+      "aria-label": inNativeDialog ? void 0 : "Calendar",
       onKeyDown: (e) => {
         if (e.key === "Escape") {
           e.preventDefault();
+          e.stopPropagation();
           onClose?.();
+        } else {
+          trapFocusTab(dialogRef.current, e);
         }
       },
       children: [
         /* @__PURE__ */ jsx2("div", { className: "PreactDatefield-srOnly", "aria-live": "polite", "aria-atomic": "true", children: announcement }),
+        showCloseButton && onClose ? /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-modalBar", children: [
+          /* @__PURE__ */ jsx2("span", { className: "PreactCalendar-modalTitle", children: "Choose date" }),
+          /* @__PURE__ */ jsx2(
+            "button",
+            {
+              type: "button",
+              className: "PreactCalendar-closeButton",
+              "aria-label": "Close",
+              onClick: onClose,
+              children: /* @__PURE__ */ jsx2("span", { "aria-hidden": "true", children: "\u2715" })
+            }
+          )
+        ] }) : null,
         /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-header", children: [
           /* @__PURE__ */ jsx2(
             "button",
@@ -638,6 +688,10 @@ var TraySearchList = ({
   children
 }) => {
   const [kbHeight, setKbHeight] = useState4(0);
+  const modalRef = useRef4(
+    /** @type {HTMLDivElement | null} */
+    null
+  );
   const inputRef = useRef4(
     /** @type {HTMLInputElement | null} */
     null
@@ -690,31 +744,52 @@ var TraySearchList = ({
     };
   }, [isOpen]);
   if (!isOpen) return null;
+  const closeButton = /* @__PURE__ */ jsx3(
+    "button",
+    {
+      type: "button",
+      className: "PreactDatefield-trayCloseButton",
+      "aria-label": "Close",
+      onClick: onClose,
+      children: /* @__PURE__ */ jsx3("span", { "aria-hidden": "true", children: "\u2715" })
+    }
+  );
   return /* @__PURE__ */ jsx3(
     "div",
     {
+      ref: modalRef,
       className: `PreactDatefield-modal PreactDatefield--${theme}`,
       onClick: (e) => {
         if (e.target === e.currentTarget) onClose();
       },
       onKeyDown: (e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        } else {
+          trapFocusTab(modalRef.current, e);
+        }
       },
       role: "dialog",
       "aria-modal": "true",
       "aria-labelledby": trayLabel ? `${id}-tray-label` : void 0,
+      "aria-label": trayLabel ? void 0 : "Select date",
       tabIndex: -1,
       children: /* @__PURE__ */ jsxs3("div", { className: `PreactDatefield-tray PreactDatefield--${theme}`, children: [
         /* @__PURE__ */ jsxs3("div", { className: "PreactDatefield-trayHeader", children: [
-          trayLabel && /* @__PURE__ */ jsx3(
-            "label",
-            {
-              id: `${id}-tray-label`,
-              className: "PreactDatefield-trayLabel",
-              htmlFor: `${id}-tray-input`,
-              children: trayLabel
-            }
-          ),
+          trayLabel ? /* @__PURE__ */ jsxs3("div", { className: "PreactDatefield-trayTop", children: [
+            /* @__PURE__ */ jsx3(
+              "label",
+              {
+                id: `${id}-tray-label`,
+                className: "PreactDatefield-trayLabel",
+                htmlFor: `${id}-tray-input`,
+                children: trayLabel
+              }
+            ),
+            closeButton
+          ] }) : null,
           /* @__PURE__ */ jsxs3(
             "div",
             {
@@ -755,7 +830,8 @@ var TraySearchList = ({
                       onOpenCalendar();
                     }
                   }
-                ) : null
+                ) : null,
+                !trayLabel ? closeButton : null
               ]
             }
           )
@@ -796,6 +872,37 @@ var Portal = ({ parent, children, rootElementRef }) => {
       dir
     ), style: { direction: dir }, children }) : children,
     target
+  );
+};
+var CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
+  useLayoutEffect2(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function" && !dialog.open) {
+      dialog.showModal();
+    }
+    return () => {
+      if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    };
+  }, [dialogRef]);
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled via dialog cancel event and PreactCalendar
+    /* @__PURE__ */ jsx4(
+      "dialog",
+      {
+        ref: dialogRef,
+        className: `PreactDatefield-calendarModal PreactDatefield--${theme}`,
+        "aria-label": "Calendar",
+        onCancel: (e) => {
+          e.preventDefault();
+          onClose();
+        },
+        onClick: (e) => {
+          if (e.target === e.currentTarget) onClose();
+        },
+        children
+      }
+    )
   );
 };
 function attachPopover(anchor, popper, { offset = 0, matchWidth = false } = {}) {
@@ -938,8 +1045,11 @@ var PreactDatefield = ({
     /** @type {HTMLDivElement | null} */
     null
   );
+  const calendarDialogRef = useRef5(
+    /** @type {HTMLDialogElement | null} */
+    null
+  );
   const suppressFocusOpenRef = useRef5(false);
-  const trayClosedExplicitlyRef = useRef5(false);
   const previousValidValueRef = useRef5(value || "");
   const lastCommittedRef = useRef5({ value: value || "", label: "" });
   useEffect4(() => {
@@ -1046,7 +1156,7 @@ var PreactDatefield = ({
   const finalizeInputRef = useRef5(() => {
   });
   useEffect4(() => {
-    if (!getIsCalendarOpen() || !CalendarComponent) return;
+    if (!getIsCalendarOpen() || !CalendarComponent || shouldUseTray) return;
     const onOutside = (e) => {
       const t = (
         /** @type {Node | null} */
@@ -1063,7 +1173,7 @@ var PreactDatefield = ({
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("focusin", onOutside);
     };
-  }, [getIsCalendarOpen, CalendarComponent, setIsCalendarOpen]);
+  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
   const clearCommitted = () => {
     previousValidValueRef.current = "";
     lastCommittedRef.current = { value: "", label: "" };
@@ -1092,12 +1202,11 @@ var PreactDatefield = ({
     setTrayActiveInputValue(displayLabel);
     setIsTrayOpen(true);
     setIsDropdownOpen(false);
-    trayClosedExplicitlyRef.current = false;
   };
   const closeTray = () => {
     setIsTrayOpen(false);
     setTrayActiveInputValue("");
-    trayClosedExplicitlyRef.current = true;
+    suppressFocusOpenRef.current = true;
     inputRef.current?.focus();
   };
   const applyEditedInput = (next, moveCaret = false) => {
@@ -1132,8 +1241,7 @@ var PreactDatefield = ({
     }
     if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
-      if (!trayClosedExplicitlyRef.current) openTray();
-      trayClosedExplicitlyRef.current = false;
+      openTray();
     } else {
       if (value) inputRef.current?.select();
       setIsDropdownOpen(true);
@@ -1228,8 +1336,11 @@ var PreactDatefield = ({
     }
   };
   const closeCalendar = (restoreFocus = true) => {
+    if (calendarDialogRef.current?.open && typeof calendarDialogRef.current.close === "function") {
+      calendarDialogRef.current.close();
+    }
     setIsCalendarOpen(false);
-    if (restoreFocus && !shouldUseTray && inputRef.current) {
+    if (restoreFocus && inputRef.current) {
       suppressFocusOpenRef.current = true;
       inputRef.current.focus();
     } else {
@@ -1307,7 +1418,9 @@ var PreactDatefield = ({
       minValue,
       maxValue,
       theme,
-      autoFocus: true
+      autoFocus: true,
+      showCloseButton: shouldUseTray,
+      inNativeDialog: shouldUseTray
     }
   ) : null;
   return /* @__PURE__ */ jsxs4(
@@ -1439,19 +1552,14 @@ var PreactDatefield = ({
               children: optionsListbox
             }
           ) : optionsListbox,
-          calendarElement ? shouldUseTray ? (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled by PreactCalendar dialog
-            /* @__PURE__ */ jsx4(
-              "div",
-              {
-                ref: calendarPopperRef,
-                className: `PreactDatefield-modal PreactDatefield-calendarModal PreactDatefield--${theme}`,
-                onClick: (e) => {
-                  if (e.target === e.currentTarget) closeCalendar(true);
-                },
-                children: calendarElement
-              }
-            )
+          calendarElement ? shouldUseTray ? /* @__PURE__ */ jsx4(
+            CalendarModalDialog,
+            {
+              dialogRef: calendarDialogRef,
+              theme,
+              onClose: () => closeCalendar(true),
+              children: calendarElement
+            }
           ) : /* @__PURE__ */ jsx4("div", { ref: calendarPopperRef, className: "PreactDatefield-calendarPopper", children: calendarElement }) : null
         ] }) })
       ]

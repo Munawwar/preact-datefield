@@ -1,5 +1,5 @@
 /** @param {PreactCalendarProps} props */
-export default function PreactCalendar({ id: idProp, className, mode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, theme, autoFocus, now, }: PreactCalendarProps): import("preact").JSX.Element;
+export default function PreactCalendar({ id: idProp, className, mode, value, onChange, onClose, timeFavor, timezone: timezoneProp, locale: localeProp, firstDayOfWeek: firstDayProp, allowSeconds, minValue, maxValue, theme, autoFocus, showCloseButton, inNativeDialog, now, }: PreactCalendarProps): import("preact").JSX.Element;
 export type PlainDate = import("./calendarUtils.js").PlainDate;
 export type PreactCalendarProps = {
     /**
@@ -62,6 +62,14 @@ export type PreactCalendarProps = {
      * Focus the active calendar day button on mount
      */
     autoFocus?: boolean | undefined;
+    /**
+     * Show an accessible X close button (used in mobile modal)
+     */
+    showCloseButton?: boolean | undefined;
+    /**
+     * Skip redundant role="dialog" when wrapped in a native <dialog>
+     */
+    inNativeDialog?: boolean | undefined;
     /**
      * Optional reference clock (primarily for tests)
      */

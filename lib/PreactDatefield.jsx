@@ -81,6 +81,43 @@ const Portal = ({ parent, children, rootElementRef }) => {
 };
 
 /**
+ * Native top-layer <dialog> modal wrapper for the mobile calendar picker.
+ * Provides automatic background inertness, ::backdrop, and Escape handling.
+ *
+ * @param {{ dialogRef: import("preact").RefObject<HTMLDialogElement>, theme: string, onClose: () => void, children: import("preact").VNode }} props
+ */
+const CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function" && !dialog.open) {
+      dialog.showModal();
+    }
+    return () => {
+      if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    };
+  }, [dialogRef]);
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled via dialog cancel event and PreactCalendar
+    <dialog
+      ref={dialogRef}
+      className={`PreactDatefield-calendarModal PreactDatefield--${theme}`}
+      aria-label="Calendar"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+};
+
+/**
  * Position a floating popover relative to an anchor element.
  * Uses native CSS Anchor Positioning when supported, with a lightweight
  * fixed-position JS fallback for older browsers.
@@ -234,8 +271,8 @@ const PreactDatefield = ({
   const rootElementRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const dropdownPopperRef = useRef(/** @type {HTMLUListElement | null} */ (null));
   const calendarPopperRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const calendarDialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
   const suppressFocusOpenRef = useRef(false);
-  const trayClosedExplicitlyRef = useRef(false);
   const previousValidValueRef = useRef(value || "");
   const lastCommittedRef = useRef({ value: value || "", label: "" });
 
@@ -377,7 +414,7 @@ const PreactDatefield = ({
   const finalizeInputRef = useRef(() => {});
 
   useEffect(() => {
-    if (!getIsCalendarOpen() || !CalendarComponent) return;
+    if (!getIsCalendarOpen() || !CalendarComponent || shouldUseTray) return;
     const onOutside = (/** @type {Event} */ e) => {
       const t = /** @type {Node | null} */ (e.target);
       if (t && !rootElementRef.current?.contains(t) && !calendarPopperRef.current?.contains(t)) {
@@ -391,7 +428,7 @@ const PreactDatefield = ({
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("focusin", onOutside);
     };
-  }, [getIsCalendarOpen, CalendarComponent, setIsCalendarOpen]);
+  }, [getIsCalendarOpen, CalendarComponent, shouldUseTray, setIsCalendarOpen]);
 
   const clearCommitted = () => {
     previousValidValueRef.current = "";
@@ -430,13 +467,12 @@ const PreactDatefield = ({
     setTrayActiveInputValue(displayLabel);
     setIsTrayOpen(true);
     setIsDropdownOpen(false);
-    trayClosedExplicitlyRef.current = false;
   };
 
   const closeTray = () => {
     setIsTrayOpen(false);
     setTrayActiveInputValue("");
-    trayClosedExplicitlyRef.current = true;
+    suppressFocusOpenRef.current = true;
     inputRef.current?.focus();
   };
 
@@ -477,8 +513,7 @@ const PreactDatefield = ({
     }
     if (getIsCalendarOpen()) setIsCalendarOpen(false);
     if (shouldUseTray) {
-      if (!trayClosedExplicitlyRef.current) openTray();
-      trayClosedExplicitlyRef.current = false;
+      openTray();
     } else {
       // Select all text on focus if there's a value, for easy replacement
       if (value) inputRef.current?.select();
@@ -593,8 +628,11 @@ const PreactDatefield = ({
   };
 
   const closeCalendar = (restoreFocus = true) => {
+    if (calendarDialogRef.current?.open && typeof calendarDialogRef.current.close === "function") {
+      calendarDialogRef.current.close();
+    }
     setIsCalendarOpen(false);
-    if (restoreFocus && !shouldUseTray && inputRef.current) {
+    if (restoreFocus && inputRef.current) {
       suppressFocusOpenRef.current = true;
       inputRef.current.focus();
     } else {
@@ -685,6 +723,8 @@ const PreactDatefield = ({
         maxValue={maxValue}
         theme={theme}
         autoFocus={true}
+        showCloseButton={shouldUseTray}
+        inNativeDialog={shouldUseTray}
       />
     ) : null;
 
@@ -825,16 +865,13 @@ const PreactDatefield = ({
           )}
           {calendarElement ? (
             shouldUseTray ? (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled by PreactCalendar dialog
-              <div
-                ref={calendarPopperRef}
-                className={`PreactDatefield-modal PreactDatefield-calendarModal PreactDatefield--${theme}`}
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) closeCalendar(true);
-                }}
+              <CalendarModalDialog
+                dialogRef={calendarDialogRef}
+                theme={theme}
+                onClose={() => closeCalendar(true)}
               >
                 {calendarElement}
-              </div>
+              </CalendarModalDialog>
             ) : (
               <div ref={calendarPopperRef} className="PreactDatefield-calendarPopper">
                 {calendarElement}

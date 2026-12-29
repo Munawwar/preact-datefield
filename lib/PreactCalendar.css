@@ -43,6 +43,7 @@
   z-index: 100;
 }
 
+.PreactCalendar-modalBar,
 .PreactCalendar-header,
 .PreactCalendar-timeRow,
 .PreactCalendar-footer {
@@ -52,10 +53,22 @@
   gap: 8px;
 }
 
+.PreactCalendar-modalBar {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--preact-datefield-options-border, #d4d4d8);
+}
+
+.PreactCalendar-modalTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .PreactCalendar-header {
   margin-bottom: 10px;
 }
 
+.PreactCalendar-closeButton,
 .PreactCalendar-navButton,
 .PreactCalendar-day,
 .PreactCalendar-select,
@@ -70,6 +83,7 @@
   cursor: pointer;
 }
 
+.PreactCalendar-closeButton,
 .PreactCalendar-navButton,
 .PreactCalendar-day {
   padding: 0;
@@ -81,6 +95,7 @@
   justify-content: center;
 }
 
+.PreactCalendar-closeButton,
 .PreactCalendar-navButton {
   width: 28px;
   height: 28px;
@@ -90,6 +105,11 @@
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.PreactCalendar-closeButton {
+  font-size: 14px;
+}
+
+.PreactCalendar-closeButton:hover,
 .PreactCalendar-navButton:hover,
 .PreactCalendar-day:hover:not([aria-disabled="true"]) {
   background: var(--preact-datefield-option-hover-bg, #f0f0f0);
@@ -97,6 +117,7 @@
   color: var(--preact-datefield-text, #222);
 }
 
+.PreactCalendar-closeButton:focus-visible,
 .PreactCalendar-navButton:focus-visible,
 .PreactCalendar-select:focus-visible,
 .PreactCalendar-timeSelect:focus-visible,
@@ -261,5 +282,10 @@
   .PreactCalendar-select,
   .PreactCalendar-timeSelect {
     font-size: max(16px, var(--preact-datefield-font-size, 0.875rem));
+  }
+
+  .PreactCalendar-closeButton {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -21,7 +21,7 @@ import {
   shiftDate,
   startOfWeek,
 } from "./calendarUtils.js";
-import { cx } from "./utils.js";
+import { cx, trapFocusTab } from "./utils.js";
 import "./PreactCalendar.css";
 
 /** @typedef {import("./calendarUtils.js").PlainDate} PlainDate */
@@ -43,6 +43,8 @@ import "./PreactCalendar.css";
  * @property {string} [maxValue] Maximum allowed ISO value (inclusive)
  * @property {"light" | "dark" | "system"} [theme="system"] Theme
  * @property {boolean} [autoFocus=false] Focus the active calendar day button on mount
+ * @property {boolean} [showCloseButton=false] Show an accessible X close button (used in mobile modal)
+ * @property {boolean} [inNativeDialog=false] Skip redundant role="dialog" when wrapped in a native <dialog>
  * @property {Date} [now] Optional reference clock (primarily for tests)
  */
 
@@ -66,6 +68,8 @@ export default function PreactCalendar({
   maxValue,
   theme = "system",
   autoFocus = false,
+  showCloseButton = false,
+  inNativeDialog = false,
   now,
 }) {
   const autoId = useId();
@@ -124,6 +128,7 @@ export default function PreactCalendar({
     }
   }, [parsedValue]);
 
+  const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const dayButtonRefs = useRef(/** @type {Map<string, HTMLButtonElement>} */ (new Map()));
   const shouldFocusGridRef = useRef(autoFocus);
 
@@ -291,20 +296,38 @@ export default function PreactCalendar({
   return (
     <div
       id={`${id}-calendar`}
+      ref={dialogRef}
       className={cx("PreactCalendar", `PreactDatefield--${theme}`, className)}
-      // biome-ignore lint/a11y/useSemanticElements: non-modal calendar popover positioned via Popper
-      role="dialog"
-      aria-label="Calendar"
+      role={inNativeDialog ? undefined : "dialog"}
+      aria-modal={inNativeDialog ? undefined : "true"}
+      aria-label={inNativeDialog ? undefined : "Calendar"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
+          e.stopPropagation();
           onClose?.();
+        } else {
+          trapFocusTab(dialogRef.current, e);
         }
       }}
     >
       <div className="PreactDatefield-srOnly" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
+
+      {showCloseButton && onClose ? (
+        <div className="PreactCalendar-modalBar">
+          <span className="PreactCalendar-modalTitle">Choose date</span>
+          <button
+            type="button"
+            className="PreactCalendar-closeButton"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            <span aria-hidden="true">&#x2715;</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="PreactCalendar-header">
         <button

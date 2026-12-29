@@ -1891,6 +1891,26 @@ function parseWordOrInt(raw) {
   }
   return null;
 }
+var PAST_OFFSET_RE = /^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+ago$/;
+var FUTURE_IN_RE = /^in\s+(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))$/;
+var FUTURE_AFTER_RE = /^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+(?:from\s+(?:now|today)|later|ahead)$/;
+function timeUnitMs(unit) {
+  if (/^(h|hrs?|hours?)$/.test(unit)) return 36e5;
+  if (/^(m|mins?|minutes?)$/.test(unit)) return 6e4;
+  if (/^(s|secs?|seconds?)$/.test(unit)) return 1e3;
+  return 0;
+}
+function matchRelativeOffset(str) {
+  const past = str.match(PAST_OFFSET_RE);
+  const m3 = past || str.match(FUTURE_IN_RE) || str.match(FUTURE_AFTER_RE);
+  if (!m3) return null;
+  const amount = parseWordOrInt(m3[1] || m3[3] || "");
+  if (amount === null) return null;
+  return { amount, unit: m3[2] || m3[4] || "", sign: (
+    /** @type {1 | -1} */
+    past ? -1 : 1
+  ) };
+}
 function normalizeDurationUnit(unit) {
   if (/^(d|days?)$/.test(unit)) return "day";
   if (/^(w|wks?|weeks?)$/.test(unit)) return "week";
@@ -2107,13 +2127,9 @@ function parseRelativeDateCandidates(tokens, consumed, today, dayFavor) {
       }
     }
   }
-  const pastMatch = joined.match(/^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+ago$/);
-  const futureMatch = joined.match(/^in\s+(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))$/) || joined.match(/^(?:(\d+)([a-z]+)|(.+?)\s+([a-z]+))\s+(?:from\s+(?:now|today)|later|ahead)$/);
-  const om = pastMatch || futureMatch;
-  if (!om) return [];
-  const amount = parseWordOrInt(om[1] || om[3] || "");
-  if (amount === null) return [];
-  const delta = parseDurationDelta(amount, om[2] || om[4] || "", pastMatch ? -1 : 1);
+  const offset = matchRelativeOffset(joined);
+  if (!offset) return [];
+  const delta = parseDurationDelta(offset.amount, offset.unit, offset.sign);
   return delta ? [makeParsedDate(shiftDate(today, delta), allIndices)] : [];
 }
 function parseDateCandidates(tokens, consumed, today, order, timeFavor, dayFavor, diag) {
@@ -2637,6 +2653,60 @@ function parseISODateTimeSuggestion(input, opts) {
   const ok = !(min !== null && max !== null && min > max) && isWithinBounds(suggestion, min, max);
   return { suggestion: ok ? suggestion : null, detail: ok ? null : "out_of_bounds" };
 }
+function parseRelativeTimeSuggestion(input, opts) {
+  const isNow = input === "now" || input === "right now";
+  let deltaMs = 0;
+  let hadSec = false;
+  if (!isNow) {
+    const offset = matchRelativeOffset(input);
+    if (!offset) return null;
+    const unitMs = timeUnitMs(offset.unit);
+    if (!unitMs) return null;
+    deltaMs = offset.sign * offset.amount * unitMs;
+    hadSec = unitMs === 1e3;
+  }
+  if (opts.mode !== "datetime" || hadSec && !opts.allowS && !opts.allowMs) {
+    return { suggestion: null, detail: null };
+  }
+  const { now, timezone, allowS, allowMs, min, max } = opts;
+  const rawMs = now.getTime();
+  const baseMs = allowMs ? rawMs : allowS || hadSec ? Math.floor(rawMs / 1e3) * 1e3 : Math.floor(rawMs / 6e4) * 6e4;
+  const epochMs = baseMs + deltaMs;
+  const z3 = getZonedParts(epochMs, timezone);
+  const ms = new Date(epochMs).getUTCMilliseconds();
+  const today = getCalendarDateInTimeZone(now, timezone);
+  const suggestion = makeSuggestion(
+    {
+      label: formatDateTimeLabel(
+        z3.year,
+        z3.month,
+        z3.day,
+        z3.hour,
+        z3.minute,
+        z3.second,
+        ms,
+        timezone,
+        allowS || hadSec,
+        allowMs
+      ),
+      value: new Date(epochMs).toISOString(),
+      score: 135,
+      timezone,
+      mode: "datetime",
+      inferredYear: false,
+      inferredMonth: false,
+      inferredDay: false,
+      inferredTime: false,
+      ...isNow ? { hint: "now" } : {},
+      ...z3,
+      millisecond: ms
+    },
+    today,
+    now
+  );
+  const ok = !(min !== null && max !== null && min > max) && isWithinBounds(suggestion, min, max);
+  return { suggestion: ok ? suggestion : null, detail: ok ? null : "out_of_bounds" };
+}
 function parsePointInput(input, opts) {
   const normalized = normalizeInput(input || "");
   const {
@@ -2682,6 +2752,14 @@ function parsePointInput(input, opts) {
       suggestions: iso.suggestion ? [iso.suggestion] : [],
       invalidDetail: iso.detail,
       invalidTimezone: iso.detail === "dst_gap" ? timezone : null
+    };
+  }
+  const relTime = parseRelativeTimeSuggestion(normalized, opts);
+  if (relTime) {
+    return {
+      suggestions: relTime.suggestion ? [relTime.suggestion] : [],
+      invalidDetail: relTime.detail,
+      invalidTimezone: null
     };
   }
   const tokens = normalized.split(" ").filter(Boolean);
@@ -2800,7 +2878,7 @@ function parseDate(input, options = {}) {
     error: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone)
   };
 }
-var GHOST_UNITS = ["day", "week", "month", "year"];
+var GHOST_UNITS = ["minute", "hour", "day", "week", "month", "year"];
 var GHOST_PLURAL_UNITS = GHOST_UNITS.map((u4) => `${u4}s`);
 var GHOST_GENERAL_WORDS = [
   ...RELATIVE_DAY_KEYS,
@@ -2842,7 +2920,7 @@ function getDateGhostCompletion(input) {
     minLen = 1;
   } else if (getDirectionOffset(prev) !== null && prev !== "current") {
     candidates = [...WEEKDAY_KEYS, "week", "month", "year"];
-  } else if (/^(days?|weeks?|months?|years?)$/.test(prev)) {
+  } else if (/^(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)$/.test(prev)) {
     candidates = ["ago", "from"];
     minLen = 1;
   } else if (prev === "from") {

@@ -879,3 +879,80 @@ test("M1/M3: noon, midday, and midnight time keywords", () => {
   assert.equal(getDateGhostCompletion("mid"), "night");
   assert.equal(getDateGhostCompletion("no"), "vember");
 });
+
+test("M1: relative time words and offsets in datetime mode (now, in 30 mins, 2 hours ago)", () => {
+  // NOW is 2026-03-24T12:00:00+04:00 (08:00:00Z)
+  const nowRes = first("now", { mode: "datetime" });
+  assert.equal(nowRes?.value, "2026-03-24T08:00:00.000Z");
+  assert.equal(nowRes?.label, "Mar 24, 2026 - 12:00 PM (Asia/Dubai)");
+  assert.equal(nowRes?.hint, "now");
+
+  assert.equal(first("right now", { mode: "datetime" })?.value, "2026-03-24T08:00:00.000Z");
+
+  // Minutes & hours offsets (digits, shorthands, and word numbers)
+  const in30 = first("in 30 mins", { mode: "datetime" });
+  assert.equal(in30?.value, "2026-03-24T08:30:00.000Z");
+  assert.equal(in30?.label, "Mar 24, 2026 - 12:30 PM (Asia/Dubai)");
+  assert.equal(in30?.hint, "in 30 min");
+
+  assert.equal(first("in 30m", { mode: "datetime" })?.value, "2026-03-24T08:30:00.000Z");
+  assert.equal(first("30 minutes from now", { mode: "datetime" })?.value, "2026-03-24T08:30:00.000Z");
+  assert.equal(first("30 mins ago", { mode: "datetime" })?.value, "2026-03-24T07:30:00.000Z");
+  assert.equal(first("a minute ago", { mode: "datetime" })?.value, "2026-03-24T07:59:00.000Z");
+
+  const twoHoursAgo = first("2 hours ago", { mode: "datetime" });
+  assert.equal(twoHoursAgo?.value, "2026-03-24T06:00:00.000Z");
+  assert.equal(twoHoursAgo?.label, "Mar 24, 2026 - 10:00 AM (Asia/Dubai)");
+  assert.equal(twoHoursAgo?.hint, "2 hours ago");
+
+  assert.equal(first("2h ago", { mode: "datetime" })?.value, "2026-03-24T06:00:00.000Z");
+  assert.equal(first("two hours ago", { mode: "datetime" })?.value, "2026-03-24T06:00:00.000Z");
+  assert.equal(first("in an hour", { mode: "datetime" })?.value, "2026-03-24T09:00:00.000Z");
+  assert.equal(first("in 2 hrs", { mode: "datetime" })?.value, "2026-03-24T10:00:00.000Z");
+  assert.equal(first("3 hours later", { mode: "datetime" })?.value, "2026-03-24T11:00:00.000Z");
+
+  // Date-only mode ignores time-only relative phrases
+  assert.deepEqual(labels("now", { mode: "date" }), []);
+  assert.deepEqual(labels("in 30 mins", { mode: "date" }), []);
+  assert.deepEqual(labels("2 hours ago", { mode: "date" }), []);
+
+  // Seconds offsets require allowSeconds or allowMilliseconds; default snaps hidden seconds off
+  const midMinuteNow = new Date("2026-03-24T08:15:42.250Z");
+  assert.equal(
+    first("now", { mode: "datetime", now: midMinuteNow })?.value,
+    "2026-03-24T08:15:00.000Z",
+  );
+  assert.equal(first("in 15 secs", { mode: "datetime", now: midMinuteNow }), null);
+  assert.equal(first("in 45 secs", { mode: "datetime", now: midMinuteNow }), null);
+  assert.equal(
+    first("in 45 secs", { mode: "datetime", now: midMinuteNow, allowSeconds: true })?.value,
+    "2026-03-24T08:16:27.000Z",
+  );
+
+  // Midnight rollover & DST spring-forward elapsed time
+  const lateNight = new Date("2026-03-24T22:30:00+04:00");
+  assert.equal(
+    first("in 3 hours", { mode: "datetime", now: lateNight })?.label,
+    "Mar 25, 2026 - 1:30 AM (Asia/Dubai)",
+  );
+  const preDst = new Date("2026-03-08T01:00:00-05:00");
+  assert.equal(
+    first("in 2 hours", { mode: "datetime", timezone: "America/New_York", now: preDst })?.label,
+    "Mar 8, 2026 - 4:00 AM (America/New_York)",
+  );
+
+  // Respects minValue/maxValue bounds
+  const blocked = parseDate("2 hours ago", {
+    ...BASE,
+    mode: "datetime",
+    minValue: "2026-03-24T08:00:00.000Z",
+  });
+  assert.equal(blocked.isValid, false);
+  assert.equal(blocked.invalidDetail, "out_of_bounds");
+
+  // Ghost completions for hours/minutes
+  assert.equal(getDateGhostCompletion("2 h"), "ours");
+  assert.equal(getDateGhostCompletion("1 h"), "our");
+  assert.equal(getDateGhostCompletion("30 mi"), "nutes");
+  assert.equal(getDateGhostCompletion("2 hours a"), "go");
+});

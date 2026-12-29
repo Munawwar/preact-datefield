@@ -4,6 +4,28 @@
   --preact-calendar-error: light-dark(#dc2626, #f87171);
 }
 
+@supports not (color: light-dark(#000, #fff)) {
+  :where(:root, .PreactDatefield--light) {
+    --preact-calendar-accent: #0f766e;
+    --preact-calendar-accent-text: #fff;
+    --preact-calendar-error: #dc2626;
+  }
+
+  :where(.PreactDatefield--dark) {
+    --preact-calendar-accent: #2dd4bf;
+    --preact-calendar-accent-text: #0f172a;
+    --preact-calendar-error: #f87171;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where(.PreactDatefield--system) {
+      --preact-calendar-accent: #2dd4bf;
+      --preact-calendar-accent-text: #0f172a;
+      --preact-calendar-error: #f87171;
+    }
+  }
+}
+
 .PreactCalendar {
   display: inline-block;
   width: max-content;

@@ -109,10 +109,16 @@ const CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const scroller = /** @type {HTMLElement} */ (
+      document.scrollingElement || document.documentElement
+    );
+    const prevOverflow = scroller.style.overflow;
+    scroller.style.overflow = "hidden";
     if (typeof dialog.showModal === "function" && !dialog.open) {
       dialog.showModal();
     }
     return () => {
+      scroller.style.overflow = prevOverflow;
       if (typeof dialog.close === "function" && dialog.open) dialog.close();
     };
   }, [dialogRef]);
@@ -643,6 +649,13 @@ const PreactDatefield = ({
    * @param {boolean} [isTray=false]
    */
   const handleKeyDown = (e, isTray = false) => {
+    if (shouldUseTray && !isTray) {
+      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+        e.preventDefault();
+        openTray();
+      }
+      return;
+    }
     const navMethod = NAV_KEY_METHOD[e.key];
     if (navMethod) {
       const isHomeEnd = e.key === "Home" || e.key === "End";
@@ -859,14 +872,16 @@ const PreactDatefield = ({
             onBlur={handleInputBlur}
             className={cx("PreactDatefield-input", disabled && "PreactDatefield-input--disabled")}
             role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={getIsDropdownOpen()}
-            aria-haspopup="listbox"
-            aria-controls={`${id}-options-listbox`}
-            aria-activedescendant={activeDescendantId}
+            aria-autocomplete={shouldUseTray ? undefined : "list"}
+            aria-expanded={shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen()}
+            aria-haspopup={shouldUseTray ? "dialog" : "listbox"}
+            aria-controls={shouldUseTray ? `${id}-tray-modal` : `${id}-options-listbox`}
+            aria-activedescendant={shouldUseTray ? undefined : activeDescendantId}
             aria-invalid={
               isInvalid || (hasEditedInput && Boolean(parsed.error)) ? "true" : undefined
             }
+            readOnly={shouldUseTray}
+            inputMode={shouldUseTray ? "none" : undefined}
             autocomplete="off"
             disabled={disabled}
             required={required && !value}

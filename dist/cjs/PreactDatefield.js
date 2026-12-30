@@ -1669,7 +1669,7 @@ var TraySearchList = ({
       roTimerRef.current = null;
     }, 10);
   };
-  y2(() => {
+  _2(() => {
     if (!isOpen) {
       setKbHeight(0);
       return;
@@ -1716,6 +1716,7 @@ var TraySearchList = ({
   return /* @__PURE__ */ u3(
     "div",
     {
+      id: `${id}-tray-modal`,
       ref: modalRef,
       className: cx("PreactDatefield-modal", themeClass),
       onClick: (e3) => {
@@ -3375,10 +3376,17 @@ var CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
   _2(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const scroller = (
+      /** @type {HTMLElement} */
+      document.scrollingElement || document.documentElement
+    );
+    const prevOverflow = scroller.style.overflow;
+    scroller.style.overflow = "hidden";
     if (typeof dialog.showModal === "function" && !dialog.open) {
       dialog.showModal();
     }
     return () => {
+      scroller.style.overflow = prevOverflow;
       if (typeof dialog.close === "function" && dialog.open) dialog.close();
     };
   }, [dialogRef]);
@@ -3833,6 +3841,13 @@ var PreactDatefield = ({
     finalizeInput();
   };
   const handleKeyDown = (e3, isTray = false) => {
+    if (shouldUseTray && !isTray) {
+      if (e3.key === "Enter" || e3.key === " " || e3.key === "ArrowDown") {
+        e3.preventDefault();
+        openTray();
+      }
+      return;
+    }
     const navMethod = NAV_KEY_METHOD[e3.key];
     if (navMethod) {
       const isHomeEnd = e3.key === "Home" || e3.key === "End";
@@ -4023,12 +4038,14 @@ var PreactDatefield = ({
                     onBlur: handleInputBlur,
                     className: cx("PreactDatefield-input", disabled && "PreactDatefield-input--disabled"),
                     role: "combobox",
-                    "aria-autocomplete": "list",
-                    "aria-expanded": getIsDropdownOpen(),
-                    "aria-haspopup": "listbox",
-                    "aria-controls": `${id}-options-listbox`,
-                    "aria-activedescendant": activeDescendantId,
+                    "aria-autocomplete": shouldUseTray ? void 0 : "list",
+                    "aria-expanded": shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen(),
+                    "aria-haspopup": shouldUseTray ? "dialog" : "listbox",
+                    "aria-controls": shouldUseTray ? `${id}-tray-modal` : `${id}-options-listbox`,
+                    "aria-activedescendant": shouldUseTray ? void 0 : activeDescendantId,
                     "aria-invalid": isInvalid || hasEditedInput && Boolean(parsed.error) ? "true" : void 0,
+                    readOnly: shouldUseTray,
+                    inputMode: shouldUseTray ? "none" : void 0,
                     autocomplete: "off",
                     disabled,
                     required: required && !value,

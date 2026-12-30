@@ -28,7 +28,7 @@ import {
 
 // lib/PreactDatefield.jsx
 import { createPortal } from "preact/compat";
-import { useEffect as useEffect4, useId as useId2, useLayoutEffect as useLayoutEffect2, useMemo as useMemo3, useRef as useRef5, useState as useState5 } from "preact/hooks";
+import { useEffect as useEffect3, useId as useId2, useLayoutEffect as useLayoutEffect3, useMemo as useMemo3, useRef as useRef5, useState as useState5 } from "preact/hooks";
 
 // lib/OptionsListbox.jsx
 import { forwardRef } from "preact/compat";
@@ -690,7 +690,7 @@ function PreactCalendar({
 }
 
 // lib/TraySearchList.jsx
-import { useEffect as useEffect3, useRef as useRef4, useState as useState4 } from "preact/hooks";
+import { useLayoutEffect as useLayoutEffect2, useRef as useRef4, useState as useState4 } from "preact/hooks";
 
 // lib/hooks.js
 import { useCallback as useCallback2, useMemo as useMemo2, useRef as useRef3, useState as useState3 } from "preact/hooks";
@@ -793,7 +793,7 @@ var TraySearchList = ({
       roTimerRef.current = null;
     }, 10);
   };
-  useEffect3(() => {
+  useLayoutEffect2(() => {
     if (!isOpen) {
       setKbHeight(0);
       return;
@@ -840,6 +840,7 @@ var TraySearchList = ({
   return /* @__PURE__ */ jsx3(
     "div",
     {
+      id: `${id}-tray-modal`,
       ref: modalRef,
       className: cx("PreactDatefield-modal", themeClass),
       onClick: (e) => {
@@ -964,7 +965,7 @@ var Portal = ({ parent, children, rootElementRef }) => {
       colorScheme: null
     }
   );
-  useEffect4(() => {
+  useEffect3(() => {
     if (rootElementRef?.current && target && typeof window !== "undefined") {
       const rootStyle = window.getComputedStyle(rootElementRef.current);
       const targetStyle = window.getComputedStyle(target);
@@ -995,13 +996,20 @@ var Portal = ({ parent, children, rootElementRef }) => {
   );
 };
 var CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
-  useLayoutEffect2(() => {
+  useLayoutEffect3(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const scroller = (
+      /** @type {HTMLElement} */
+      document.scrollingElement || document.documentElement
+    );
+    const prevOverflow = scroller.style.overflow;
+    scroller.style.overflow = "hidden";
     if (typeof dialog.showModal === "function" && !dialog.open) {
       dialog.showModal();
     }
     return () => {
+      scroller.style.overflow = prevOverflow;
       if (typeof dialog.close === "function" && dialog.open) dialog.close();
     };
   }, [dialogRef]);
@@ -1198,13 +1206,13 @@ var PreactDatefield = ({
       }, 1500);
     }
   };
-  useEffect4(
+  useEffect3(
     () => () => {
       if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
     },
     []
   );
-  useEffect4(() => {
+  useEffect3(() => {
     previousValidValueRef.current = value || "";
     if (!value) lastCommittedRef.current = { value: "", label: "" };
     if (value || !required) {
@@ -1215,7 +1223,7 @@ var PreactDatefield = ({
   const [isMobileScreen, setIsMobileScreen] = useState5(
     () => tray === "auto" && typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(`(max-width: ${trayBreakpoint})`).matches
   );
-  useEffect4(() => {
+  useEffect3(() => {
     if (tray !== "auto" || typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return;
     }
@@ -1280,7 +1288,7 @@ var PreactDatefield = ({
     [shouldUseTray, getIsFocused, hasEditedInput, inputValue]
   );
   const [isGhostOverflowing, setIsGhostOverflowing] = useState5(false);
-  useLayoutEffect2(() => {
+  useLayoutEffect3(() => {
     const el = inputRef.current;
     if (!ghostTail || !inputValue || !el) {
       setIsGhostOverflowing(false);
@@ -1290,7 +1298,7 @@ var PreactDatefield = ({
   }, [ghostTail, inputValue]);
   const visibleGhostTail = isGhostOverflowing ? "" : ghostTail;
   const noOptionsFound = parsed.error || "No dates found";
-  useLayoutEffect2(() => {
+  useLayoutEffect3(() => {
     const el = typeof document !== "undefined" ? inputRef.current : null;
     const labelledBy = el?.getAttribute("aria-labelledby") || "";
     const forLabel = el?.id ? document.querySelector(`label[for="${el.id}"]`) : null;
@@ -1311,7 +1319,7 @@ var PreactDatefield = ({
     setHasUserNavigated(false);
     optionsListboxRef.current?.clearActiveDescendant();
   };
-  useLayoutEffect2(() => {
+  useLayoutEffect3(() => {
     if (shouldUseTray || !rootElementRef.current) return;
     if (getIsDropdownOpen() && dropdownPopperRef.current) {
       return attachPopover(rootElementRef.current, dropdownPopperRef.current, {
@@ -1325,7 +1333,7 @@ var PreactDatefield = ({
   }, [getIsDropdownOpen, getIsCalendarOpen, CalendarComponent, shouldUseTray]);
   const finalizeInputRef = useRef5(() => {
   });
-  useEffect4(() => {
+  useEffect3(() => {
     if (!getIsCalendarOpen() || !CalendarComponent || shouldUseTray) return;
     const onOutside = (e) => {
       const t = (
@@ -1456,6 +1464,13 @@ var PreactDatefield = ({
     finalizeInput();
   };
   const handleKeyDown = (e, isTray = false) => {
+    if (shouldUseTray && !isTray) {
+      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+        e.preventDefault();
+        openTray();
+      }
+      return;
+    }
     const navMethod = NAV_KEY_METHOD[e.key];
     if (navMethod) {
       const isHomeEnd = e.key === "Home" || e.key === "End";
@@ -1559,7 +1574,7 @@ var PreactDatefield = ({
       inputRef.current.focus();
     }
   };
-  useLayoutEffect2(() => {
+  useLayoutEffect3(() => {
     if (!getIsFocused()) setInputValue(displayLabel);
   }, [displayLabel, getIsFocused]);
   const activeDescendantId = activeDescendantValue ? `${id}-option-${toHTMLId(activeDescendantValue)}` : void 0;
@@ -1646,12 +1661,14 @@ var PreactDatefield = ({
                     onBlur: handleInputBlur,
                     className: cx("PreactDatefield-input", disabled && "PreactDatefield-input--disabled"),
                     role: "combobox",
-                    "aria-autocomplete": "list",
-                    "aria-expanded": getIsDropdownOpen(),
-                    "aria-haspopup": "listbox",
-                    "aria-controls": `${id}-options-listbox`,
-                    "aria-activedescendant": activeDescendantId,
+                    "aria-autocomplete": shouldUseTray ? void 0 : "list",
+                    "aria-expanded": shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen(),
+                    "aria-haspopup": shouldUseTray ? "dialog" : "listbox",
+                    "aria-controls": shouldUseTray ? `${id}-tray-modal` : `${id}-options-listbox`,
+                    "aria-activedescendant": shouldUseTray ? void 0 : activeDescendantId,
                     "aria-invalid": isInvalid || hasEditedInput && Boolean(parsed.error) ? "true" : void 0,
+                    readOnly: shouldUseTray,
+                    inputMode: shouldUseTray ? "none" : void 0,
                     autocomplete: "off",
                     disabled,
                     required: required && !value,

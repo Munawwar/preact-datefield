@@ -522,6 +522,7 @@
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .PreactDatefield-calendarModal::backdrop {
   background: rgba(0, 0, 0, 0.35);
@@ -634,7 +635,7 @@
   background: rgba(0, 0, 0, 0.3);
   z-index: calc(var(--preact-datefield-z-index, 100) + 900);
   overscroll-behavior: contain;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 .PreactDatefield-tray {
   position: absolute;

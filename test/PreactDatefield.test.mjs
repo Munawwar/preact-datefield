@@ -281,11 +281,20 @@ test("UI: tray='auto' respects custom trayBreakpoint and prefills existing displ
   );
   try {
     const input = ctx.getInput();
+    // M2: main input acts as dialog trigger in tray mode (no soft keyboard flash)
+    assert.equal(input.readOnly, true, "M2: tray trigger input is readOnly");
+    assert.equal(input.getAttribute("inputmode"), "none", "M2: tray trigger sets inputMode='none'");
+    assert.equal(input.getAttribute("aria-haspopup"), "dialog", "M2: tray trigger aria-haspopup='dialog'");
+    assert.equal(input.getAttribute("aria-expanded"), "false", "M2: aria-expanded='false' before open");
+    assert.equal(input.getAttribute("aria-controls"), "df-tray-modal");
+
     input.focus();
     await ctx.dom.flush();
 
+    assert.equal(input.getAttribute("aria-expanded"), "true", "M2: aria-expanded='true' while tray open");
     const trayInput = ctx.dom.document.querySelector("#df-tray-input");
     assert.ok(trayInput, "mobile tray opens when custom trayBreakpoint matches");
+    assert.equal(ctx.dom.document.activeElement, trayInput, "M4: tray input focused immediately");
     assert.equal(trayInput.getAttribute("aria-autocomplete"), "list", "A6: tray aria-autocomplete");
     assert.equal(trayInput.value, "Mar 6, 2026", "tray input prefilled with existing display label");
     const trayListbox = ctx.dom.document.querySelector("#df-options-listbox");

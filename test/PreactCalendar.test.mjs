@@ -599,13 +599,14 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
     render(h(MobileWrapper, null), mobileContainer);
     await mobileDom.flush();
 
-    // Open mobile tray via input focus
+    // Open mobile tray via input focus -> M5 locks page scroll
     const mobInput = mobileContainer.querySelector("#mob-cal");
     mobInput.focus();
     await mobileDom.flush();
     assert.ok(mobileDom.document.querySelector("#mob-cal-tray-input"), "mobile tray opens");
+    assert.equal(mobileDom.document.documentElement.style.overflow, "hidden", "M5: tray locks page scroll");
 
-    // A4: tray has accessible X close button that closes and returns focus to the field
+    // A4: tray has accessible X close button that closes, restores scroll, and returns focus to the field
     const trayCloseBtn = mobileDom.document.querySelector(".PreactDatefield-trayCloseButton");
     assert.ok(trayCloseBtn, "A4: tray X close button rendered");
     assert.equal(trayCloseBtn.getAttribute("aria-label"), "Close");
@@ -613,10 +614,12 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
     await mobileDom.flush();
     assert.equal(mobileDom.document.querySelector("#mob-cal-tray-input"), null, "tray closed via X");
     assert.equal(mobileDom.document.activeElement, mobInput, "focus returned to field");
+    assert.equal(mobileDom.document.documentElement.style.overflow, undefined, "scroll lock released on close");
 
-    // Reopen tray -> click calendar icon -> closes tray and opens native <dialog> calendar modal
-    mobInput.blur();
-    mobInput.focus();
+    // M2: pressing Enter on focused tray trigger reopens tray
+    mobInput.dispatchEvent(
+      new mobileDom.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
     await mobileDom.flush();
     const trayCalBtn = mobileDom.document.querySelector(".PreactDatefield-trayCalendarButton");
     assert.ok(trayCalBtn, "calendar button present inside mobile tray");
@@ -627,14 +630,24 @@ test("U3: PreactDatefield enables calendar by default (lazy-mounted), allows sho
     const modal = mobileDom.document.querySelector(".PreactDatefield-calendarModal");
     assert.ok(modal, "mobile calendar modal opened");
     assert.equal(modal.tagName, "DIALOG", "A4: mobile calendar uses native <dialog>");
+    assert.equal(
+      mobileDom.document.documentElement.style.overflow,
+      "hidden",
+      "M5: mobile calendar modal keeps page scroll locked",
+    );
 
-    // A4: calendar modal has accessible X close button and returns focus to the field
+    // A4 + M5: calendar modal X close button returns focus and releases scroll lock
     const calCloseBtn = modal.querySelector(".PreactCalendar-closeButton");
     assert.ok(calCloseBtn, "A4: calendar modal X close button rendered");
     calCloseBtn.dispatchEvent(new mobileDom.MouseEvent("click", { bubbles: true }));
     await mobileDom.flush();
     assert.equal(mobileDom.document.querySelector(".PreactDatefield-calendarModal"), null);
     assert.equal(mobileDom.document.activeElement, mobInput, "focus returned to field on close");
+    assert.equal(
+      mobileDom.document.documentElement.style.overflow,
+      undefined,
+      "M5: scroll lock released after mobile calendar modal closes",
+    );
 
     // Reopen calendar modal and pick a day
     mobInput.blur();

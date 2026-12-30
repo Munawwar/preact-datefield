@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { subscribeToVirtualKeyboard } from "./hooks.js";
 import { cx, trapFocusTab } from "./utils.js";
 
@@ -78,7 +78,7 @@ const TraySearchList = ({
     }, 10);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) {
       setKbHeight(0);
       return;
@@ -127,6 +127,7 @@ const TraySearchList = ({
 
   return (
     <div
+      id={`${id}-tray-modal`}
       ref={modalRef}
       className={cx("PreactDatefield-modal", themeClass)}
       onClick={(e) => {

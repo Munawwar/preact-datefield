@@ -34,6 +34,10 @@ export type OptionsListboxProps = {
      */
     noOptionsFound: string;
     /**
+     * - Whether empty state is an explicit parse/range error
+     */
+    isError?: boolean | undefined;
+    /**
      * - Theme for styling
      */
     theme: string;
@@ -111,6 +115,7 @@ export type OptionsListboxRef = {
  * @property {(value: string) => void} [onActiveDescendantChange] - Callback when active descendant changes (for aria-activedescendant)
  * @property {() => void} [onClose] - Handle close after selection
  * @property {string} noOptionsFound - Empty state message
+ * @property {boolean} [isError=false] - Whether empty state is an explicit parse/range error
  * @property {string} theme - Theme for styling
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode

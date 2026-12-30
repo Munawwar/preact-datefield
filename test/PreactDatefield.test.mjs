@@ -485,7 +485,19 @@ test("UI: A6/A7 combobox, listbox labeling, status row, Tab kbd aria-hidden, and
     const statusRow = listbox.querySelector('[role="status"]');
     assert.ok(statusRow, "A6: empty/error message uses role='status'");
     assert.equal(statusRow.getAttribute("aria-disabled"), null);
+    assert.ok(
+      statusRow.className.includes("PreactDatefield-option--error"),
+      "A8: explicit parse error renders with distinct error class",
+    );
     assert.equal(statusRow.textContent, "Enter a date (this field is date-only)");
+
+    // Generic unrecognized input renders non-error empty status class
+    input.value = "banana";
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+    const emptyRow = listbox.querySelector('[role="status"]');
+    assert.ok(emptyRow?.className.includes("PreactDatefield-option--disabled"));
+    assert.equal(emptyRow?.textContent, "No dates found");
   } finally {
     render(null, container);
     await dom.flush();

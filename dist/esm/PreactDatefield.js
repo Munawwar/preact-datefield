@@ -82,6 +82,7 @@ var OptionsListbox = forwardRef(
     onActiveDescendantChange,
     onClose,
     noOptionsFound,
+    isError = false,
     theme,
     isOpen,
     shouldUseTray,
@@ -219,7 +220,10 @@ var OptionsListbox = forwardRef(
         }) : /* @__PURE__ */ jsx(
           "div",
           {
-            className: "PreactDatefield-option PreactDatefield-option--disabled",
+            className: cx(
+              "PreactDatefield-option",
+              isError ? "PreactDatefield-option--error" : "PreactDatefield-option--disabled"
+            ),
             role: "status",
             "aria-live": "polite",
             children: noOptionsFound
@@ -1591,6 +1595,7 @@ var PreactDatefield = ({
       onActiveDescendantChange: setActiveDescendantValue,
       onClose: shouldUseTray ? closeTray : closeDropdown,
       noOptionsFound,
+      isError: Boolean(parsed.error),
       theme,
       isOpen: isListOpen,
       shouldUseTray,

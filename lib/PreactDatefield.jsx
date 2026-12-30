@@ -797,6 +797,7 @@ const PreactDatefield = ({
       onActiveDescendantChange={setActiveDescendantValue}
       onClose={shouldUseTray ? closeTray : closeDropdown}
       noOptionsFound={noOptionsFound}
+      isError={Boolean(parsed.error)}
       theme={theme}
       isOpen={isListOpen}
       shouldUseTray={shouldUseTray}

@@ -163,7 +163,7 @@
 .PreactCalendar-weekday {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--preact-datefield-placeholder, #777);
+  color: var(--preact-datefield-hint, #5f5f5f);
   padding: 4px 0 6px;
   text-align: center;
 }
@@ -187,8 +187,7 @@
 }
 
 .PreactCalendar-day--outside {
-  color: var(--preact-datefield-placeholder, #777);
-  opacity: 0.55;
+  color: var(--preact-datefield-placeholder, #666);
 }
 
 .PreactCalendar-day--today,
@@ -230,7 +229,7 @@
 .PreactCalendar-timeZone {
   font-size: 0.75rem;
   font-weight: 400;
-  color: var(--preact-datefield-placeholder, #777);
+  color: var(--preact-datefield-hint, #5f5f5f);
 }
 
 .PreactCalendar-timeControls {

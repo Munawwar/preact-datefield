@@ -706,6 +706,7 @@ var OptionsListbox = D3(
     onActiveDescendantChange,
     onClose,
     noOptionsFound,
+    isError = false,
     theme,
     isOpen,
     shouldUseTray,
@@ -843,7 +844,10 @@ var OptionsListbox = D3(
         }) : /* @__PURE__ */ u3(
           "div",
           {
-            className: "PreactDatefield-option PreactDatefield-option--disabled",
+            className: cx(
+              "PreactDatefield-option",
+              isError ? "PreactDatefield-option--error" : "PreactDatefield-option--disabled"
+            ),
             role: "status",
             "aria-live": "polite",
             children: noOptionsFound
@@ -3968,6 +3972,7 @@ var PreactDatefield = ({
       onActiveDescendantChange: setActiveDescendantValue,
       onClose: shouldUseTray ? closeTray : closeDropdown,
       noOptionsFound,
+      isError: Boolean(parsed.error),
       theme,
       isOpen: isListOpen,
       shouldUseTray,

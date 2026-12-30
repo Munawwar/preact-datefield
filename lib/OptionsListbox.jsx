@@ -25,6 +25,7 @@ import { cx, toHTMLId } from "./utils.js";
  * @property {(value: string) => void} [onActiveDescendantChange] - Callback when active descendant changes (for aria-activedescendant)
  * @property {() => void} [onClose] - Handle close after selection
  * @property {string} noOptionsFound - Empty state message
+ * @property {boolean} [isError=false] - Whether empty state is an explicit parse/range error
  * @property {string} theme - Theme for styling
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
@@ -58,6 +59,7 @@ const OptionsListbox = forwardRef(
       onActiveDescendantChange,
       onClose,
       noOptionsFound,
+      isError = false,
       theme,
       isOpen,
       shouldUseTray,
@@ -213,7 +215,10 @@ const OptionsListbox = forwardRef(
           })
         ) : (
           <div
-            className="PreactDatefield-option PreactDatefield-option--disabled"
+            className={cx(
+              "PreactDatefield-option",
+              isError ? "PreactDatefield-option--error" : "PreactDatefield-option--disabled",
+            )}
             // biome-ignore lint/a11y/useSemanticElements: non-option empty/error status row
             role="status"
             aria-live="polite"

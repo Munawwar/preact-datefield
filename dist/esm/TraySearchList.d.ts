@@ -20,7 +20,7 @@ export type TraySearchListProps = {
      */
     trayLabel?: string | undefined;
     /**
-     * - Theme ('light' | 'dark' | 'system')
+     * - Theme ('inherit' | 'light' | 'dark' | 'system')
      */
     theme: string;
     /**
@@ -62,7 +62,7 @@ export type TraySearchListProps = {
  * @property {boolean} isOpen - Whether the tray is open
  * @property {() => void} onClose - Callback to close the tray
  * @property {string} [trayLabel] - Label for the tray header
- * @property {string} theme - Theme ('light' | 'dark' | 'system')
+ * @property {string} theme - Theme ('inherit' | 'light' | 'dark' | 'system')
  * @property {string} placeholder - Search input placeholder text
  * @property {string} value - Controlled search input value
  * @property {(value: string) => void} onInputChange - Handle input change

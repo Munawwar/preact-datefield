@@ -792,7 +792,7 @@ var OptionsListbox = D3(
       {
         className: cx(
           "PreactDatefield-options",
-          `PreactDatefield--${theme}`,
+          theme !== "inherit" && `PreactDatefield--${theme}`,
           shouldUseTray && "PreactDatefield-options--tray"
         ),
         role: hasOptions ? "listbox" : void 0,
@@ -1131,7 +1131,7 @@ function PreactCalendar({
   allowSeconds = false,
   minValue,
   maxValue,
-  theme = "system",
+  theme = "inherit",
   autoFocus = false,
   showCloseButton = false,
   inNativeDialog = false,
@@ -1349,7 +1349,11 @@ function PreactCalendar({
     {
       id: `${id}-calendar`,
       ref: dialogRef,
-      className: cx("PreactCalendar", `PreactDatefield--${theme}`, className),
+      className: cx(
+        "PreactCalendar",
+        theme !== "inherit" && `PreactDatefield--${theme}`,
+        className
+      ),
       role: inNativeDialog ? void 0 : "dialog",
       "aria-modal": inNativeDialog ? void 0 : "true",
       "aria-label": inNativeDialog ? void 0 : "Choose date",
@@ -1708,11 +1712,12 @@ var TraySearchList = ({
       children: /* @__PURE__ */ u3("span", { "aria-hidden": "true", children: "\u2715" })
     }
   );
+  const themeClass = theme !== "inherit" && `PreactDatefield--${theme}`;
   return /* @__PURE__ */ u3(
     "div",
     {
       ref: modalRef,
-      className: `PreactDatefield-modal PreactDatefield--${theme}`,
+      className: cx("PreactDatefield-modal", themeClass),
       onClick: (e3) => {
         if (e3.target === e3.currentTarget) onClose();
       },
@@ -1730,7 +1735,7 @@ var TraySearchList = ({
       "aria-labelledby": trayLabel ? `${id}-tray-label` : void 0,
       "aria-label": trayLabel ? void 0 : "Select date",
       tabIndex: -1,
-      children: /* @__PURE__ */ u3("div", { className: `PreactDatefield-tray PreactDatefield--${theme}`, children: [
+      children: /* @__PURE__ */ u3("div", { className: cx("PreactDatefield-tray", themeClass), children: [
         /* @__PURE__ */ u3("div", { className: "PreactDatefield-trayHeader", children: [
           trayLabel ? /* @__PURE__ */ u3("div", { className: "PreactDatefield-trayTop", children: [
             /* @__PURE__ */ u3(
@@ -3329,22 +3334,40 @@ function isoToDisplayLabel(value, options = {}) {
 // lib/PreactDatefield.jsx
 var Portal = ({ parent, children, rootElementRef }) => {
   const target = parent ?? (typeof document !== "undefined" ? document.body : null);
-  const [dir, setDir] = h2(
-    /** @type {string | null} */
-    null
+  const [inherited, setInherited] = h2(
+    /** @type {{ dir: string | null, colorScheme: string | null }} */
+    {
+      dir: null,
+      colorScheme: null
+    }
   );
   y2(() => {
     if (rootElementRef?.current && target && typeof window !== "undefined") {
-      const rootDir = window.getComputedStyle(rootElementRef.current).direction;
-      setDir(rootDir !== window.getComputedStyle(target).direction ? rootDir : null);
+      const rootStyle = window.getComputedStyle(rootElementRef.current);
+      const targetStyle = window.getComputedStyle(target);
+      setInherited({
+        dir: rootStyle.direction !== targetStyle.direction ? rootStyle.direction : null,
+        colorScheme: rootStyle.colorScheme && rootStyle.colorScheme !== targetStyle.colorScheme ? rootStyle.colorScheme : null
+      });
     }
   }, [rootElementRef, target]);
   if (!target) return null;
+  const needsWrap = Boolean(inherited.dir || inherited.colorScheme);
   return $2(
-    dir ? /* @__PURE__ */ u3("div", { dir: (
-      /** @type {"auto" | "rtl" | "ltr"} */
-      dir
-    ), style: { direction: dir }, children }) : children,
+    needsWrap ? /* @__PURE__ */ u3(
+      "div",
+      {
+        dir: (
+          /** @type {"auto" | "rtl" | "ltr" | undefined} */
+          inherited.dir || void 0
+        ),
+        style: {
+          ...inherited.dir ? { direction: inherited.dir } : null,
+          ...inherited.colorScheme ? { colorScheme: inherited.colorScheme } : null
+        },
+        children
+      }
+    ) : children,
     target
   );
 };
@@ -3365,7 +3388,10 @@ var CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
       "dialog",
       {
         ref: dialogRef,
-        className: `PreactDatefield-calendarModal PreactDatefield--${theme}`,
+        className: cx(
+          "PreactDatefield-calendarModal",
+          theme !== "inherit" && `PreactDatefield--${theme}`
+        ),
         "aria-label": "Choose date",
         onCancel: (e3) => {
           e3.preventDefault();
@@ -3467,7 +3493,7 @@ var PreactDatefield = ({
   required = false,
   disabled = false,
   formSubmitCompatible = false,
-  theme = "system",
+  theme = "inherit",
   tray = false,
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
@@ -3966,7 +3992,7 @@ var PreactDatefield = ({
         className,
         "PreactDatefield",
         disabled && "PreactDatefield--disabled",
-        `PreactDatefield--${theme}`
+        theme !== "inherit" && `PreactDatefield--${theme}`
       ),
       onClick: () => openOrToggleList(false),
       id: `${id}-root`,

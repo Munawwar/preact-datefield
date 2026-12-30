@@ -586,3 +586,35 @@ test("M7: subscribeToVirtualKeyboard measures baseline on subscribe and resets a
     dom.teardown();
   }
 });
+
+test("UI: V1 defaults to theme='inherit' (no forced color-scheme class) while supporting explicit themes", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const root = ctx.container.querySelector("#df-root");
+    assert.ok(!root.className.includes("PreactDatefield--system"));
+    assert.ok(!root.className.includes("PreactDatefield--inherit"));
+
+    ctx.getInput().focus();
+    await ctx.dom.flush();
+    assert.ok(!ctx.getListbox().className.includes("PreactDatefield--"));
+
+    ctx.container
+      .querySelector(".PreactDatefield-calendarButton")
+      .dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    const cal = ctx.dom.document.querySelector("#df-calendar");
+    assert.ok(cal && !cal.className.includes("PreactDatefield--"));
+  } finally {
+    await ctx.cleanup();
+  }
+
+  const darkCtx = await mountField({ mode: "date", theme: "dark" });
+  try {
+    assert.ok(darkCtx.container.querySelector("#df-root").className.includes("PreactDatefield--dark"));
+    darkCtx.getInput().focus();
+    await darkCtx.dom.flush();
+    assert.ok(darkCtx.getListbox().className.includes("PreactDatefield--dark"));
+  } finally {
+    await darkCtx.cleanup();
+  }
+});

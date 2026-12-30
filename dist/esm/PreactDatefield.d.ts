@@ -101,9 +101,9 @@ export type PreactDatefieldProps = {
      */
     formSubmitCompatible?: boolean | undefined;
     /**
-     * Theme
+     * Theme ('inherit' follows host page color-scheme)
      */
-    theme?: "light" | "dark" | "system" | undefined;
+    theme?: "inherit" | "light" | "dark" | "system" | undefined;
     /**
      * Enable mobile tray mode
      */

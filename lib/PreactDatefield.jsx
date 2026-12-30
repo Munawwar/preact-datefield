@@ -39,7 +39,7 @@ import "./PreactDatefield.css";
  * @property {boolean} [required=false] Required for form validation
  * @property {boolean} [disabled=false] Disable the component
  * @property {boolean} [formSubmitCompatible=false] Render a hidden input for form submission
- * @property {'light' | 'dark' | 'system'} [theme='system'] Theme
+ * @property {'inherit' | 'light' | 'dark' | 'system'} [theme='inherit'] Theme ('inherit' follows host page color-scheme)
  * @property {boolean | 'auto'} [tray=false] Enable mobile tray mode
  * @property {string} [trayBreakpoint='768px'] CSS breakpoint for auto tray mode
  * @property {string} [trayLabel] Label text for tray header
@@ -58,19 +58,38 @@ import "./PreactDatefield.css";
  */
 const Portal = ({ parent, children, rootElementRef }) => {
   const target = parent ?? (typeof document !== "undefined" ? document.body : null);
-  const [dir, setDir] = useState(/** @type {string | null} */ (null));
+  const [inherited, setInherited] = useState(
+    /** @type {{ dir: string | null, colorScheme: string | null }} */ ({
+      dir: null,
+      colorScheme: null,
+    }),
+  );
 
   useEffect(() => {
     if (rootElementRef?.current && target && typeof window !== "undefined") {
-      const rootDir = window.getComputedStyle(rootElementRef.current).direction;
-      setDir(rootDir !== window.getComputedStyle(target).direction ? rootDir : null);
+      const rootStyle = window.getComputedStyle(rootElementRef.current);
+      const targetStyle = window.getComputedStyle(target);
+      setInherited({
+        dir: rootStyle.direction !== targetStyle.direction ? rootStyle.direction : null,
+        colorScheme:
+          rootStyle.colorScheme && rootStyle.colorScheme !== targetStyle.colorScheme
+            ? rootStyle.colorScheme
+            : null,
+      });
     }
   }, [rootElementRef, target]);
 
   if (!target) return null;
+  const needsWrap = Boolean(inherited.dir || inherited.colorScheme);
   return createPortal(
-    dir ? (
-      <div dir={/** @type {"auto" | "rtl" | "ltr"} */ (dir)} style={{ direction: dir }}>
+    needsWrap ? (
+      <div
+        dir={/** @type {"auto" | "rtl" | "ltr" | undefined} */ (inherited.dir || undefined)}
+        style={{
+          ...(inherited.dir ? { direction: inherited.dir } : null),
+          ...(inherited.colorScheme ? { colorScheme: inherited.colorScheme } : null),
+        }}
+      >
         {children}
       </div>
     ) : (
@@ -102,7 +121,10 @@ const CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled via dialog cancel event and PreactCalendar
     <dialog
       ref={dialogRef}
-      className={`PreactDatefield-calendarModal PreactDatefield--${theme}`}
+      className={cx(
+        "PreactDatefield-calendarModal",
+        theme !== "inherit" && `PreactDatefield--${theme}`,
+      )}
       aria-label="Choose date"
       onCancel={(e) => {
         e.preventDefault();
@@ -232,7 +254,7 @@ const PreactDatefield = ({
   required = false,
   disabled = false,
   formSubmitCompatible = false,
-  theme = "system",
+  theme = "inherit",
   tray = false,
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
@@ -802,7 +824,7 @@ const PreactDatefield = ({
         className,
         "PreactDatefield",
         disabled && "PreactDatefield--disabled",
-        `PreactDatefield--${theme}`,
+        theme !== "inherit" && `PreactDatefield--${theme}`,
       )}
       onClick={() => openOrToggleList(false)}
       id={`${id}-root`}

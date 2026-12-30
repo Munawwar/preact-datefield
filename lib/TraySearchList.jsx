@@ -34,7 +34,7 @@ export const CalendarButton = ({ className, ...props }) => (
  * @property {boolean} isOpen - Whether the tray is open
  * @property {() => void} onClose - Callback to close the tray
  * @property {string} [trayLabel] - Label for the tray header
- * @property {string} theme - Theme ('light' | 'dark' | 'system')
+ * @property {string} theme - Theme ('inherit' | 'light' | 'dark' | 'system')
  * @property {string} placeholder - Search input placeholder text
  * @property {string} value - Controlled search input value
  * @property {(value: string) => void} onInputChange - Handle input change
@@ -123,10 +123,12 @@ const TraySearchList = ({
     </button>
   );
 
+  const themeClass = theme !== "inherit" && `PreactDatefield--${theme}`;
+
   return (
     <div
       ref={modalRef}
-      className={`PreactDatefield-modal PreactDatefield--${theme}`}
+      className={cx("PreactDatefield-modal", themeClass)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -146,7 +148,7 @@ const TraySearchList = ({
       aria-label={trayLabel ? undefined : "Select date"}
       tabIndex={-1}
     >
-      <div className={`PreactDatefield-tray PreactDatefield--${theme}`}>
+      <div className={cx("PreactDatefield-tray", themeClass)}>
         <div className="PreactDatefield-trayHeader">
           {trayLabel ? (
             <div className="PreactDatefield-trayTop">

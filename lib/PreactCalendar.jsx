@@ -43,7 +43,7 @@ import "./PreactCalendar.css";
  * @property {boolean} [allowSeconds=false] Show seconds field in datetime mode
  * @property {string} [minValue] Minimum allowed ISO value (inclusive)
  * @property {string} [maxValue] Maximum allowed ISO value (inclusive)
- * @property {"light" | "dark" | "system"} [theme="system"] Theme
+ * @property {"inherit" | "light" | "dark" | "system"} [theme="inherit"] Theme
  * @property {boolean} [autoFocus=false] Focus the active calendar day button on mount
  * @property {boolean} [showCloseButton=false] Show an accessible X close button (used in mobile modal)
  * @property {boolean} [inNativeDialog=false] Skip redundant role="dialog" when wrapped in a native <dialog>
@@ -68,7 +68,7 @@ export default function PreactCalendar({
   allowSeconds = false,
   minValue,
   maxValue,
-  theme = "system",
+  theme = "inherit",
   autoFocus = false,
   showCloseButton = false,
   inNativeDialog = false,
@@ -336,7 +336,11 @@ export default function PreactCalendar({
     <div
       id={`${id}-calendar`}
       ref={dialogRef}
-      className={cx("PreactCalendar", `PreactDatefield--${theme}`, className)}
+      className={cx(
+        "PreactCalendar",
+        theme !== "inherit" && `PreactDatefield--${theme}`,
+        className,
+      )}
       role={inNativeDialog ? undefined : "dialog"}
       aria-modal={inNativeDialog ? undefined : "true"}
       aria-label={inNativeDialog ? undefined : "Choose date"}

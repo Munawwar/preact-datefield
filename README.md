@@ -73,7 +73,7 @@ function App() {
 | `showClearButton` | `boolean` | `false` | Show clear action button |
 | `name` | `string` | `undefined` | Hidden input name |
 | `formSubmitCompatible` | `boolean` | `false` | Renders hidden input |
-| `theme` | `"light" \| "dark" \| "system"` | `"system"` | Visual theme |
+| `theme` | `"inherit" \| "light" \| "dark" \| "system"` | `"inherit"` | Visual theme (`"inherit"` follows page `color-scheme`) |
 | `tray` | `boolean \| "auto"` | `false` | Mobile tray mode |
 | `trayBreakpoint` | `string` | `"768px"` | Breakpoint when `tray="auto"` |
 | `trayLabel` | `string` | inferred | Tray title |

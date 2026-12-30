@@ -57,7 +57,7 @@ export type PreactCalendarProps = {
     /**
      * Theme
      */
-    theme?: "light" | "dark" | "system" | undefined;
+    theme?: "inherit" | "light" | "dark" | "system" | undefined;
     /**
      * Focus the active calendar day button on mount
      */

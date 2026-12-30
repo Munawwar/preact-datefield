@@ -160,7 +160,7 @@ const OptionsListbox = forwardRef(
       <div
         className={cx(
           "PreactDatefield-options",
-          `PreactDatefield--${theme}`,
+          theme !== "inherit" && `PreactDatefield--${theme}`,
           shouldUseTray && "PreactDatefield-options--tray",
         )}
         role={hasOptions ? "listbox" : undefined}

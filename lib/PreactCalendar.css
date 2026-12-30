@@ -40,7 +40,7 @@
   border: 1px solid var(--preact-datefield-options-border, #d4d4d8);
   border-radius: 8px;
   box-shadow: 0 8px 24px var(--preact-datefield-shadow, rgba(0, 0, 0, 0.14));
-  z-index: 100;
+  z-index: var(--preact-datefield-z-index, 100);
 }
 
 .PreactCalendar-modalBar,
@@ -218,9 +218,19 @@
   border-top: 1px solid var(--preact-datefield-options-border, #d4d4d8);
 }
 
+.PreactCalendar-timeRow {
+  flex-wrap: wrap;
+}
+
 .PreactCalendar-timeLabel {
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.PreactCalendar-timeZone {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--preact-datefield-placeholder, #777);
 }
 
 .PreactCalendar-timeControls {

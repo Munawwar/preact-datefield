@@ -38,14 +38,22 @@ const { default: PreactCalendar } = await import(
 const FIXED_NOW = new Date("2026-03-24T12:00:00+04:00");
 
 test("U3: getCalendarMonthGrid generates accurate UTC grids across week starts, leap years, and year boundaries", () => {
-  // March 2026 starts on Sunday (2026-03-01)
+  // March 2026 starts on Sunday (2026-03-01) — U5 always renders 6 rows for height stability
   const marSun = getCalendarMonthGrid(2026, 3, 0);
-  assert.equal(marSun.length, 5);
+  assert.equal(marSun.length, 6);
   assert.equal(marSun[0][0].iso, "2026-03-01");
   assert.equal(marSun[0][0].inMonth, true);
   assert.equal(marSun[4][2].iso, "2026-03-31");
   assert.equal(marSun[4][3].iso, "2026-04-01");
   assert.equal(marSun[4][3].inMonth, false);
+  assert.equal(marSun[5][6].iso, "2026-04-11");
+
+  // Feb 2026 starts on Sunday (28 days = 4 weeks) still pads to 6 rows (U5)
+  const feb2026 = getCalendarMonthGrid(2026, 2, 0);
+  assert.equal(feb2026.length, 6);
+  assert.equal(feb2026[0][0].iso, "2026-02-01");
+  assert.equal(feb2026[3][6].iso, "2026-02-28");
+  assert.equal(feb2026[4][0].inMonth, false);
 
   // March 2026 starting on Monday puts Feb 23..28 before Mar 1
   const marMon = getCalendarMonthGrid(2026, 3, 1);
@@ -401,6 +409,7 @@ test("U3: PreactCalendar datetime mode updates time controls and rejects DST spr
           changes.push(next);
           setVal(next);
         },
+        onClose: () => {},
       });
     }
 
@@ -411,11 +420,14 @@ test("U3: PreactCalendar datetime mode updates time controls and rejects DST spr
     const minuteSelect = container.querySelector('select[aria-label="Minute"]');
     assert.ok(hourSelect && minuteSelect);
 
-    // A7: Time label is linked to controls via role="group" + aria-labelledby
+    // A7 + U5: Time label includes short timezone (EST) and is linked via role="group", footer uses "Close"
     const timeLabel = container.querySelector("#cal-dt-calendar-time-label");
     const timeGroup = container.querySelector('[role="group"]');
-    assert.equal(timeLabel?.textContent, "Time");
+    assert.ok(timeLabel?.textContent.startsWith("Time"));
+    assert.ok(timeLabel?.textContent.includes("EST"), "U5: shows short timezone EST");
     assert.equal(timeGroup?.getAttribute("aria-labelledby"), "cal-dt-calendar-time-label");
+    const closeBtn = container.querySelector(".PreactCalendar-footerButton--primary");
+    assert.equal(closeBtn?.textContent, "Close", "U5: datetime footer button renamed to Close");
 
     // Change to 2:30 AM on 2026-03-08 in America/New_York (spring-forward gap!)
     minuteSelect.value = "30";
@@ -430,12 +442,13 @@ test("U3: PreactCalendar datetime mode updates time controls and rejects DST spr
     assert.ok(alert?.textContent.includes("daylight saving"), "DST gap error shown");
     assert.equal(changes.at(-1), "2026-03-08T06:30:00.000Z", "DST gap did not emit invalid ISO");
 
-    // Switch to PM -> 2:30 PM EDT is valid (18:30Z)
+    // Switch to PM -> 2:30 PM EDT is valid (18:30Z) and short timezone updates to EDT
     const meridiemBtn = container.querySelector(".PreactCalendar-meridiemButton");
     meridiemBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
     await dom.flush();
     assert.equal(container.querySelector('[role="alert"]'), null);
     assert.equal(changes.at(-1), "2026-03-08T18:30:00.000Z");
+    assert.ok(timeLabel?.textContent.includes("EDT"), "U5: short timezone updates across DST");
   } finally {
     render(null, container);
     await dom.flush();

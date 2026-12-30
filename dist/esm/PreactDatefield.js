@@ -14,6 +14,7 @@ import {
   getLocalizedMonthLabel,
   getLocalizedMonths,
   getLocalizedWeekdays,
+  getShortTimeZoneName,
   isCalendarDateAllowed,
   isoToCalendarParts,
   isoToDisplayLabel,
@@ -23,7 +24,7 @@ import {
   resolveTimezone,
   shiftDate,
   startOfWeek
-} from "./chunk-QMPY5R2X.js";
+} from "./chunk-SONHTTQL.js";
 
 // lib/PreactDatefield.jsx
 import { createPortal } from "preact/compat";
@@ -446,6 +447,12 @@ function PreactCalendar({
   const selectedIso = parsedValue ? formatISODate(parsedValue) : "";
   const hour12 = timeParts.hour % 12 || 12;
   const isPM = timeParts.hour >= 12;
+  const shortTz = useMemo(() => {
+    if (mode !== "datetime") return "";
+    const parsedMs = value ? Date.parse(value) : Number.NaN;
+    const refDate = Number.isNaN(parsedMs) ? new Date(Date.UTC(focusedDate.year, focusedDate.month - 1, focusedDate.day, 12)) : new Date(parsedMs);
+    return getShortTimeZoneName(refDate, timezone, locale);
+  }, [mode, value, focusedDate.year, focusedDate.month, focusedDate.day, timezone, locale]);
   const renderTimeSelect = (label, val, list, onVal) => /* @__PURE__ */ jsx2(
     "select",
     {
@@ -595,7 +602,15 @@ function PreactCalendar({
         ),
         mode === "datetime" ? /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-timeSection", children: [
           /* @__PURE__ */ jsxs2("div", { className: "PreactCalendar-timeRow", children: [
-            /* @__PURE__ */ jsx2("span", { id: `${id}-calendar-time-label`, className: "PreactCalendar-timeLabel", children: "Time" }),
+            /* @__PURE__ */ jsxs2("span", { id: `${id}-calendar-time-label`, className: "PreactCalendar-timeLabel", children: [
+              "Time",
+              shortTz ? /* @__PURE__ */ jsxs2("span", { className: "PreactCalendar-timeZone", title: timezone, children: [
+                " ",
+                "(",
+                shortTz,
+                ")"
+              ] }) : null
+            ] }),
             /* @__PURE__ */ jsxs2(
               "div",
               {
@@ -661,7 +676,7 @@ function PreactCalendar({
               type: "button",
               className: "PreactCalendar-footerButton PreactCalendar-footerButton--primary",
               onClick: onClose,
-              children: "Done"
+              children: "Close"
             }
           ) : null
         ] })
@@ -691,13 +706,21 @@ function useLive(initialValue) {
   );
   return [get, set];
 }
-var isTouch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches;
-var initHeight = typeof window !== "undefined" ? window.visualViewport?.height ?? 0 : 0;
 function subscribeToVirtualKeyboard({ heightCallback }) {
-  const vv = typeof window !== "undefined" ? window.visualViewport : null;
-  if (!isTouch || !vv) return null;
+  if (typeof window === "undefined") return null;
+  const vv = window.visualViewport;
+  if (!vv || !window.matchMedia?.("(pointer: coarse)")?.matches) return null;
+  let baseHeight = vv.height;
+  let lastWidth = vv.width;
   const onResize = () => {
-    const diff = initHeight - vv.height;
+    if (vv.width !== lastWidth) {
+      lastWidth = vv.width;
+      baseHeight = vv.height;
+      heightCallback?.(0, false);
+      return;
+    }
+    if (vv.height > baseHeight) baseHeight = vv.height;
+    const diff = baseHeight - vv.height;
     heightCallback?.(diff, diff > 150);
   };
   vv.addEventListener("resize", onResize, { passive: true });
@@ -878,6 +901,21 @@ var TraySearchList = ({
                     autoComplete: "off"
                   }
                 ),
+                value ? /* @__PURE__ */ jsx3(
+                  "button",
+                  {
+                    type: "button",
+                    className: "PreactDatefield-trayClearButton",
+                    "aria-label": "Clear search",
+                    onMouseDown: (e) => e.preventDefault(),
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      onInputChange("");
+                      inputRef.current?.focus();
+                    },
+                    children: /* @__PURE__ */ jsx3("span", { "aria-hidden": "true", children: "\u2715" })
+                  }
+                ) : null,
                 onOpenCalendar ? /* @__PURE__ */ jsx3(
                   CalendarButton,
                   {
@@ -1215,6 +1253,16 @@ var PreactDatefield = ({
     () => shouldUseTray || !getIsFocused() || !hasEditedInput ? "" : getDateGhostCompletion(inputValue),
     [shouldUseTray, getIsFocused, hasEditedInput, inputValue]
   );
+  const [isGhostOverflowing, setIsGhostOverflowing] = useState5(false);
+  useLayoutEffect2(() => {
+    const el = inputRef.current;
+    if (!ghostTail || !inputValue || !el) {
+      setIsGhostOverflowing(false);
+      return;
+    }
+    setIsGhostOverflowing(el.scrollWidth > el.clientWidth + 1 || el.scrollLeft > 0);
+  }, [ghostTail, inputValue]);
+  const visibleGhostTail = isGhostOverflowing ? "" : ghostTail;
   const noOptionsFound = parsed.error || "No dates found";
   useLayoutEffect2(() => {
     const el = typeof document !== "undefined" ? inputRef.current : null;
@@ -1323,8 +1371,8 @@ var PreactDatefield = ({
     applyEditedInput(e.currentTarget.value);
   };
   const acceptGhostCompletion = () => {
-    if (!ghostTail) return false;
-    applyEditedInput(inputValue + ghostTail, true);
+    if (!visibleGhostTail) return false;
+    applyEditedInput(inputValue + visibleGhostTail, true);
     return true;
   };
   const handleInputFocus = () => {
@@ -1397,7 +1445,7 @@ var PreactDatefield = ({
     }
     if (!isTray && e.key === "ArrowRight") {
       const input = inputRef.current;
-      if (ghostTail && input && input.selectionStart === inputValue.length && input.selectionEnd === inputValue.length) {
+      if (visibleGhostTail && input && input.selectionStart === inputValue.length && input.selectionEnd === inputValue.length) {
         e.preventDefault();
         acceptGhostCompletion();
       }
@@ -1408,7 +1456,7 @@ var PreactDatefield = ({
       } else if (getIsDropdownOpen() && (hasEditedInput || getHasUserNavigated())) {
         if (suggestions.length > 0) {
           optionsListboxRef.current?.selectActive();
-        } else if (ghostTail) {
+        } else if (visibleGhostTail) {
           e.preventDefault();
           acceptGhostCompletion();
         }
@@ -1584,9 +1632,9 @@ var PreactDatefield = ({
                     ...inputProps
                   }
                 ),
-                ghostTail ? /* @__PURE__ */ jsxs4("span", { className: "PreactDatefield-ghost", "aria-hidden": "true", children: [
+                visibleGhostTail ? /* @__PURE__ */ jsxs4("span", { className: "PreactDatefield-ghost", "aria-hidden": "true", children: [
                   /* @__PURE__ */ jsx4("span", { className: "PreactDatefield-ghostTyped", children: inputValue }),
-                  /* @__PURE__ */ jsx4("span", { className: "PreactDatefield-ghostTail", children: ghostTail })
+                  /* @__PURE__ */ jsx4("span", { className: "PreactDatefield-ghostTail", children: visibleGhostTail })
                 ] }) : null
               ] }),
               !disabled && showClearButton && value ? /* @__PURE__ */ jsx4(

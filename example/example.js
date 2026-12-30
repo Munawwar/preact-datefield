@@ -25,11 +25,12 @@ function DateOnlyExample({ theme }) {
   const [value, setValue] = useState("");
   return html`
     <div class="section">
-      <label for="date-only">Date Only</label>
+      <label for="date-only">Date Only (Clearable)</label>
       <${PreactDatefield}
         id="date-only"
         mode="date"
         theme=${theme}
+        showClearButton=${true}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}
@@ -153,18 +154,20 @@ function FormIntegrationExample({ theme }) {
         const formData = new FormData(e.currentTarget);
         alert("Form submitted! Hidden input 'event-date' value: " + formData.get("event-date"));
       }} style="display: flex; flex-direction: column; height: 100%;">
-        <label for="form-date">Form Integration (Required + Hidden Input)</label>
+        <label for="form-date">Required Form (Future Favor)</label>
         <${PreactDatefield}
           id="form-date"
           name="event-date"
           mode="date"
+          dayFavor="future"
+          showClearButton=${true}
           theme=${theme}
           className=${dateFieldClass}
           value=${value}
           onChange=${setValue}
           required=${true}
           formSubmitCompatible=${true}
-          placeholder="Required field"
+          placeholder="Try: Friday, Mar 6 (favors future)"
         />
         <div class="button-group" style="margin-top: 12px; margin-bottom: 8px;">
           <button type="submit">Submit Form</button>
@@ -210,7 +213,7 @@ function ProgrammaticExample({ theme }) {
       />
       <div class="button-group">
         <button type="button" onClick=${() => setValue("2026-03-25T14:00:00.000Z")}>Set: Mar 25, 10am ET</button>
-        <button type="button" onClick=${() => setValue("2026-12-31T23:59:59.999Z")}>Set: NYE</button>
+        <button type="button" onClick=${() => setValue("2027-01-01T05:00:00.000Z")}>Set: NYE Midnight ET</button>
         <button type="button" onClick=${() => setValue("")}>Clear</button>
       </div>
       <${ValueDisplay} value=${value} />
@@ -273,6 +276,7 @@ function TrayExample({ theme }) {
         mode="date"
         theme=${theme}
         tray="auto"
+        showClearButton=${true}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}

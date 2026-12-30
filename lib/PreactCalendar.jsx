@@ -14,6 +14,7 @@ import {
   getLocalizedMonthLabel,
   getLocalizedMonths,
   getLocalizedWeekdays,
+  getShortTimeZoneName,
   isCalendarDateAllowed,
   isoToCalendarParts,
   pad,
@@ -301,6 +302,14 @@ export default function PreactCalendar({
   const selectedIso = parsedValue ? formatISODate(parsedValue) : "";
   const hour12 = timeParts.hour % 12 || 12;
   const isPM = timeParts.hour >= 12;
+  const shortTz = useMemo(() => {
+    if (mode !== "datetime") return "";
+    const parsedMs = value ? Date.parse(value) : Number.NaN;
+    const refDate = Number.isNaN(parsedMs)
+      ? new Date(Date.UTC(focusedDate.year, focusedDate.month - 1, focusedDate.day, 12))
+      : new Date(parsedMs);
+    return getShortTimeZoneName(refDate, timezone, locale);
+  }, [mode, value, focusedDate.year, focusedDate.month, focusedDate.day, timezone, locale]);
 
   /**
    * @param {string} label
@@ -491,6 +500,12 @@ export default function PreactCalendar({
           <div className="PreactCalendar-timeRow">
             <span id={`${id}-calendar-time-label`} className="PreactCalendar-timeLabel">
               Time
+              {shortTz ? (
+                <span className="PreactCalendar-timeZone" title={timezone}>
+                  {" "}
+                  ({shortTz})
+                </span>
+              ) : null}
             </span>
             <div
               className="PreactCalendar-timeControls"
@@ -555,7 +570,7 @@ export default function PreactCalendar({
             className="PreactCalendar-footerButton PreactCalendar-footerButton--primary"
             onClick={onClose}
           >
-            Done
+            Close
           </button>
         ) : null}
       </div>

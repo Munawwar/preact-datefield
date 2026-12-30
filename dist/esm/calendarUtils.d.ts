@@ -40,6 +40,13 @@ export function getLocalizedWeekdays(locale: string | undefined, firstDayOfWeek:
 /** @param {string | undefined} locale */
 export function getLocalizedMonths(locale: string | undefined): string[];
 /**
+ * Resolve a concise display name for an IANA timezone (e.g. "EST", "EDT", "GMT+4", "UTC").
+ * @param {Date} date
+ * @param {string} timezone
+ * @param {string | undefined} locale
+ */
+export function getShortTimeZoneName(date: Date, timezone: string, locale: string | undefined): string;
+/**
  * @param {number} epochMs
  * @param {string} timezone
  * @returns {ZonedDateTimeParts}

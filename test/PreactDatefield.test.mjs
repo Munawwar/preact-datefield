@@ -3,6 +3,7 @@ import test from "node:test";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import { subscribeToVirtualKeyboard } from "../lib/hooks.js";
 import { setupMiniDom } from "./helpers/miniDom.mjs";
 
 async function mountField(props = {}, domOptions = {}) {
@@ -293,6 +294,19 @@ test("UI: tray='auto' respects custom trayBreakpoint and prefills existing displ
       "df-tray-label",
       "A6: tray listbox labelled by tray label",
     );
+    // M3: tray search input includes a clear X button that clears text and keeps focus on search input
+    const trayClearBtn = ctx.dom.document.querySelector(".PreactDatefield-trayClearButton");
+    assert.ok(trayClearBtn, "M3: tray clear button rendered when search text is non-empty");
+    assert.equal(trayClearBtn.getAttribute("aria-label"), "Clear search");
+    trayClearBtn.dispatchEvent(new ctx.dom.MouseEvent("click", { bubbles: true }));
+    await ctx.dom.flush();
+    assert.equal(trayInput.value, "", "M3: tray clear empties search input");
+    assert.equal(ctx.dom.document.activeElement, trayInput, "M3: focus stays on tray search input");
+    assert.equal(
+      ctx.dom.document.querySelector(".PreactDatefield-trayClearButton"),
+      null,
+      "M3: tray clear hides once input is empty",
+    );
   } finally {
     await ctx.cleanup();
   }
@@ -502,5 +516,73 @@ test("UI: U2 commits arrow-highlighted option on blur and U3 stops Escape propag
     assert.equal(input.value, "Jun 3, 2026");
   } finally {
     await ctx.cleanup();
+  }
+});
+
+test("UI: U6 hides ghost text when input overflows horizontally", async () => {
+  const ctx = await mountField({ mode: "date" });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    // Simulate horizontal overflow (scrollWidth > clientWidth)
+    input.clientWidth = 100;
+    input.scrollWidth = 180;
+    await ctx.typeText("tom");
+    assert.equal(
+      ctx.container.querySelector(".PreactDatefield-ghostTail"),
+      null,
+      "U6: ghost overlay hidden on horizontal overflow",
+    );
+    const rightEv = await ctx.pressKey("ArrowRight");
+    assert.equal(rightEv.defaultPrevented, false, "U6: hidden ghost tail is not accepted");
+
+    // Once text fits again, ghost tail renders normally
+    input.scrollWidth = 90;
+    await ctx.typeText("tomo");
+    assert.equal(ctx.container.querySelector(".PreactDatefield-ghostTail")?.textContent, "rrow");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("M7: subscribeToVirtualKeyboard measures baseline on subscribe and resets across orientation changes", () => {
+  const dom = setupMiniDom({ matchMedia: (q) => q === "(pointer: coarse)" });
+  try {
+    const listeners = new Set();
+    const vv = {
+      width: 390,
+      height: 844,
+      addEventListener: (_type, fn) => listeners.add(fn),
+      removeEventListener: (_type, fn) => listeners.delete(fn),
+    };
+    dom.window.visualViewport = vv;
+    const events = [];
+    const unsub = subscribeToVirtualKeyboard({
+      heightCallback: (h, visible) => events.push({ h, visible }),
+    });
+    assert.equal(typeof unsub, "function");
+
+    // Portrait keyboard opens (844 -> 520 => 324px)
+    vv.height = 520;
+    for (const fn of listeners) fn();
+    assert.deepEqual(events.at(-1), { h: 324, visible: true });
+
+    // Rotate to landscape (width 844, height 390) -> resets baseline instead of reporting fake 454px keyboard
+    vv.width = 844;
+    vv.height = 390;
+    for (const fn of listeners) fn();
+    assert.deepEqual(events.at(-1), { h: 0, visible: false });
+
+    // Landscape keyboard opens (390 -> 200 => 190px)
+    vv.height = 200;
+    for (const fn of listeners) fn();
+    assert.deepEqual(events.at(-1), { h: 190, visible: true });
+
+    unsub();
+    assert.equal(listeners.size, 0);
+  } finally {
+    dom.teardown();
   }
 });

@@ -403,6 +403,18 @@ const PreactDatefield = ({
       shouldUseTray || !getIsFocused() || !hasEditedInput ? "" : getDateGhostCompletion(inputValue),
     [shouldUseTray, getIsFocused, hasEditedInput, inputValue],
   );
+  const [isGhostOverflowing, setIsGhostOverflowing] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!ghostTail || !inputValue || !el) {
+      setIsGhostOverflowing(false);
+      return;
+    }
+    setIsGhostOverflowing(el.scrollWidth > el.clientWidth + 1 || el.scrollLeft > 0);
+  }, [ghostTail, inputValue]);
+
+  const visibleGhostTail = isGhostOverflowing ? "" : ghostTail;
   const noOptionsFound = parsed.error || "No dates found";
 
   useLayoutEffect(() => {
@@ -532,8 +544,8 @@ const PreactDatefield = ({
   };
 
   const acceptGhostCompletion = () => {
-    if (!ghostTail) return false;
-    applyEditedInput(inputValue + ghostTail, true);
+    if (!visibleGhostTail) return false;
+    applyEditedInput(inputValue + visibleGhostTail, true);
     return true;
   };
 
@@ -625,7 +637,7 @@ const PreactDatefield = ({
     if (!isTray && e.key === "ArrowRight") {
       const input = inputRef.current;
       if (
-        ghostTail &&
+        visibleGhostTail &&
         input &&
         input.selectionStart === inputValue.length &&
         input.selectionEnd === inputValue.length
@@ -640,7 +652,7 @@ const PreactDatefield = ({
       } else if (getIsDropdownOpen() && (hasEditedInput || getHasUserNavigated())) {
         if (suggestions.length > 0) {
           optionsListboxRef.current?.selectActive();
-        } else if (ghostTail) {
+        } else if (visibleGhostTail) {
           e.preventDefault();
           acceptGhostCompletion();
         }
@@ -838,10 +850,10 @@ const PreactDatefield = ({
             required={required && !value}
             {...inputProps}
           />
-          {ghostTail ? (
+          {visibleGhostTail ? (
             <span className="PreactDatefield-ghost" aria-hidden="true">
               <span className="PreactDatefield-ghostTyped">{inputValue}</span>
-              <span className="PreactDatefield-ghostTail">{ghostTail}</span>
+              <span className="PreactDatefield-ghostTail">{visibleGhostTail}</span>
             </span>
           ) : null}
         </div>

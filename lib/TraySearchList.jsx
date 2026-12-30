@@ -188,6 +188,21 @@ const TraySearchList = ({
               aria-label={trayLabel || placeholder}
               autoComplete="off"
             />
+            {value ? (
+              <button
+                type="button"
+                className="PreactDatefield-trayClearButton"
+                aria-label="Clear search"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInputChange("");
+                  inputRef.current?.focus();
+                }}
+              >
+                <span aria-hidden="true">&#x2715;</span>
+              </button>
+            ) : null}
             {onOpenCalendar ? (
               <CalendarButton
                 className="PreactDatefield-trayCalendarButton"

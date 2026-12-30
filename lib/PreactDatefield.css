@@ -1,6 +1,7 @@
 /* CSS Variables for theming */
 :where(:root) {
   --preact-datefield-font-size: 0.875rem;
+  --preact-datefield-z-index: 100;
   --preact-datefield-text: light-dark(#222, #f7f7f7);
   --preact-datefield-border: light-dark(#c7c7c7, #555);
   --preact-datefield-field-bg: light-dark(#fff, #222);
@@ -131,9 +132,11 @@
 
 .PreactDatefield-input,
 .PreactDatefield-ghost {
-  font-family: inherit;
+  font: inherit;
   font-size: var(--preact-datefield-font-size);
   line-height: 1.4;
+  letter-spacing: inherit;
+  word-spacing: inherit;
   padding: 4px;
   box-sizing: border-box;
 }
@@ -251,7 +254,7 @@
 .PreactDatefield-calendarPopper {
   position: fixed;
   width: max-content;
-  z-index: 100;
+  z-index: var(--preact-datefield-z-index, 100);
 }
 
 .PreactDatefield-calendarModal {
@@ -303,7 +306,7 @@
   box-sizing: border-box;
   border-radius: 4px;
   box-shadow: 0 2px 4px var(--preact-datefield-shadow);
-  z-index: 100;
+  z-index: var(--preact-datefield-z-index, 100);
   scrollbar-width: thin;
 }
 
@@ -316,8 +319,6 @@
   align-items: center;
   min-height: 38px;
   color: var(--preact-datefield-text);
-  content-visibility: auto;
-  contain-intrinsic-height: auto 38px;
 }
 
 .PreactDatefield-optionLabel {
@@ -382,7 +383,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.3);
-  z-index: 1000;
+  z-index: calc(var(--preact-datefield-z-index, 100) + 900);
   overscroll-behavior: contain;
   touch-action: none;
 }
@@ -482,6 +483,35 @@
   padding: 6px;
 }
 
+.PreactDatefield-trayClearButton {
+  background: var(--preact-datefield-badge-bg);
+  border: none;
+  box-shadow: none;
+  margin: 0 4px 0 6px;
+  padding: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--preact-datefield-clear-button-color);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.PreactDatefield-trayClearButton:hover {
+  background-color: var(--preact-datefield-hover-clear-bg);
+  color: var(--preact-datefield-text);
+}
+
+.PreactDatefield-trayClearButton:focus-visible {
+  outline: 2px solid var(--preact-calendar-accent, #0f766e);
+  outline-offset: 1px;
+}
+
 .PreactDatefield-virtualKeyboardSpacer {
   flex-shrink: 0;
 }
@@ -509,6 +539,12 @@
     width: 44px;
     height: 44px;
   }
+
+  .PreactDatefield-trayClearButton {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
 }
 
 @media (forced-colors: active) {
@@ -526,7 +562,8 @@
   .PreactDatefield-clearButton,
   .PreactDatefield-calendarButton,
   .PreactDatefield-chevron,
-  .PreactDatefield-trayCloseButton {
+  .PreactDatefield-trayCloseButton,
+  .PreactDatefield-trayClearButton {
     transition: none;
   }
 }

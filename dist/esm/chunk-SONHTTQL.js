@@ -33,10 +33,9 @@ var endOfWeek = (d, firstDayOfWeek) => shiftDate(startOfWeek(d, firstDayOfWeek),
 function getCalendarMonthGrid(year, month, firstDayOfWeek = 0) {
   const start = (firstDayOfWeek % 7 + 7) % 7;
   const leading = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - start + 7) % 7;
-  const weekCount = Math.ceil((leading + daysInMonth(year, month)) / 7);
   const weeks = [];
   let offset = 1 - leading;
-  for (let w = 0; w < weekCount; w += 1) {
+  for (let w = 0; w < 6; w += 1) {
     const week = [];
     for (let d = 0; d < 7; d += 1, offset += 1) {
       const u = new Date(Date.UTC(year, month - 1, offset));
@@ -84,6 +83,17 @@ var getLocalizedMonthLabel = (year, month, locale) => fmtUTC(locale, { month: "l
 var getLocalizedDayAriaLabel = (d, locale) => fmtUTC(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(
   new Date(Date.UTC(d.year, d.month - 1, d.day))
 );
+function getShortTimeZoneName(date, timezone, locale) {
+  try {
+    const part = new Intl.DateTimeFormat(locale, {
+      timeZone: timezone,
+      timeZoneName: "short"
+    }).formatToParts(date).find((p) => p.type === "timeZoneName")?.value;
+    return part || timezone;
+  } catch {
+    return timezone;
+  }
+}
 function getTzFormatter(timezone) {
   let fmt = tzFormatterCache.get(timezone);
   if (!fmt) {
@@ -1765,6 +1775,7 @@ export {
   getLocalizedMonths,
   getLocalizedMonthLabel,
   getLocalizedDayAriaLabel,
+  getShortTimeZoneName,
   getCalendarDateInTimeZone,
   isoToCalendarParts,
   calendarPartsToUTCISO,
@@ -1775,4 +1786,4 @@ export {
   getDateGhostCompletion,
   isoToDisplayLabel
 };
-//# sourceMappingURL=chunk-QMPY5R2X.js.map
+//# sourceMappingURL=chunk-SONHTTQL.js.map

@@ -106,7 +106,7 @@ export type ParseDateResult = {
      */
     reason: "empty" | "invalid" | null;
     /**
-     * Specific failure code (`"dst_gap" | "invalid_date" | "out_of_bounds" | null`)
+     * Specific failure code (`"dst_gap" | "invalid_date" | "out_of_bounds" | "time_not_allowed" | null`)
      */
     invalidDetail: InvalidDateDetail;
     /**
@@ -148,6 +148,7 @@ export type ParsedDate = {
     exM: boolean;
     exD: boolean;
     ambig: boolean;
+    orderTag: "" | "M/D" | "D/M";
     pen: number;
     part: boolean;
     boundary: InferredBoundary;

@@ -355,7 +355,7 @@
 }
 
 .PreactDatefield-optionTabIcon {
-  margin-right: 4px;
+  margin-inline-end: 4px;
   font-size: 14px;
   font-weight: normal;
   display: inline-block;
@@ -508,5 +508,25 @@
   .PreactDatefield-trayCloseButton {
     width: 44px;
     height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .PreactDatefield-ghost {
+    display: none;
+  }
+
+  .PreactDatefield-option--active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .PreactDatefield-clearButton,
+  .PreactDatefield-calendarButton,
+  .PreactDatefield-chevron,
+  .PreactDatefield-trayCloseButton {
+    transition: none;
   }
 }

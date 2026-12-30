@@ -285,7 +285,14 @@ test("UI: tray='auto' respects custom trayBreakpoint and prefills existing displ
 
     const trayInput = ctx.dom.document.querySelector("#df-tray-input");
     assert.ok(trayInput, "mobile tray opens when custom trayBreakpoint matches");
+    assert.equal(trayInput.getAttribute("aria-autocomplete"), "list", "A6: tray aria-autocomplete");
     assert.equal(trayInput.value, "Mar 6, 2026", "tray input prefilled with existing display label");
+    const trayListbox = ctx.dom.document.querySelector("#df-options-listbox");
+    assert.equal(
+      trayListbox?.getAttribute("aria-labelledby"),
+      "df-tray-label",
+      "A6: tray listbox labelled by tray label",
+    );
   } finally {
     await ctx.cleanup();
   }
@@ -325,6 +332,174 @@ test("UI: rapid input replacement followed immediately by Enter commits the new 
 
     assert.deepEqual(ctx.changes, ["2026-03-06"]);
     assert.equal(input.value, "Mar 6, 2026");
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test("UI: A5 keeps live announcements across blur/revert and manages aria-invalid + U1 clears custom validity on programmatic value", async () => {
+  let setExternalValue;
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+
+  function Wrapper() {
+    const [val, setVal] = useState("2026-03-06");
+    setExternalValue = setVal;
+    return h(PreactDatefield, {
+      id: "a5",
+      mode: "date",
+      timezone: "Asia/Dubai",
+      dateOrder: "MDY",
+      required: true,
+      showClearButton: true,
+      value: val,
+      onChange: setVal,
+    });
+  }
+
+  try {
+    render(h(Wrapper, null), container);
+    await dom.flush();
+
+    const input = container.querySelector("#a5");
+    const live = container.querySelector('[aria-live="polite"]');
+    assert.ok(input && live);
+
+    // Invalid blur reverts to previous valid date and announces it even after blur
+    input.focus();
+    await dom.flush();
+    input.value = "Feb 30";
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+    assert.equal(input.getAttribute("aria-invalid"), "true", "explicit parse error marks aria-invalid");
+
+    input.blur();
+    await dom.flush();
+    assert.equal(input.value, "Mar 6, 2026");
+    assert.equal(input.getAttribute("aria-invalid"), null, "reverted valid value clears aria-invalid");
+    assert.equal(
+      live.textContent,
+      "Invalid date, reverted to Mar 6, 2026",
+      "A5: revert announcement persists after blur",
+    );
+
+    // Clear on required field sets custom validity + aria-invalid; A9 returns focus to input without opening dropdown
+    const clearBtn = container.querySelector(".PreactDatefield-clearButton");
+    clearBtn.focus();
+    clearBtn.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    assert.equal(dom.document.activeElement, input, "A9: keyboard clear returns focus to input");
+    assert.equal(
+      dom.document.querySelector("#a5-options-listbox"),
+      null,
+      "A9: focus return after clear does not unexpectedly pop dropdown",
+    );
+    assert.equal(input.validationMessage, "Please select a date");
+    assert.equal(input.getAttribute("aria-invalid"), "true");
+    assert.equal(live.textContent, "Date cleared");
+
+    // U1: programmatic parent value update clears customValidity and aria-invalid
+    setExternalValue("2026-03-25");
+    await dom.flush();
+    assert.equal(input.validationMessage, "", "U1: programmatic value clears required customValidity");
+    assert.equal(input.getAttribute("aria-invalid"), null, "U1: programmatic value clears aria-invalid");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("UI: A6/A7 combobox, listbox labeling, status row, Tab kbd aria-hidden, and root ARIA cleanup", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+
+  try {
+    function Wrapper() {
+      const [val, setVal] = useState("");
+      return h("div", null, [
+        h("label", { id: "evt-lbl", for: "a6" }, "Event Date"),
+        h(PreactDatefield, {
+          id: "a6",
+          mode: "date",
+          timezone: "Asia/Dubai",
+          dateOrder: "MDY",
+          value: val,
+          onChange: setVal,
+        }),
+      ]);
+    }
+
+    render(h(Wrapper, null), container);
+    await dom.flush();
+
+    const root = container.querySelector("#a6-root");
+    const input = container.querySelector("#a6");
+    const calBtn = container.querySelector(".PreactDatefield-calendarButton");
+    assert.equal(root.getAttribute("aria-disabled"), null, "A7: no invalid aria-disabled on root div");
+    assert.equal(input.getAttribute("aria-autocomplete"), "list", "A6: combobox aria-autocomplete");
+    assert.equal(calBtn.getAttribute("aria-controls"), "a6-calendar", "A7: calendar aria-controls");
+
+    input.focus();
+    await dom.flush();
+    input.value = "Mar 6 2026";
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+
+    const listbox = dom.document.querySelector("#a6-options-listbox");
+    assert.equal(listbox.getAttribute("role"), "listbox");
+    assert.equal(listbox.getAttribute("aria-labelledby"), "evt-lbl", "A6: listbox labelled by field label");
+    const kbd = listbox.querySelector(".PreactDatefield-optionTabHint");
+    assert.equal(kbd?.getAttribute("aria-hidden"), "true", "A6: Tab kbd hidden from screen readers");
+
+    // Empty/error state switches off role="listbox" and renders a non-option role="status" row
+    input.value = "6pm";
+    input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    await dom.flush();
+    assert.equal(listbox.getAttribute("role"), null, "A6: empty container omits role='listbox'");
+    const statusRow = listbox.querySelector('[role="status"]');
+    assert.ok(statusRow, "A6: empty/error message uses role='status'");
+    assert.equal(statusRow.getAttribute("aria-disabled"), null);
+    assert.equal(statusRow.textContent, "Enter a date (this field is date-only)");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("UI: U2 commits arrow-highlighted option on blur and U3 stops Escape propagation only when dropdown is open", async () => {
+  const ctx = await mountField({ mode: "date", dateOrder: "MDY" });
+  try {
+    const input = ctx.getInput();
+    let parentEscapes = 0;
+    ctx.container.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") parentEscapes += 1;
+    });
+
+    input.focus();
+    await ctx.dom.flush();
+
+    // U3: Escape while dropdown is open prevents default and stops propagation to parent modal
+    const openEsc = await ctx.pressKey("Escape");
+    assert.equal(openEsc.defaultPrevented, true);
+    assert.equal(parentEscapes, 0, "U3: Escape does not bubble out of open dropdown");
+
+    // U3: Second Escape when dropdown is closed DOES bubble to parent modal
+    const closedEsc = await ctx.pressKey("Escape");
+    assert.equal(closedEsc.defaultPrevented, false);
+    assert.equal(parentEscapes, 1, "U3: Escape bubbles once dropdown is closed");
+
+    // U2: Type ambiguous "3/6", ArrowDown to second option (Jun 3, 2026), then blur -> commits option 2
+    await ctx.typeText("3/6");
+    await ctx.pressKey("ArrowDown");
+    input.blur();
+    await ctx.dom.flush();
+
+    assert.equal(ctx.changes.at(-1), "2026-06-03", "U2: blur commits arrow-highlighted option");
+    assert.equal(input.value, "Jun 3, 2026");
   } finally {
     await ctx.cleanup();
   }

@@ -50,9 +50,17 @@ export type OptionsListboxProps = {
      */
     showTabHint?: boolean | undefined;
     /**
+     * - Element ID labelling the listbox
+     */
+    ariaLabelledBy?: string | undefined;
+    /**
+     * - Fallback accessible label for the listbox
+     */
+    ariaLabel?: string | undefined;
+    /**
      * - Callback to set dropdown element ref for positioning
      */
-    setDropdownRef?: ((ref: HTMLUListElement | null) => void) | undefined;
+    setDropdownRef?: ((ref: HTMLElement | null) => void) | undefined;
 };
 export type OptionsListboxRef = {
     /**
@@ -107,7 +115,9 @@ export type OptionsListboxRef = {
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
  * @property {boolean} [showTabHint=true] - Whether to display the Tab select hint on the active option
- * @property {(ref: HTMLUListElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning
+ * @property {string} [ariaLabelledBy] - Element ID labelling the listbox
+ * @property {string} [ariaLabel] - Fallback accessible label for the listbox
+ * @property {(ref: HTMLElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning
  */
 /**
  * @typedef {Object} OptionsListboxRef

@@ -300,7 +300,7 @@ export default function PreactCalendar({
       className={cx("PreactCalendar", `PreactDatefield--${theme}`, className)}
       role={inNativeDialog ? undefined : "dialog"}
       aria-modal={inNativeDialog ? undefined : "true"}
-      aria-label={inNativeDialog ? undefined : "Calendar"}
+      aria-label={inNativeDialog ? undefined : "Choose date"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -405,7 +405,11 @@ export default function PreactCalendar({
                 const isSelected = cell.iso === selectedIso;
 
                 return (
-                  <td key={cell.iso} className="PreactCalendar-cell">
+                  <td
+                    key={cell.iso}
+                    className="PreactCalendar-cell"
+                    aria-selected={isSelected ? "true" : undefined}
+                  >
                     <button
                       type="button"
                       ref={(el) => {
@@ -424,7 +428,6 @@ export default function PreactCalendar({
                       aria-disabled={disabled ? "true" : undefined}
                       aria-label={getLocalizedDayAriaLabel(cell, locale)}
                       aria-current={isToday ? "date" : undefined}
-                      aria-pressed={isSelected ? "true" : "false"}
                       data-date={cell.iso}
                       onClick={() => handleSelectDay(cell)}
                     >
@@ -441,8 +444,15 @@ export default function PreactCalendar({
       {mode === "datetime" ? (
         <div className="PreactCalendar-timeSection">
           <div className="PreactCalendar-timeRow">
-            <span className="PreactCalendar-timeLabel">Time</span>
-            <div className="PreactCalendar-timeControls">
+            <span id={`${id}-calendar-time-label`} className="PreactCalendar-timeLabel">
+              Time
+            </span>
+            <div
+              className="PreactCalendar-timeControls"
+              // biome-ignore lint/a11y/useSemanticElements: flex group avoids native fieldset layout/border resets
+              role="group"
+              aria-labelledby={`${id}-calendar-time-label`}
+            >
               {renderTimeSelect("Hour", hour12, HOURS_12, (h12) =>
                 updateTime({ ...timeParts, hour: isPM ? (h12 % 12) + 12 : h12 % 12 }),
               )}

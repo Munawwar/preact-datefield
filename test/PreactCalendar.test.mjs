@@ -98,7 +98,12 @@ test("U3: PreactCalendar roving-tabindex ARIA keyboard navigation and selection"
     const getDayBtn = (iso) => container.querySelector(`button[data-date="${iso}"]`);
     const mar15 = getDayBtn("2026-03-15");
     assert.ok(mar15);
-    assert.equal(mar15.getAttribute("aria-pressed"), "true");
+    assert.equal(mar15.getAttribute("aria-pressed"), null, "A7: day button omits aria-pressed");
+    assert.equal(
+      mar15.parentElement.getAttribute("aria-selected"),
+      "true",
+      "A7: selected <td> carries aria-selected='true'",
+    );
     assert.equal(mar15.tabIndex, 0);
     assert.equal(getDayBtn("2026-03-16").tabIndex, -1);
     assert.equal(dom.document.activeElement, mar15, "autoFocus focuses active day cell");
@@ -339,6 +344,12 @@ test("U3: PreactCalendar datetime mode updates time controls and rejects DST spr
     const hourSelect = container.querySelector('select[aria-label="Hour"]');
     const minuteSelect = container.querySelector('select[aria-label="Minute"]');
     assert.ok(hourSelect && minuteSelect);
+
+    // A7: Time label is linked to controls via role="group" + aria-labelledby
+    const timeLabel = container.querySelector("#cal-dt-calendar-time-label");
+    const timeGroup = container.querySelector('[role="group"]');
+    assert.equal(timeLabel?.textContent, "Time");
+    assert.equal(timeGroup?.getAttribute("aria-labelledby"), "cal-dt-calendar-time-label");
 
     // Change to 2:30 AM on 2026-03-08 in America/New_York (spring-forward gap!)
     minuteSelect.value = "30";

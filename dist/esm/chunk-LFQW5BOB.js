@@ -192,7 +192,7 @@ function calendarPartsToUTCISO(parts, timezone, millisecond = 0) {
     return { iso: new Date(desired + millisecond).toISOString(), dstGap: false };
   }
 }
-var formatInvalidDateMessage = (detail, timezone) => detail === "dst_gap" ? `Invalid time (skipped for daylight saving in ${timezone || "selected timezone"})` : detail === "invalid_date" ? "Invalid calendar date" : detail === "out_of_bounds" ? "Outside allowed date range" : null;
+var formatInvalidDateMessage = (detail, timezone) => detail === "dst_gap" ? `Invalid time (skipped for daylight saving in ${timezone || "selected timezone"})` : detail === "invalid_date" ? "Invalid calendar date" : detail === "out_of_bounds" ? "Outside allowed date range" : detail === "time_not_allowed" ? "Enter a date (this field is date-only)" : null;
 function isCalendarDateAllowed(date, { minDate, maxDate, mode, minValue, maxValue, timezone }) {
   if (mode === "date") {
     return (!minDate || compareDates(date, minDate) >= 0) && (!maxDate || compareDates(date, maxDate) <= 0);
@@ -360,14 +360,15 @@ function normalizeYear(year, refYear) {
 function getPairMonthDay(first, second, order) {
   if (first < 1 || second < 1 || first > 31 || second > 31 || first > 12 && second > 12)
     return [];
-  if (first > 12) return [{ month: second, day: first, ambig: false, pen: 0 }];
-  if (second > 12) return [{ month: first, day: second, ambig: false, pen: 0 }];
+  if (first > 12) return [{ month: second, day: first, ambig: false, pen: 0, orderTag: "" }];
+  if (second > 12) return [{ month: first, day: second, ambig: false, pen: 0, orderTag: "" }];
+  if (first === second) return [{ month: first, day: second, ambig: false, pen: 0, orderTag: "" }];
   return order === "DMY" ? [
-    { month: second, day: first, ambig: true, pen: 0 },
-    { month: first, day: second, ambig: true, pen: 1 }
+    { month: second, day: first, ambig: true, pen: 0, orderTag: "D/M" },
+    { month: first, day: second, ambig: true, pen: 1, orderTag: "M/D" }
   ] : [
-    { month: first, day: second, ambig: true, pen: 0 },
-    { month: second, day: first, ambig: true, pen: 1 }
+    { month: first, day: second, ambig: true, pen: 0, orderTag: "M/D" },
+    { month: second, day: first, ambig: true, pen: 1, orderTag: "D/M" }
   ];
 }
 function parseTimeFields(hRaw, mRaw, sRaw, msRaw, meridiem, allowS, allowMs) {
@@ -566,6 +567,7 @@ function makeParsedDate(date, used, overrides = {}) {
     exM: true,
     exD: true,
     ambig: false,
+    orderTag: "",
     pen: 0,
     part: false,
     boundary: "none",
@@ -782,16 +784,17 @@ function parseDateCandidates(tokens, consumed, today, order, timeFavor, dayFavor
     }
     out.push(makeParsedDate({ year, month, day }, used, opts));
   };
-  const pushYearless = (month, day, used, ambig, basePen, part) => {
+  const pushYearless = (month, day, used, ambig, basePen, part, orderTag = "") => {
     const passed = isValidDate(today.year, month, day) && Date.UTC(today.year, month - 1, day) < todayUTC;
     resolveYears(passed, today.year, dayFavor).forEach(
-      (y, i) => push(y, month, day, used, { exY: false, ambig, pen: basePen + i * 1.5, part })
+      (y, i) => push(y, month, day, used, { exY: false, ambig, orderTag, pen: basePen + i * 1.5, part })
     );
   };
   const pushPair = (a, b, year, used) => {
     for (const p of getPairMonthDay(a, b, order)) {
-      if (year !== null) push(year, p.month, p.day, used, { ambig: p.ambig, pen: p.pen });
-      else pushYearless(p.month, p.day, used, p.ambig, p.pen, false);
+      if (year !== null)
+        push(year, p.month, p.day, used, { ambig: p.ambig, orderTag: p.orderTag, pen: p.pen });
+      else pushYearless(p.month, p.day, used, p.ambig, p.pen, false, p.orderTag);
     }
   };
   const separated = [];
@@ -1092,13 +1095,12 @@ function buildBoundarySuggestion(dc, opts, today, { boundary, score, inferredTim
   };
   if (mode === "date") {
     const value = formatISODate(dc);
-    const rel = formatRelativeHint(dc.year, dc.month, dc.day, value, true, today, now, mode);
-    const pref = boundaryLabel(boundary);
+    const rel2 = formatRelativeHint(dc.year, dc.month, dc.day, value, true, today, now, mode);
     return makeSuggestion(
       {
         ...base,
         label: toParsedDateLabel(dc, today),
-        hint: pref ? `${pref} \xB7 ${rel}` : rel,
+        hint: [dc.orderTag, boundaryLabel(boundary), rel2].filter(Boolean).join(" \xB7 "),
         value,
         year: dc.year,
         month: dc.month,
@@ -1122,6 +1124,7 @@ function buildBoundarySuggestion(dc, opts, today, { boundary, score, inferredTim
     timezone,
     res.parts || { year: dc.year, month: dc.month, day: dc.day, hour, minute, second, millisecond }
   );
+  const rel = formatRelativeHint(p.year, p.month, p.day, res.iso, inferredTime, today, now, mode);
   return makeSuggestion(
     {
       ...base,
@@ -1137,6 +1140,7 @@ function buildBoundarySuggestion(dc, opts, today, { boundary, score, inferredTim
         allowS,
         allowMs
       ) : `${toParsedDateLabel(dc, today)} - ${boundaryLabel(boundary)} (${timezone})`,
+      hint: dc.orderTag ? `${dc.orderTag} \xB7 ${rel}` : rel,
       value: res.iso,
       ...p
     },
@@ -1305,9 +1309,8 @@ function parseRelativeTimeSuggestion(input, opts) {
     deltaMs = offset.sign * offset.amount * unitMs;
     hadSec = unitMs === 1e3;
   }
-  if (opts.mode !== "datetime" || hadSec && !opts.allowS && !opts.allowMs) {
-    return { suggestion: null, detail: null };
-  }
+  if (opts.mode !== "datetime") return { suggestion: null, detail: "time_not_allowed" };
+  if (hadSec && !opts.allowS && !opts.allowMs) return { suggestion: null, detail: null };
   const { now, timezone, allowS, allowMs, min, max } = opts;
   const rawMs = now.getTime();
   const baseMs = allowMs ? rawMs : allowS || hadSec ? Math.floor(rawMs / 1e3) * 1e3 : Math.floor(rawMs / 6e4) * 6e4;
@@ -1453,9 +1456,10 @@ function parsePointInput(input, opts) {
     dateCands = [makeParsedDate(fallbackDay, /* @__PURE__ */ new Set(), { exY: false, exM: false, exD: false })];
   }
   if (!dateCands.length) {
+    const timeOnlyInDateMode = mode === "date" && consumed.size === tokens.length && (timeCands.length > 0 || explicitBoundary === "startOfDay" || explicitBoundary === "endOfDay");
     return {
       suggestions: [],
-      invalidDetail: diag.bad ? "invalid_date" : null,
+      invalidDetail: diag.bad ? "invalid_date" : timeOnlyInDateMode ? "time_not_allowed" : null,
       invalidTimezone: null
     };
   }
@@ -1489,6 +1493,7 @@ function parsePointInput(input, opts) {
           millisecond: tc.millisecond
         });
         const dLbl = conv ? toDateLabel(p.year, p.month, p.day) : toParsedDateLabel(dc, today);
+        const rel = formatRelativeHint(p.year, p.month, p.day, res.iso, false, today, now, mode);
         suggestions.push(
           makeSuggestion(
             {
@@ -1498,6 +1503,7 @@ function parsePointInput(input, opts) {
               inferredMonth: !dc.exM,
               inferredDay: !dc.exD,
               label: `${dLbl} - ${toTimeLabel(p.hour, p.minute, p.second, p.millisecond, tc.hadS, tc.hadMs)} (${timezone})`,
+              hint: dc.orderTag ? `${dc.orderTag} \xB7 ${rel}` : rel,
               value: res.iso,
               score: scoreCandidate(
                 dc,
@@ -1580,7 +1586,10 @@ function getDateGhostCompletion(input) {
   const prevNum = prev ? parseWordOrInt(prev) : null;
   if (prevNum !== null) {
     const isDigit = /^\d+$/.test(prev);
-    candidates = prevNum === 1 ? [...GHOST_UNITS, ...isDigit ? MONTH_KEYS : []] : isDigit && prevNum <= 31 ? [...GHOST_PLURAL_UNITS, ...MONTH_KEYS] : GHOST_PLURAL_UNITS;
+    candidates = prevNum === 1 ? [...GHOST_UNITS, ...isDigit ? MONTH_KEYS : []] : isDigit && prevNum <= 31 ? [...GHOST_PLURAL_UNITS, ...MONTH_KEYS] : prev === "couple" ? [...GHOST_PLURAL_UNITS, "of"] : GHOST_PLURAL_UNITS;
+    minLen = 1;
+  } else if (/^(start|beginning|begin|end)$/.test(prev)) {
+    candidates = ["of"];
     minLen = 1;
   } else if (prev === "of") {
     candidates = [
@@ -1658,4 +1667,4 @@ export {
   getDateGhostCompletion,
   isoToDisplayLabel
 };
-//# sourceMappingURL=chunk-FSO55JHA.js.map
+//# sourceMappingURL=chunk-LFQW5BOB.js.map

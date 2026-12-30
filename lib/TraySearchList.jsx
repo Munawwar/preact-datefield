@@ -41,6 +41,7 @@ export const CalendarButton = ({ className, ...props }) => (
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
+ * @property {boolean} [isInvalid] - Whether the current search input has an explicit parse error
  * @property {import("preact").ComponentChildren} children - The OptionsListbox component
  */
 
@@ -57,6 +58,7 @@ const TraySearchList = ({
   onKeyDown,
   onOpenCalendar,
   activeDescendantId,
+  isInvalid = false,
   children,
 }) => {
   const [kbHeight, setKbHeight] = useState(0);
@@ -177,16 +179,20 @@ const TraySearchList = ({
               }}
               className="PreactDatefield-trayInput"
               role="combobox"
+              aria-autocomplete="list"
               aria-expanded="true"
               aria-haspopup="listbox"
               aria-controls={`${id}-options-listbox`}
               aria-activedescendant={activeDescendantId || undefined}
+              aria-invalid={isInvalid ? "true" : undefined}
               aria-label={trayLabel || placeholder}
               autoComplete="off"
             />
             {onOpenCalendar ? (
               <CalendarButton
                 className="PreactDatefield-trayCalendarButton"
+                aria-haspopup="dialog"
+                aria-controls={`${id}-calendar`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenCalendar();

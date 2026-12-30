@@ -48,6 +48,10 @@ export type TraySearchListProps = {
      */
     activeDescendantId?: string | undefined;
     /**
+     * - Whether the current search input has an explicit parse error
+     */
+    isInvalid?: boolean | undefined;
+    /**
      * - The OptionsListbox component
      */
     children: import("preact").ComponentChildren;
@@ -65,7 +69,8 @@ export type TraySearchListProps = {
  * @property {(e: import('preact/compat').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown] - Forward keyboard events from tray input
  * @property {() => void} [onOpenCalendar] - Optional callback to switch from tray search to visual calendar
  * @property {string} [activeDescendantId] - Active descendant option element ID
+ * @property {boolean} [isInvalid] - Whether the current search input has an explicit parse error
  * @property {import("preact").ComponentChildren} children - The OptionsListbox component
  */
 /** @param {TraySearchListProps} props */
-declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, placeholder, value, onInputChange, onKeyDown, onOpenCalendar, activeDescendantId, children, }: TraySearchListProps): import("preact").JSX.Element | null;
+declare function TraySearchList({ id, isOpen, onClose, trayLabel, theme, placeholder, value, onInputChange, onKeyDown, onOpenCalendar, activeDescendantId, isInvalid, children, }: TraySearchListProps): import("preact").JSX.Element | null;

@@ -140,4 +140,4 @@ export type ZonedDateTimeParts = {
     minute: number;
     second: number;
 };
-export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | null;
+export type InvalidDateDetail = "dst_gap" | "invalid_date" | "out_of_bounds" | "time_not_allowed" | null;

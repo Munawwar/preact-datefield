@@ -289,3 +289,21 @@
     height: 44px;
   }
 }
+
+@media (forced-colors: active) {
+  .PreactCalendar-day--selected {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .PreactCalendar-closeButton,
+  .PreactCalendar-navButton,
+  .PreactCalendar-day,
+  .PreactCalendar-footerButton {
+    transition: none;
+  }
+}

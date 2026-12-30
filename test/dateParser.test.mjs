@@ -998,3 +998,41 @@ test("B1 (UI review): bare timezones, extra tokens, invalid dates with time, and
     "Upcoming Friday, Mar 27, 2026 - 2:00 PM (Asia/Dubai)",
   );
 });
+
+test("U7: M/D & D/M hints on ambiguous numeric dates, 'of' ghost completion, and date-only time hint", () => {
+  // Ambiguous numeric dates tag M/D and D/M in hints
+  const mdy = parseDate("3/6", { ...BASE, mode: "date", dateOrder: "MDY" }).suggestions;
+  assert.ok(mdy[0]?.hint.startsWith("M/D · "));
+  assert.ok(mdy[1]?.hint.startsWith("D/M · "));
+  assert.ok(mdy[2]?.hint.startsWith("M/D · "));
+
+  const dmy = parseDate("3/6", { ...BASE, mode: "date", dateOrder: "DMY" }).suggestions;
+  assert.ok(dmy[0]?.hint.startsWith("D/M · "));
+  assert.ok(dmy[1]?.hint.startsWith("M/D · "));
+
+  // Ambiguous numeric date + explicit time also tags M/D / D/M
+  const dtAmbig = parseDate("3/6 5pm", { ...BASE, mode: "datetime", dateOrder: "MDY" }).suggestions;
+  assert.ok(dtAmbig[0]?.hint.startsWith("M/D · "));
+  assert.ok(dtAmbig[1]?.hint.startsWith("D/M · "));
+
+  // Unambiguous numeric dates (day > 12 or month === day) do NOT get M/D / D/M tags
+  assert.equal(first("3/25", { mode: "date", dateOrder: "MDY" })?.hint, "tomorrow");
+  assert.equal(first("3/3", { mode: "date", dateOrder: "MDY" })?.hint, "21 days ago");
+
+  // Ghost completion completes "of" after start/beginning/begin/end and "a couple"
+  assert.equal(getDateGhostCompletion("end o"), "f");
+  assert.equal(getDateGhostCompletion("start o"), "f");
+  assert.equal(getDateGhostCompletion("beginning o"), "f");
+  assert.equal(getDateGhostCompletion("a couple o"), "f");
+  assert.equal(getDateGhostCompletion("end of"), "");
+
+  // Time-only inputs in mode="date" surface a clear date-only error instead of generic "No dates found"
+  for (const input of ["6pm", "6:30", "18:00", "noon", "midnight", "now", "in 30 mins", "eod"]) {
+    const res = parseDate(input, { ...BASE, mode: "date" });
+    assert.equal(res.isValid, false, input);
+    assert.equal(res.invalidDetail, "time_not_allowed", input);
+    assert.equal(res.error, "Enter a date (this field is date-only)", input);
+  }
+  // Date + time in mode="date" still parses the date portion normally
+  assert.equal(first("Mar 6 6pm", { mode: "date" })?.value, "2026-03-06");
+});

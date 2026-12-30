@@ -29,7 +29,9 @@ import { cx, toHTMLId } from "./utils.js";
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
  * @property {boolean} [showTabHint=true] - Whether to display the Tab select hint on the active option
- * @property {(ref: HTMLUListElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning
+ * @property {string} [ariaLabelledBy] - Element ID labelling the listbox
+ * @property {string} [ariaLabel] - Fallback accessible label for the listbox
+ * @property {(ref: HTMLElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning
  */
 
 /**
@@ -60,12 +62,14 @@ const OptionsListbox = forwardRef(
       isOpen,
       shouldUseTray,
       showTabHint = true,
+      ariaLabelledBy,
+      ariaLabel,
       setDropdownRef,
     },
     ref,
   ) => {
     const [activeDescendant, setActiveDescendant] = useState("");
-    const listRef = useRef(/** @type {HTMLUListElement | null} */ (null));
+    const listRef = useRef(/** @type {HTMLDivElement | null} */ (null));
     const resolvedActive = isOpen
       ? filteredOptions.some((o) => o.value === activeDescendant)
         ? activeDescendant
@@ -150,16 +154,18 @@ const OptionsListbox = forwardRef(
 
     if (!isOpen) return null;
 
+    const hasOptions = filteredOptions.length > 0;
+
     return (
-      // biome-ignore lint/a11y/useFocusableInteractive: listbox focus stays on the combobox input via aria-activedescendant
-      <ul
+      <div
         className={cx(
           "PreactDatefield-options",
           `PreactDatefield--${theme}`,
           shouldUseTray && "PreactDatefield-options--tray",
         )}
-        // biome-ignore lint/a11y/useSemanticElements: combobox listbox pattern
-        role="listbox"
+        role={hasOptions ? "listbox" : undefined}
+        aria-labelledby={hasOptions ? ariaLabelledBy : undefined}
+        aria-label={hasOptions && !ariaLabelledBy ? ariaLabel : undefined}
         id={`${id}-options-listbox`}
         ref={(el) => {
           listRef.current = el;
@@ -167,51 +173,55 @@ const OptionsListbox = forwardRef(
         }}
         onMouseDown={shouldUseTray ? undefined : (e) => e.preventDefault()}
       >
-        {filteredOptions.map((option) => {
-          const isActive = resolvedActive === option.value;
-          const isSelected = Boolean(selectedValue && selectedValue === option.value);
-          return (
-            <li
-              key={option.value}
-              id={`${id}-option-${toHTMLId(option.value)}`}
-              className={cx(
-                "PreactDatefield-option",
-                isActive && "PreactDatefield-option--active",
-                isSelected && "PreactDatefield-option--selected",
-              )}
-              // biome-ignore lint/a11y/useSemanticElements: combobox listbox option
-              role="option"
-              tabIndex={-1}
-              aria-selected={isSelected}
-              onMouseEnter={() => setActiveDescendant(option.value)}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onOptionSelect(option.value);
-                onClose?.();
-              }}
-            >
-              <span className="PreactDatefield-optionLabel">{option.label}</span>
-              {option.hint ? (
-                <span className="PreactDatefield-optionHint">{option.hint}</span>
-              ) : null}
-              {!shouldUseTray && showTabHint && isActive ? (
-                <kbd className="PreactDatefield-optionTabHint">
-                  <span className="PreactDatefield-optionTabIcon">⇥</span>Tab
-                </kbd>
-              ) : null}
-            </li>
-          );
-        })}
-        {filteredOptions.length === 0 && (
-          <li
+        {hasOptions ? (
+          filteredOptions.map((option) => {
+            const isActive = resolvedActive === option.value;
+            const isSelected = Boolean(selectedValue && selectedValue === option.value);
+            return (
+              <div
+                key={option.value}
+                id={`${id}-option-${toHTMLId(option.value)}`}
+                className={cx(
+                  "PreactDatefield-option",
+                  isActive && "PreactDatefield-option--active",
+                  isSelected && "PreactDatefield-option--selected",
+                )}
+                // biome-ignore lint/a11y/useSemanticElements: combobox listbox option
+                role="option"
+                tabIndex={-1}
+                aria-selected={isSelected}
+                onMouseEnter={() => setActiveDescendant(option.value)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onOptionSelect(option.value);
+                  onClose?.();
+                }}
+              >
+                <span className="PreactDatefield-optionLabel">{option.label}</span>
+                {option.hint ? (
+                  <span className="PreactDatefield-optionHint">{option.hint}</span>
+                ) : null}
+                {!shouldUseTray && showTabHint && isActive ? (
+                  // biome-ignore lint/a11y/noAriaHiddenOnFocusable: <kbd> is non-focusable decorative shortcut hint
+                  <kbd className="PreactDatefield-optionTabHint" aria-hidden="true">
+                    <span className="PreactDatefield-optionTabIcon">⇥</span>Tab
+                  </kbd>
+                ) : null}
+              </div>
+            );
+          })
+        ) : (
+          <div
             className="PreactDatefield-option PreactDatefield-option--disabled"
-            aria-disabled="true"
+            // biome-ignore lint/a11y/useSemanticElements: non-option empty/error status row
+            role="status"
+            aria-live="polite"
           >
             {noOptionsFound}
-          </li>
+          </div>
         )}
-      </ul>
+      </div>
     );
   },
 );

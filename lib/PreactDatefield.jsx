@@ -103,7 +103,7 @@ const CalendarModalDialog = ({ dialogRef, theme, onClose, children }) => {
     <dialog
       ref={dialogRef}
       className={`PreactDatefield-calendarModal PreactDatefield--${theme}`}
-      aria-label="Calendar"
+      aria-label="Choose date"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -260,26 +260,61 @@ const PreactDatefield = ({
   const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
-  const [hasUserNavigated, setHasUserNavigated] = useState(false);
+  const [getHasUserNavigated, setHasUserNavigated] = useLive(false);
   const [announcement, setAnnouncement] = useState("");
+  const [isInvalid, setIsInvalid] = useState(false);
   const [activeDescendantValue, setActiveDescendantValue] = useState("");
   const [trayLabel, setTrayLabel] = useState(trayLabelProp || "");
+  const [listboxLabelId, setListboxLabelId] = useState("");
   const [trayActiveInputValue, setTrayActiveInputValue] = useState("");
 
   const optionsListboxRef = useRef(/** @type {OptionsListboxRef | null} */ (null));
   const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const rootElementRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const dropdownPopperRef = useRef(/** @type {HTMLUListElement | null} */ (null));
+  const dropdownPopperRef = useRef(/** @type {HTMLElement | null} */ (null));
   const calendarPopperRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const calendarDialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  const announceTimerRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
   const suppressFocusOpenRef = useRef(false);
   const previousValidValueRef = useRef(value || "");
   const lastCommittedRef = useRef({ value: value || "", label: "" });
 
+  /** @param {string} msg */
+  const setValidity = (msg) => {
+    inputRef.current?.setCustomValidity(msg);
+    setIsInvalid(Boolean(msg));
+  };
+
+  /** @param {string} msg */
+  const announce = (msg) => {
+    if (announceTimerRef.current) {
+      clearTimeout(announceTimerRef.current);
+      announceTimerRef.current = null;
+    }
+    setAnnouncement(msg);
+    if (msg) {
+      announceTimerRef.current = setTimeout(() => {
+        setAnnouncement("");
+        announceTimerRef.current = null;
+      }, 1500);
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    },
+    [],
+  );
+
   useEffect(() => {
     previousValidValueRef.current = value || "";
     if (!value) lastCommittedRef.current = { value: "", label: "" };
-  }, [value]);
+    if (value || !required) {
+      inputRef.current?.setCustomValidity("");
+      setIsInvalid(false);
+    }
+  }, [value, required]);
 
   const [isMobileScreen, setIsMobileScreen] = useState(
     () =>
@@ -371,20 +406,19 @@ const PreactDatefield = ({
   const noOptionsFound = parsed.error || "No dates found";
 
   useLayoutEffect(() => {
+    const el = typeof document !== "undefined" ? inputRef.current : null;
+    const labelledBy = el?.getAttribute("aria-labelledby") || "";
+    const forLabel = el?.id ? document.querySelector(`label[for="${el.id}"]`) : null;
+    const wrapLabel = el?.closest("label") || null;
+    const labelEl = (labelledBy && document.getElementById(labelledBy)) || forLabel || wrapLabel;
+    setListboxLabelId(labelledBy || labelEl?.id || "");
     if (trayLabelProp) {
       setTrayLabel(trayLabelProp);
       return;
     }
-    const el = typeof document !== "undefined" ? inputRef.current : null;
     if (!el) return;
-    const labelledBy = el.getAttribute("aria-labelledby");
     const label =
-      (labelledBy && document.getElementById(labelledBy)?.textContent) ||
-      el.getAttribute("aria-label") ||
-      (el.id && document.querySelector(`label[for="${el.id}"]`)?.textContent) ||
-      el.closest("label")?.textContent ||
-      el.getAttribute("title") ||
-      "";
+      labelEl?.textContent || el.getAttribute("aria-label") || el.getAttribute("title") || "";
     setTrayLabel(label.trim());
   }, [trayLabelProp]);
 
@@ -446,11 +480,9 @@ const PreactDatefield = ({
     previousValidValueRef.current = nextValue;
     lastCommittedRef.current = { value: nextValue, label: canonicalLabel };
     setInputValue(canonicalLabel);
-    if (inputRef.current) {
-      inputRef.current.value = canonicalLabel;
-      inputRef.current.setCustomValidity("");
-    }
-    setAnnouncement(`Selected ${canonicalLabel}`);
+    if (inputRef.current) inputRef.current.value = canonicalLabel;
+    setValidity("");
+    announce(`Selected ${canonicalLabel}`);
     if (alwaysNotify || nextValue !== value) onChange(nextValue);
   };
 
@@ -480,6 +512,7 @@ const PreactDatefield = ({
   const applyEditedInput = (next, moveCaret = false) => {
     lastCommittedRef.current = { value: "", label: "" };
     setHasUserNavigated(false);
+    setValidity("");
     setInputValue(next);
     if (moveCaret && inputRef.current) {
       inputRef.current.value = next;
@@ -523,37 +556,45 @@ const PreactDatefield = ({
 
   const finalizeInput = () => {
     const wasFocused = getIsFocused();
+    const committedNavigated =
+      getHasUserNavigated() &&
+      getIsDropdownOpen() &&
+      Boolean(optionsListboxRef.current?.selectActive());
     setIsFocused(false);
     closeDropdown();
 
     const input = inputRef.current;
-    const text = input?.value?.trim() || "";
+    if (!committedNavigated) {
+      const text = input?.value?.trim() || "";
 
-    if (!text) {
-      clearCommitted();
-      if (value !== "") onChange("");
-      input?.setCustomValidity(required ? "Please select a date" : "");
-    } else if (
-      text === displayLabel ||
-      (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
-    ) {
-      input?.setCustomValidity("");
-    } else {
-      const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
-      const best = res.suggestions[0];
-      if (best) {
-        commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
-      } else if (previousValidValueRef.current) {
-        setInputValue(isoToDisplayLabel(previousValidValueRef.current, labelOptions));
-        input?.setCustomValidity("");
-      } else {
-        setInputValue("");
+      if (!text) {
+        clearCommitted();
         if (value !== "") onChange("");
-        input?.setCustomValidity(required ? res.error || "Please enter a valid date" : "");
+        setValidity(required ? "Please select a date" : "");
+      } else if (
+        text === displayLabel ||
+        (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
+      ) {
+        setValidity("");
+      } else {
+        const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
+        const best = res.suggestions[0];
+        if (best) {
+          commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
+        } else if (previousValidValueRef.current) {
+          const prevLabel = isoToDisplayLabel(previousValidValueRef.current, labelOptions);
+          setInputValue(prevLabel);
+          setValidity("");
+          announce(`Invalid date, reverted to ${prevLabel}`);
+        } else {
+          setInputValue("");
+          if (value !== "") onChange("");
+          setValidity(required ? res.error || "Please enter a valid date" : "");
+          announce(`${res.error || "Invalid date"}, cleared`);
+        }
       }
     }
 
-    setAnnouncement("");
     if (wasFocused && onBlurProp && input) onBlurProp(new FocusEvent("blur"));
   };
   finalizeInputRef.current = finalizeInput;
@@ -596,7 +637,7 @@ const PreactDatefield = ({
       if (isTray) {
         e.preventDefault();
         optionsListboxRef.current?.selectActive();
-      } else if (getIsDropdownOpen() && (hasEditedInput || hasUserNavigated)) {
+      } else if (getIsDropdownOpen() && (hasEditedInput || getHasUserNavigated())) {
         if (suggestions.length > 0) {
           optionsListboxRef.current?.selectActive();
         } else if (ghostTail) {
@@ -619,8 +660,11 @@ const PreactDatefield = ({
     } else if (e.key === "Escape") {
       if (isTray) {
         e.preventDefault();
+        e.stopPropagation();
         closeTray();
-      } else {
+      } else if (getIsDropdownOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
         setInputValue(displayLabel);
         closeDropdown();
       }
@@ -670,12 +714,16 @@ const PreactDatefield = ({
 
   /** @param {import('preact/compat').MouseEvent<HTMLButtonElement>} e */
   const handleClearValue = (e) => {
-    // Prevent click on clear button from focusing the input on mobile and opening the tray.
+    // Prevent click on clear button from triggering container onClick or popping the tray.
     e.stopPropagation();
     clearCommitted();
     onChange("");
-    setAnnouncement("Date cleared");
-    inputRef.current?.setCustomValidity(required ? "Please select a date" : "");
+    announce("Date cleared");
+    setValidity(required ? "Please select a date" : "");
+    if (inputRef.current && document.activeElement !== inputRef.current) {
+      suppressFocusOpenRef.current = true;
+      inputRef.current.focus();
+    }
   };
 
   useLayoutEffect(() => {
@@ -685,6 +733,12 @@ const PreactDatefield = ({
   const activeDescendantId = activeDescendantValue
     ? `${id}-option-${toHTMLId(activeDescendantValue)}`
     : undefined;
+  const listboxLabelledBy = shouldUseTray
+    ? trayLabel
+      ? `${id}-tray-label`
+      : undefined
+    : listboxLabelId || undefined;
+  const listboxAriaLabel = listboxLabelledBy ? undefined : trayLabel || "Date suggestions";
 
   const optionsListbox = (
     <OptionsListbox
@@ -699,7 +753,9 @@ const PreactDatefield = ({
       theme={theme}
       isOpen={isListOpen}
       shouldUseTray={shouldUseTray}
-      showTabHint={hasEditedInput || hasUserNavigated}
+      showTabHint={hasEditedInput || getHasUserNavigated()}
+      ariaLabelledBy={listboxLabelledBy}
+      ariaLabel={listboxAriaLabel}
       setDropdownRef={(el) => {
         dropdownPopperRef.current = el;
       }}
@@ -736,7 +792,6 @@ const PreactDatefield = ({
         disabled && "PreactDatefield--disabled",
         `PreactDatefield--${theme}`,
       )}
-      aria-disabled={disabled}
       onClick={() => openOrToggleList(false)}
       id={`${id}-root`}
       ref={rootElementRef}
@@ -744,7 +799,7 @@ const PreactDatefield = ({
     >
       {/* Screen reader announcements */}
       <div className="PreactDatefield-srOnly" aria-live="polite" aria-atomic="true">
-        {getIsFocused() ? announcement : ""}
+        {announcement}
       </div>
 
       <div
@@ -770,10 +825,14 @@ const PreactDatefield = ({
             onBlur={handleInputBlur}
             className={cx("PreactDatefield-input", disabled && "PreactDatefield-input--disabled")}
             role="combobox"
+            aria-autocomplete="list"
             aria-expanded={getIsDropdownOpen()}
             aria-haspopup="listbox"
             aria-controls={`${id}-options-listbox`}
             aria-activedescendant={activeDescendantId}
+            aria-invalid={
+              isInvalid || (hasEditedInput && Boolean(parsed.error)) ? "true" : undefined
+            }
             autocomplete="off"
             disabled={disabled}
             required={required && !value}
@@ -803,6 +862,7 @@ const PreactDatefield = ({
             className={getIsCalendarOpen() ? "PreactDatefield-calendarButton--open" : undefined}
             aria-expanded={getIsCalendarOpen()}
             aria-haspopup="dialog"
+            aria-controls={`${id}-calendar`}
             onMouseDown={preventMouseDown}
             onClick={handleCalendarToggle}
           />
@@ -857,6 +917,7 @@ const PreactDatefield = ({
                   : undefined
               }
               activeDescendantId={activeDescendantId}
+              isInvalid={Boolean(parsed.error)}
             >
               {optionsListbox}
             </TraySearchList>

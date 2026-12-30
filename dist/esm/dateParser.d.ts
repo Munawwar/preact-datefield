@@ -127,6 +127,8 @@ export type ResolvedOpts = {
     allowMs: boolean;
     min: number | null;
     max: number | null;
+    minIso: string | undefined;
+    maxIso: string | undefined;
     maxOpts: number;
 };
 export type ParsedTime = {

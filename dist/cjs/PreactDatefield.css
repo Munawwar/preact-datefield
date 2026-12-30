@@ -98,11 +98,15 @@
   font-size: 14px;
 }
 .PreactCalendar-closeButton:hover,
-.PreactCalendar-navButton:hover,
+.PreactCalendar-navButton:hover:not(:disabled),
 .PreactCalendar-day:hover:not([aria-disabled=true]) {
   background: var(--preact-datefield-option-hover-bg, #f0f0f0);
   border-color: transparent;
   color: var(--preact-datefield-text, #222);
+}
+.PreactCalendar-navButton:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 .PreactCalendar-closeButton:focus-visible,
 .PreactCalendar-navButton:focus-visible,

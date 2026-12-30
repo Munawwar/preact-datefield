@@ -77,6 +77,23 @@ export function calendarPartsToUTCISO(parts: ZonedDateTimeParts, timezone: strin
     dstGap: boolean;
 };
 /**
+ * Format an ISO bound value concisely for out-of-bounds validation messages.
+ * @param {string | undefined} iso
+ * @param {"date" | "datetime"} mode
+ * @param {string} timezone
+ * @param {boolean} [allowSeconds=false]
+ */
+export function formatBoundLabel(iso: string | undefined, mode: "date" | "datetime", timezone: string, allowSeconds?: boolean): string | null;
+/**
+ * @param {InvalidDateDetail} detail
+ * @param {string | null} [timezone]
+ * @param {{ minLabel?: string | null, maxLabel?: string | null }} [bounds]
+ */
+export function formatInvalidDateMessage(detail: InvalidDateDetail, timezone?: string | null, bounds?: {
+    minLabel?: string | null;
+    maxLabel?: string | null;
+}): string | null;
+/**
  * Check whether a calendar date is allowed given inclusive min/max ISO bounds.
  * In datetime mode, a day is enabled as long as ANY instant on that day falls within bounds.
  *
@@ -101,7 +118,6 @@ export function compareDates(a: PlainDate, b: PlainDate): -1 | 0 | 1;
 export function endOfWeek(d: PlainDate, firstDayOfWeek: number): PlainDate;
 export function getLocalizedMonthLabel(year: number, month: number, locale: string | undefined): string;
 export function getLocalizedDayAriaLabel(d: PlainDate, locale: string | undefined): string;
-export function formatInvalidDateMessage(detail: InvalidDateDetail, timezone?: string | null): string | null;
 export type PlainDate = {
     year: number;
     /**

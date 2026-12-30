@@ -3,6 +3,7 @@ import {
   compareDates,
   daysInMonth,
   endOfWeek,
+  formatBoundLabel,
   formatISODate,
   formatInvalidDateMessage,
   getCalendarDateInTimeZone,
@@ -22,7 +23,7 @@ import {
   resolveTimezone,
   shiftDate,
   startOfWeek
-} from "./chunk-LFQW5BOB.js";
+} from "./chunk-QMPY5R2X.js";
 
 // lib/PreactDatefield.jsx
 import { createPortal } from "preact/compat";
@@ -321,17 +322,19 @@ function PreactCalendar({
     [locale, firstDayOfWeek]
   );
   const monthNames = useMemo(() => getLocalizedMonths(locale), [locale]);
+  const minYM = minDate ? minDate.year * 12 + (minDate.month - 1) : null;
+  const maxYM = maxDate ? maxDate.year * 12 + (maxDate.month - 1) : null;
+  const boundsInverted = minYM !== null && maxYM !== null && minYM > maxYM;
+  const viewYM = viewMonth.year * 12 + (viewMonth.month - 1);
+  const canGoPrev = !boundsInverted && (minYM === null || viewYM > minYM);
+  const canGoNext = !boundsInverted && (maxYM === null || viewYM < maxYM);
   const yearOptions = useMemo(() => {
-    const start = Math.min(
-      minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100,
-      viewMonth.year
-    );
-    const end = Math.max(
-      maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20,
-      viewMonth.year
-    );
+    const minY = !boundsInverted && minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100;
+    const maxY = !boundsInverted && maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20;
+    const start = Math.min(minY, viewMonth.year);
+    const end = Math.max(maxY, viewMonth.year);
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  }, [minDate, maxDate, today.year, viewMonth.year]);
+  }, [boundsInverted, minDate, maxDate, today.year, viewMonth.year]);
   const monthLabel = useMemo(
     () => getLocalizedMonthLabel(viewMonth.year, viewMonth.month, locale),
     [viewMonth, locale]
@@ -341,10 +344,27 @@ function PreactCalendar({
     [viewMonth, firstDayOfWeek]
   );
   const setView = (year, month) => {
-    setViewMonth({ year, month });
-    setFocusedDate((d) => ({ year, month, day: Math.min(d.day, daysInMonth(year, month)) }));
+    let targetYear = year;
+    let targetMonth = month;
+    if (!boundsInverted) {
+      const ym = year * 12 + (month - 1);
+      if (minYM !== null && ym < minYM && minDate) {
+        targetYear = minDate.year;
+        targetMonth = minDate.month;
+      } else if (maxYM !== null && ym > maxYM && maxDate) {
+        targetYear = maxDate.year;
+        targetMonth = maxDate.month;
+      }
+    }
+    setViewMonth({ year: targetYear, month: targetMonth });
+    setFocusedDate((d) => ({
+      year: targetYear,
+      month: targetMonth,
+      day: Math.min(d.day, daysInMonth(targetYear, targetMonth))
+    }));
   };
   const shiftViewMonth = (delta) => {
+    if (delta < 0 && !canGoPrev || delta > 0 && !canGoNext) return;
     const next = shiftDate(
       { year: viewMonth.year, month: viewMonth.month, day: 1 },
       { months: delta }
@@ -365,8 +385,15 @@ function PreactCalendar({
     const ms = Date.parse(resolved.iso);
     const minMs = minValue ? Date.parse(minValue) : Number.NaN;
     const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
-    if (!Number.isNaN(minMs) && ms < minMs || !Number.isNaN(maxMs) && ms > maxMs) {
-      setTimeError(formatInvalidDateMessage("out_of_bounds") || "");
+    const belowMin = !Number.isNaN(minMs) && ms < minMs;
+    const aboveMax = !Number.isNaN(maxMs) && ms > maxMs;
+    if (belowMin || aboveMax) {
+      setTimeError(
+        formatInvalidDateMessage("out_of_bounds", null, {
+          minLabel: belowMin ? formatBoundLabel(minValue, mode, timezone, allowSeconds) : null,
+          maxLabel: aboveMax ? formatBoundLabel(maxValue, mode, timezone, allowSeconds) : null
+        }) || ""
+      );
       return;
     }
     setTimeError("");
@@ -469,6 +496,7 @@ function PreactCalendar({
               type: "button",
               className: "PreactCalendar-navButton",
               "aria-label": "Previous month",
+              disabled: !canGoPrev,
               onClick: () => shiftViewMonth(-1),
               children: "\u2039"
             }
@@ -481,7 +509,11 @@ function PreactCalendar({
                 "aria-label": "Month",
                 value: viewMonth.month,
                 onChange: (e) => setView(viewMonth.year, +e.currentTarget.value),
-                children: monthNames.map((name, idx) => /* @__PURE__ */ jsx2("option", { value: idx + 1, children: name }, name))
+                children: monthNames.map((name, idx) => {
+                  const mYM = viewMonth.year * 12 + idx;
+                  const optDisabled = boundsInverted || minYM !== null && mYM < minYM || maxYM !== null && mYM > maxYM;
+                  return /* @__PURE__ */ jsx2("option", { value: idx + 1, disabled: optDisabled, children: name }, name);
+                })
               }
             ),
             /* @__PURE__ */ jsx2(
@@ -491,7 +523,10 @@ function PreactCalendar({
                 "aria-label": "Year",
                 value: viewMonth.year,
                 onChange: (e) => setView(+e.currentTarget.value, viewMonth.month),
-                children: yearOptions.map((y) => /* @__PURE__ */ jsx2("option", { value: y, children: y }, y))
+                children: yearOptions.map((y) => {
+                  const optDisabled = boundsInverted || minDate !== null && y < minDate.year || maxDate !== null && y > maxDate.year;
+                  return /* @__PURE__ */ jsx2("option", { value: y, disabled: optDisabled, children: y }, y);
+                })
               }
             )
           ] }),
@@ -501,6 +536,7 @@ function PreactCalendar({
               type: "button",
               className: "PreactCalendar-navButton",
               "aria-label": "Next month",
+              disabled: !canGoNext,
               onClick: () => shiftViewMonth(1),
               children: "\u203A"
             }

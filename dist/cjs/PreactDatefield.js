@@ -1049,7 +1049,43 @@ function calendarPartsToUTCISO(parts, timezone, millisecond = 0) {
     return { iso: new Date(desired + millisecond).toISOString(), dstGap: false };
   }
 }
-var formatInvalidDateMessage = (detail, timezone) => detail === "dst_gap" ? `Invalid time (skipped for daylight saving in ${timezone || "selected timezone"})` : detail === "invalid_date" ? "Invalid calendar date" : detail === "out_of_bounds" ? "Outside allowed date range" : detail === "time_not_allowed" ? "Enter a date (this field is date-only)" : null;
+var SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+function formatBoundLabel(iso, mode, timezone, allowSeconds = false) {
+  const p3 = isoToCalendarParts(iso, mode, timezone);
+  if (!p3) return null;
+  const datePart = `${SHORT_MONTHS[p3.month - 1] || "Jan"} ${p3.day}, ${p3.year}`;
+  if (mode === "date") return datePart;
+  const sec = allowSeconds && p3.second !== 0 ? `:${pad(p3.second)}` : "";
+  return `${datePart}, ${p3.hour % 12 || 12}:${pad(p3.minute)}${sec} ${p3.hour >= 12 ? "PM" : "AM"}`;
+}
+function formatInvalidDateMessage(detail, timezone, bounds) {
+  if (detail === "dst_gap")
+    return `Invalid time (skipped for daylight saving in ${timezone || "selected timezone"})`;
+  if (detail === "invalid_date") return "Invalid calendar date";
+  if (detail === "time_not_allowed") return "Enter a date (this field is date-only)";
+  if (detail === "out_of_bounds") {
+    if (bounds?.minLabel && bounds?.maxLabel) {
+      return `Must be between ${bounds.minLabel} and ${bounds.maxLabel}`;
+    }
+    if (bounds?.minLabel) return `Must be on or after ${bounds.minLabel}`;
+    if (bounds?.maxLabel) return `Must be on or before ${bounds.maxLabel}`;
+    return "Outside allowed date range";
+  }
+  return null;
+}
 function isCalendarDateAllowed(date, { minDate, maxDate, mode, minValue, maxValue, timezone }) {
   if (mode === "date") {
     return (!minDate || compareDates(date, minDate) >= 0) && (!maxDate || compareDates(date, maxDate) <= 0);
@@ -1158,17 +1194,19 @@ function PreactCalendar({
     [locale, firstDayOfWeek]
   );
   const monthNames = T2(() => getLocalizedMonths(locale), [locale]);
+  const minYM = minDate ? minDate.year * 12 + (minDate.month - 1) : null;
+  const maxYM = maxDate ? maxDate.year * 12 + (maxDate.month - 1) : null;
+  const boundsInverted = minYM !== null && maxYM !== null && minYM > maxYM;
+  const viewYM = viewMonth.year * 12 + (viewMonth.month - 1);
+  const canGoPrev = !boundsInverted && (minYM === null || viewYM > minYM);
+  const canGoNext = !boundsInverted && (maxYM === null || viewYM < maxYM);
   const yearOptions = T2(() => {
-    const start = Math.min(
-      minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100,
-      viewMonth.year
-    );
-    const end = Math.max(
-      maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20,
-      viewMonth.year
-    );
+    const minY = !boundsInverted && minDate ? minDate.year : Math.min(today.year, viewMonth.year) - 100;
+    const maxY = !boundsInverted && maxDate ? maxDate.year : Math.max(today.year, viewMonth.year) + 20;
+    const start = Math.min(minY, viewMonth.year);
+    const end = Math.max(maxY, viewMonth.year);
     return Array.from({ length: end - start + 1 }, (_3, i4) => start + i4);
-  }, [minDate, maxDate, today.year, viewMonth.year]);
+  }, [boundsInverted, minDate, maxDate, today.year, viewMonth.year]);
   const monthLabel = T2(
     () => getLocalizedMonthLabel(viewMonth.year, viewMonth.month, locale),
     [viewMonth, locale]
@@ -1178,10 +1216,27 @@ function PreactCalendar({
     [viewMonth, firstDayOfWeek]
   );
   const setView = (year, month) => {
-    setViewMonth({ year, month });
-    setFocusedDate((d3) => ({ year, month, day: Math.min(d3.day, daysInMonth(year, month)) }));
+    let targetYear = year;
+    let targetMonth = month;
+    if (!boundsInverted) {
+      const ym = year * 12 + (month - 1);
+      if (minYM !== null && ym < minYM && minDate) {
+        targetYear = minDate.year;
+        targetMonth = minDate.month;
+      } else if (maxYM !== null && ym > maxYM && maxDate) {
+        targetYear = maxDate.year;
+        targetMonth = maxDate.month;
+      }
+    }
+    setViewMonth({ year: targetYear, month: targetMonth });
+    setFocusedDate((d3) => ({
+      year: targetYear,
+      month: targetMonth,
+      day: Math.min(d3.day, daysInMonth(targetYear, targetMonth))
+    }));
   };
   const shiftViewMonth = (delta) => {
+    if (delta < 0 && !canGoPrev || delta > 0 && !canGoNext) return;
     const next = shiftDate(
       { year: viewMonth.year, month: viewMonth.month, day: 1 },
       { months: delta }
@@ -1202,8 +1257,15 @@ function PreactCalendar({
     const ms = Date.parse(resolved.iso);
     const minMs = minValue ? Date.parse(minValue) : Number.NaN;
     const maxMs = maxValue ? Date.parse(maxValue) : Number.NaN;
-    if (!Number.isNaN(minMs) && ms < minMs || !Number.isNaN(maxMs) && ms > maxMs) {
-      setTimeError(formatInvalidDateMessage("out_of_bounds") || "");
+    const belowMin = !Number.isNaN(minMs) && ms < minMs;
+    const aboveMax = !Number.isNaN(maxMs) && ms > maxMs;
+    if (belowMin || aboveMax) {
+      setTimeError(
+        formatInvalidDateMessage("out_of_bounds", null, {
+          minLabel: belowMin ? formatBoundLabel(minValue, mode, timezone, allowSeconds) : null,
+          maxLabel: aboveMax ? formatBoundLabel(maxValue, mode, timezone, allowSeconds) : null
+        }) || ""
+      );
       return;
     }
     setTimeError("");
@@ -1306,6 +1368,7 @@ function PreactCalendar({
               type: "button",
               className: "PreactCalendar-navButton",
               "aria-label": "Previous month",
+              disabled: !canGoPrev,
               onClick: () => shiftViewMonth(-1),
               children: "\u2039"
             }
@@ -1318,7 +1381,11 @@ function PreactCalendar({
                 "aria-label": "Month",
                 value: viewMonth.month,
                 onChange: (e3) => setView(viewMonth.year, +e3.currentTarget.value),
-                children: monthNames.map((name, idx) => /* @__PURE__ */ u3("option", { value: idx + 1, children: name }, name))
+                children: monthNames.map((name, idx) => {
+                  const mYM = viewMonth.year * 12 + idx;
+                  const optDisabled = boundsInverted || minYM !== null && mYM < minYM || maxYM !== null && mYM > maxYM;
+                  return /* @__PURE__ */ u3("option", { value: idx + 1, disabled: optDisabled, children: name }, name);
+                })
               }
             ),
             /* @__PURE__ */ u3(
@@ -1328,7 +1395,10 @@ function PreactCalendar({
                 "aria-label": "Year",
                 value: viewMonth.year,
                 onChange: (e3) => setView(+e3.currentTarget.value, viewMonth.month),
-                children: yearOptions.map((y3) => /* @__PURE__ */ u3("option", { value: y3, children: y3 }, y3))
+                children: yearOptions.map((y3) => {
+                  const optDisabled = boundsInverted || minDate !== null && y3 < minDate.year || maxDate !== null && y3 > maxDate.year;
+                  return /* @__PURE__ */ u3("option", { value: y3, disabled: optDisabled, children: y3 }, y3);
+                })
               }
             )
           ] }),
@@ -1338,6 +1408,7 @@ function PreactCalendar({
               type: "button",
               className: "PreactCalendar-navButton",
               "aria-label": "Next month",
+              disabled: !canGoNext,
               onClick: () => shiftViewMonth(1),
               children: "\u203A"
             }
@@ -2542,6 +2613,22 @@ function isWithinBounds(s3, min, max) {
   const v3 = s3.mode === "date" ? Date.UTC(s3.year, s3.month - 1, s3.day) : Date.parse(s3.value);
   return !Number.isNaN(v3) && (min === null || v3 >= min) && (max === null || v3 <= max);
 }
+function getOutOfBoundsInfo(items, opts) {
+  const { min, max, minIso, maxIso, mode, timezone, allowS, allowMs } = opts;
+  if (min !== null && max !== null && min > max) return void 0;
+  let belowMin = false;
+  let aboveMax = false;
+  for (const s3 of items) {
+    const v3 = s3.mode === "date" ? Date.UTC(s3.year, s3.month - 1, s3.day) : Date.parse(s3.value);
+    if (Number.isNaN(v3)) continue;
+    if (min !== null && v3 < min) belowMin = true;
+    if (max !== null && v3 > max) aboveMax = true;
+  }
+  return {
+    minLabel: belowMin ? formatBoundLabel(minIso, mode, timezone, allowS || allowMs) : null,
+    maxLabel: aboveMax ? formatBoundLabel(maxIso, mode, timezone, allowS || allowMs) : null
+  };
+}
 function formatRelativeHint(year, month, day, valueIso, inferredTime, today, now, mode) {
   const diffDays = Math.round(
     (Date.UTC(year, month - 1, day) - Date.UTC(today.year, today.month - 1, today.day)) / 864e5
@@ -2659,6 +2746,8 @@ function resolveParserOptions(options = {}) {
     allowMs: Boolean(options.allowMilliseconds),
     min: toComparableValue(options.minValue, mode),
     max: toComparableValue(options.maxValue, mode),
+    minIso: options.minValue,
+    maxIso: options.maxValue,
     maxOpts: Math.max(1, options.maxOptions || 10)
   };
 }
@@ -2790,7 +2879,11 @@ function parseISODateTimeSuggestion(input, opts) {
     opts.now
   );
   const ok = !(min !== null && max !== null && min > max) && isWithinBounds(suggestion, min, max);
-  return { suggestion: ok ? suggestion : null, detail: ok ? null : "out_of_bounds" };
+  return {
+    suggestion: ok ? suggestion : null,
+    detail: ok ? null : "out_of_bounds",
+    bounds: ok ? void 0 : getOutOfBoundsInfo([suggestion], opts)
+  };
 }
 function parseRelativeTimeSuggestion(input, opts) {
   const isNow = input === "now" || input === "right now";
@@ -2843,7 +2936,11 @@ function parseRelativeTimeSuggestion(input, opts) {
     now
   );
   const ok = !(min !== null && max !== null && min > max) && isWithinBounds(suggestion, min, max);
-  return { suggestion: ok ? suggestion : null, detail: ok ? null : "out_of_bounds" };
+  return {
+    suggestion: ok ? suggestion : null,
+    detail: ok ? null : "out_of_bounds",
+    bounds: ok ? void 0 : getOutOfBoundsInfo([suggestion], opts)
+  };
 }
 function parsePointInput(input, opts) {
   const normalized = normalizeInput(input || "");
@@ -2867,17 +2964,59 @@ function parsePointInput(input, opts) {
   if (!normalized) {
     if (!includeDefault || inverted)
       return { suggestions: [], invalidDetail: null, invalidTimezone: null };
-    const defDc = makeParsedDate(getCalendarDateInTimeZone(defaultDate, timezone), /* @__PURE__ */ new Set(), {
-      exY: false,
-      exM: false,
-      exD: false
-    });
-    const def = buildBoundarySuggestion(defDc, opts, today, {
-      boundary: mode === "date" ? "none" : timeFavor === "end" ? "endOfDay" : "startOfDay",
-      score: -1e3,
-      inferredTime: true,
-      srcTz: timezone
-    });
+    const boundary = mode === "date" ? "none" : timeFavor === "end" ? "endOfDay" : "startOfDay";
+    const makeDefault = (d3) => buildBoundarySuggestion(
+      makeParsedDate(d3, /* @__PURE__ */ new Set(), { exY: false, exM: false, exD: false }),
+      opts,
+      today,
+      { boundary, score: -1e3, inferredTime: true, srcTz: timezone }
+    );
+    let def = makeDefault(getCalendarDateInTimeZone(defaultDate, timezone));
+    if (def && !isWithinBounds(def, min, max)) {
+      const defVal = mode === "date" ? Date.UTC(def.year, def.month - 1, def.day) : Date.parse(def.value);
+      const bound = min !== null && defVal < min ? min : max;
+      if (bound !== null) {
+        const bd = new Date(bound);
+        const boundDate = mode === "date" ? { year: bd.getUTCFullYear(), month: bd.getUTCMonth() + 1, day: bd.getUTCDate() } : getCalendarDateInTimeZone(bd, timezone);
+        const clampedDay = makeDefault(boundDate);
+        if (clampedDay && isWithinBounds(clampedDay, min, max)) {
+          def = clampedDay;
+        } else if (mode === "datetime") {
+          const z3 = getZonedParts(bound, timezone);
+          const ms = bd.getUTCMilliseconds();
+          def = makeSuggestion(
+            {
+              label: formatDateTimeLabel(
+                z3.year,
+                z3.month,
+                z3.day,
+                z3.hour,
+                z3.minute,
+                z3.second,
+                ms,
+                timezone,
+                allowS,
+                allowMs
+              ),
+              value: bd.toISOString(),
+              score: -1e3,
+              timezone,
+              mode,
+              inferredYear: true,
+              inferredMonth: true,
+              inferredDay: true,
+              inferredTime: true,
+              ...z3,
+              millisecond: ms
+            },
+            today,
+            now
+          );
+        } else {
+          def = null;
+        }
+      }
+    }
     return {
       suggestions: def && isWithinBounds(def, min, max) ? [def] : [],
       invalidDetail: null,
@@ -2889,7 +3028,8 @@ function parsePointInput(input, opts) {
     return {
       suggestions: iso.suggestion ? [iso.suggestion] : [],
       invalidDetail: iso.detail,
-      invalidTimezone: iso.detail === "dst_gap" ? timezone : null
+      invalidTimezone: iso.detail === "dst_gap" ? timezone : null,
+      bounds: iso.bounds
     };
   }
   const relTime = parseRelativeTimeSuggestion(normalized, opts);
@@ -2897,7 +3037,8 @@ function parsePointInput(input, opts) {
     return {
       suggestions: relTime.suggestion ? [relTime.suggestion] : [],
       invalidDetail: relTime.detail,
-      invalidTimezone: null
+      invalidTimezone: null,
+      bounds: relTime.bounds
     };
   }
   const tokens = normalized.split(" ").filter(Boolean);
@@ -3037,7 +3178,8 @@ function parsePointInput(input, opts) {
   return {
     suggestions: sliced,
     invalidDetail,
-    invalidTimezone: invalidDetail === "dst_gap" ? sourceTimezone : null
+    invalidTimezone: invalidDetail === "dst_gap" ? sourceTimezone : null,
+    bounds: invalidDetail === "out_of_bounds" ? getOutOfBoundsInfo(suggestions, opts) : void 0
   };
 }
 function parseDate(input, options = {}) {
@@ -3051,7 +3193,7 @@ function parseDate(input, options = {}) {
     isValid,
     reason: isValid ? null : isEmpty ? "empty" : "invalid",
     invalidDetail,
-    error: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone)
+    error: formatInvalidDateMessage(invalidDetail, parsed.invalidTimezone, parsed.bounds)
   };
 }
 var GHOST_UNITS = ["minute", "hour", "day", "week", "month", "year"];

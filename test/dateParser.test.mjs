@@ -323,9 +323,32 @@ test("min/max bounds filter suggestions for datetime mode", () => {
   );
 });
 
-test("default option respects min/max bounds", () => {
+test("default option respects and clamps into min/max bounds (U4)", () => {
   assert.deepEqual(labels("", { mode: "date", minValue: "2026-03-24" }), ["Mar 24, 2026"]);
-  assert.deepEqual(labels("", { mode: "date", minValue: "2026-03-25" }), []);
+  assert.deepEqual(labels("", { mode: "date", minValue: "2026-03-25" }), ["Mar 25, 2026"]);
+  assert.deepEqual(labels("", { mode: "date", maxValue: "2026-03-20" }), ["Mar 20, 2026"]);
+  assert.deepEqual(
+    labels("", { mode: "date", minValue: "2026-03-25", maxValue: "2026-03-20" }),
+    [],
+  );
+
+  // Datetime clamping: preserves end-of-day on clamped date when allowed, falls back to exact bound otherwise
+  assert.equal(
+    first("", {
+      mode: "datetime",
+      timeFavor: "end",
+      minValue: "2026-03-30T05:00:00.000Z", // Mar 30 9:00 AM Dubai
+    })?.label,
+    "Mar 30, 2026 - end of day (Asia/Dubai)",
+  );
+  assert.equal(
+    first("", {
+      mode: "datetime",
+      timeFavor: "start",
+      minValue: "2026-03-30T05:00:00.000Z", // Mar 30 9:00 AM Dubai (> start of day)
+    })?.label,
+    "Mar 30, 2026 - 9:00 AM (Asia/Dubai)",
+  );
 });
 
 test("parseDate validates input independently from UI concerns", () => {
@@ -512,7 +535,25 @@ test("parseDate reports specific invalidDetail/error for invalid calendar dates 
   });
   assert.equal(outOfBounds.isValid, false);
   assert.equal(outOfBounds.invalidDetail, "out_of_bounds");
-  assert.equal(outOfBounds.error, "Outside allowed date range");
+  assert.equal(outOfBounds.error, "Must be on or after Mar 10, 2026");
+
+  const aboveMax = parseDate("Mar 25 2026", {
+    ...BASE,
+    mode: "date",
+    maxValue: "2026-03-20",
+  });
+  assert.equal(aboveMax.invalidDetail, "out_of_bounds");
+  assert.equal(aboveMax.error, "Must be on or before Mar 20, 2026");
+
+  // Yearless "Mar 6" produces Mar 6, 2026 (< min) and Mar 6, 2027 (> max) -> shows full range
+  const betweenRange = parseDate("Mar 6", {
+    ...BASE,
+    mode: "date",
+    minValue: "2026-04-01",
+    maxValue: "2026-12-31",
+  });
+  assert.equal(betweenRange.invalidDetail, "out_of_bounds");
+  assert.equal(betweenRange.error, "Must be between Apr 1, 2026 and Dec 31, 2026");
 
   const isoOutOfBounds = parseDate("2026-03-06T12:00:00.000Z", {
     ...BASE,
@@ -521,7 +562,7 @@ test("parseDate reports specific invalidDetail/error for invalid calendar dates 
   });
   assert.equal(isoOutOfBounds.isValid, false);
   assert.equal(isoOutOfBounds.invalidDetail, "out_of_bounds");
-  assert.equal(isoOutOfBounds.error, "Outside allowed date range");
+  assert.equal(isoOutOfBounds.error, "Must be on or after Mar 10, 2026, 4:00 AM");
 
   const invertedBounds = parseDate("Mar 6", {
     ...BASE,
@@ -531,6 +572,7 @@ test("parseDate reports specific invalidDetail/error for invalid calendar dates 
   });
   assert.equal(invertedBounds.isValid, false);
   assert.equal(invertedBounds.invalidDetail, "out_of_bounds");
+  assert.equal(invertedBounds.error, "Outside allowed date range");
 
   // Unrecognized or partial inputs stay generic (no false invalid_date)
   for (const input of ["banana", "202"]) {

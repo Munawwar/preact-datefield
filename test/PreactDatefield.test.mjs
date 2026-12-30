@@ -197,9 +197,9 @@ test("UI: invalid input shows specific dropdown messages and reverts on blur; cl
     await ctx.typeText("Feb 30");
     assert.deepEqual(ctx.getOptions(), ["Invalid calendar date"]);
 
-    // Out of bounds message
+    // Out of bounds message includes the bound (U4)
     await ctx.typeText("Feb 10 2026");
-    assert.deepEqual(ctx.getOptions(), ["Outside allowed date range"]);
+    assert.deepEqual(ctx.getOptions(), ["Must be on or after Mar 1, 2026"]);
 
     // Blur reverts to previous valid value
     input.blur();

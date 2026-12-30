@@ -229,6 +229,72 @@ test("U3: PreactCalendar enforces minValue/maxValue bounds and disables Today wh
 
     const todayBtn = container.querySelector(".PreactCalendar-footerButton");
     assert.equal(todayBtn.disabled, true, "Today button disabled when outside bounds");
+
+    // U4: prev/next buttons and out-of-range month options are disabled at min/max boundaries
+    const prevBtn = container.querySelector('button[aria-label="Previous month"]');
+    const nextBtn = container.querySelector('button[aria-label="Next month"]');
+    assert.equal(prevBtn.disabled, true, "U4: Previous month disabled at minValue month");
+    assert.equal(nextBtn.disabled, true, "U4: Next month disabled at maxValue month");
+
+    const monthOptions = container.querySelector('select[aria-label="Month"]').querySelectorAll("option");
+    assert.equal(monthOptions[1].disabled, true, "U4: Feb disabled when minValue is in Mar");
+    assert.equal(monthOptions[2].disabled, false, "U4: Mar enabled");
+    assert.equal(monthOptions[3].disabled, true, "U4: Apr disabled when maxValue is in Mar");
+  } finally {
+    render(null, container);
+    await dom.flush();
+    dom.teardown();
+  }
+});
+
+test("U4: PreactCalendar clamps month when changing year across bounds and reports bound in time error", async () => {
+  const dom = setupMiniDom();
+  const container = dom.document.createElement("div");
+  dom.document.body.appendChild(container);
+
+  try {
+    function Wrapper() {
+      const [val, setVal] = useState("2027-01-15T10:00:00.000Z");
+      return h(PreactCalendar, {
+        id: "cal-u4",
+        mode: "datetime",
+        value: val,
+        minValue: "2026-05-10T10:00:00.000Z",
+        maxValue: "2027-06-20T15:00:00.000Z",
+        timezone: "UTC",
+        locale: "en-US",
+        now: FIXED_NOW,
+        onChange: setVal,
+      });
+    }
+
+    render(h(Wrapper, null), container);
+    await dom.flush();
+
+    // Currently viewing Jan 2027; prev and next are both enabled
+    assert.equal(container.querySelector('button[aria-label="Previous month"]').disabled, false);
+    assert.equal(container.querySelector('button[aria-label="Next month"]').disabled, false);
+
+    // Changing Year to 2026 clamps Jan -> May 2026 (minDate's month) and disables Previous month
+    const yearSelect = container.querySelector('select[aria-label="Year"]');
+    yearSelect.value = "2026";
+    yearSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+
+    assert.equal(container.querySelector('select[aria-label="Month"]').value, "5");
+    assert.equal(container.querySelector('button[aria-label="Previous month"]').disabled, true);
+
+    // Picking a time before minValue on May 10 reports the exact min bound
+    const may10 = container.querySelector('button[data-date="2026-05-10"]');
+    may10.dispatchEvent(new dom.MouseEvent("click", { bubbles: true }));
+    await dom.flush();
+    const hourSelect = container.querySelector('select[aria-label="Hour"]');
+    hourSelect.value = "8";
+    hourSelect.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    await dom.flush();
+
+    const alert = container.querySelector('[role="alert"]');
+    assert.equal(alert?.textContent, "Must be on or after May 10, 2026, 10:00 AM");
   } finally {
     render(null, container);
     await dom.flush();

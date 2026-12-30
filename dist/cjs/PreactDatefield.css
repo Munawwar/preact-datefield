@@ -635,10 +635,6 @@
 .PreactDatefield-option--active {
   background-color: var(--preact-datefield-option-active-bg);
 }
-.PreactDatefield-option--selected {
-  border-inline-start: 3px solid var(--preact-calendar-accent, #0f766e);
-  padding-inline-start: 9px;
-}
 .PreactDatefield-option--disabled,
 .PreactDatefield-option--disabled:hover {
   color: var(--preact-datefield-option-disabled-text);

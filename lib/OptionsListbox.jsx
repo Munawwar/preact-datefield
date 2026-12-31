@@ -29,7 +29,6 @@ import { cx, toHTMLId } from "./utils.js";
  * @property {string} theme - Theme for styling
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
- * @property {boolean} [showTabHint=true] - Whether to display the Tab select hint on the active option
  * @property {string} [ariaLabelledBy] - Element ID labelling the listbox
  * @property {string} [ariaLabel] - Fallback accessible label for the listbox
  * @property {(ref: HTMLElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning
@@ -63,7 +62,6 @@ const OptionsListbox = forwardRef(
       theme,
       isOpen,
       shouldUseTray,
-      showTabHint = true,
       ariaLabelledBy,
       ariaLabel,
       setDropdownRef,
@@ -203,12 +201,6 @@ const OptionsListbox = forwardRef(
                 <span className="PreactDatefield-optionLabel">{option.label}</span>
                 {option.hint ? (
                   <span className="PreactDatefield-optionHint">{option.hint}</span>
-                ) : null}
-                {!shouldUseTray && showTabHint && isActive ? (
-                  // biome-ignore lint/a11y/noAriaHiddenOnFocusable: <kbd> is non-focusable decorative shortcut hint
-                  <kbd className="PreactDatefield-optionTabHint" aria-hidden="true">
-                    <span className="PreactDatefield-optionTabIcon">⇥</span>Tab
-                  </kbd>
                 ) : null}
               </div>
             );

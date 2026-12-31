@@ -86,7 +86,6 @@ var OptionsListbox = forwardRef(
     theme,
     isOpen,
     shouldUseTray,
-    showTabHint = true,
     ariaLabelledBy,
     ariaLabel,
     setDropdownRef
@@ -205,14 +204,7 @@ var OptionsListbox = forwardRef(
               },
               children: [
                 /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionLabel", children: option.label }),
-                option.hint ? /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionHint", children: option.hint }) : null,
-                !shouldUseTray && showTabHint && isActive ? (
-                  // biome-ignore lint/a11y/noAriaHiddenOnFocusable: <kbd> is non-focusable decorative shortcut hint
-                  /* @__PURE__ */ jsxs("kbd", { className: "PreactDatefield-optionTabHint", "aria-hidden": "true", children: [
-                    /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionTabIcon", children: "\u21E5" }),
-                    "Tab"
-                  ] })
-                ) : null
+                option.hint ? /* @__PURE__ */ jsx("span", { className: "PreactDatefield-optionHint", children: option.hint }) : null
               ]
             },
             option.value
@@ -1098,6 +1090,10 @@ function attachPopover(anchor, popper, { offset = 0, matchWidth = false } = {}) 
   };
 }
 var preventMouseDown = (e) => e.preventDefault();
+var isUnambiguousMatch = (list) => {
+  const s = list[0];
+  return list.length === 1 && Boolean(s && !s.inferredYear && !s.inferredMonth && !s.inferredDay);
+};
 var NAV_KEY_METHOD = {
   ArrowDown: "navigateDown",
   ArrowUp: "navigateUp",
@@ -1155,7 +1151,6 @@ var PreactDatefield = ({
   const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
-  const [getHasUserNavigated, setHasUserNavigated] = useLive(false);
   const [announcement, setAnnouncement] = useState5("");
   const [isInvalid, setIsInvalid] = useState5(false);
   const [activeDescendantValue, setActiveDescendantValue] = useState5("");
@@ -1320,7 +1315,6 @@ var PreactDatefield = ({
   const isListOpen = shouldUseTray ? getIsTrayOpen() : getIsDropdownOpen();
   const closeDropdown = () => {
     setIsDropdownOpen(false);
-    setHasUserNavigated(false);
     optionsListboxRef.current?.clearActiveDescendant();
   };
   useLayoutEffect3(() => {
@@ -1391,7 +1385,6 @@ var PreactDatefield = ({
   };
   const applyEditedInput = (next, moveCaret = false) => {
     lastCommittedRef.current = { value: "", label: "" };
-    setHasUserNavigated(false);
     setValidity("");
     setInputValue(next);
     if (moveCaret && inputRef.current) {
@@ -1415,7 +1408,6 @@ var PreactDatefield = ({
   };
   const handleInputFocus = () => {
     setIsFocused(true);
-    setHasUserNavigated(false);
     if (suppressFocusOpenRef.current) {
       suppressFocusOpenRef.current = false;
       return;
@@ -1430,34 +1422,37 @@ var PreactDatefield = ({
   };
   const finalizeInput = () => {
     const wasFocused = getIsFocused();
-    const committedNavigated = getHasUserNavigated() && getIsDropdownOpen() && Boolean(optionsListboxRef.current?.selectActive());
     setIsFocused(false);
     closeDropdown();
     const input = inputRef.current;
-    if (!committedNavigated) {
-      const text = input?.value?.trim() || "";
-      if (!text) {
-        clearCommitted();
-        if (value !== "") onChange("");
-        setValidity(required ? "Please select a date" : "");
-      } else if (text === displayLabel || lastCommittedRef.current.value && text === lastCommittedRef.current.label) {
+    const text = input?.value?.trim() || "";
+    if (!text) {
+      clearCommitted();
+      if (value !== "") onChange("");
+      setValidity(required ? "Please select a date" : "");
+    } else if (text === displayLabel || lastCommittedRef.current.value && text === lastCommittedRef.current.label) {
+      setValidity("");
+    } else {
+      const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
+      const best = isUnambiguousMatch(res.suggestions) && !getDateGhostCompletion(text) ? res.suggestions[0] : null;
+      if (best) {
+        commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
+      } else if (previousValidValueRef.current) {
+        const prevLabel = isoToDisplayLabel(previousValidValueRef.current, labelOptions);
+        setInputValue(prevLabel);
         setValidity("");
+        announce(
+          res.suggestions.length ? `Reverted to ${prevLabel}` : `Invalid date, reverted to ${prevLabel}`
+        );
       } else {
-        const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
-        const best = res.suggestions[0];
-        if (best) {
-          commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
-        } else if (previousValidValueRef.current) {
-          const prevLabel = isoToDisplayLabel(previousValidValueRef.current, labelOptions);
-          setInputValue(prevLabel);
-          setValidity("");
-          announce(`Invalid date, reverted to ${prevLabel}`);
-        } else {
-          setInputValue("");
-          if (value !== "") onChange("");
-          setValidity(required ? res.error || "Please enter a valid date" : "");
-          announce(`${res.error || "Invalid date"}, cleared`);
-        }
+        setInputValue("");
+        if (value !== "") onChange("");
+        setValidity(
+          required ? res.error || (res.suggestions.length ? "Please select a date" : "Please enter a valid date") : ""
+        );
+        announce(
+          res.suggestions.length ? "Date not selected, cleared" : `${res.error || "Invalid date"}, cleared`
+        );
       }
     }
     if (wasFocused && onBlurProp && input) onBlurProp(new FocusEvent("blur"));
@@ -1481,10 +1476,7 @@ var PreactDatefield = ({
       const isEmpty = !(isTray ? trayActiveInputValue : inputValue);
       if (isHomeEnd && (!e.ctrlKey && !isEmpty || !isTray && !getIsDropdownOpen())) return;
       e.preventDefault();
-      if (!isTray) {
-        if (!isHomeEnd) setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-      }
+      if (!isTray && !isHomeEnd) setIsDropdownOpen(true);
       optionsListboxRef.current?.[navMethod]();
       return;
     }
@@ -1493,18 +1485,6 @@ var PreactDatefield = ({
       if (visibleGhostTail && input && input.selectionStart === inputValue.length && input.selectionEnd === inputValue.length) {
         e.preventDefault();
         acceptGhostCompletion();
-      }
-    } else if (e.key === "Tab" && !e.shiftKey) {
-      if (isTray) {
-        e.preventDefault();
-        optionsListboxRef.current?.selectActive();
-      } else if (getIsDropdownOpen() && (hasEditedInput || getHasUserNavigated())) {
-        if (suggestions.length > 0) {
-          optionsListboxRef.current?.selectActive();
-        } else if (visibleGhostTail) {
-          e.preventDefault();
-          acceptGhostCompletion();
-        }
       }
     } else if (e.key === "Enter") {
       if (isTray) {
@@ -1599,7 +1579,6 @@ var PreactDatefield = ({
       theme,
       isOpen: isListOpen,
       shouldUseTray,
-      showTabHint: hasEditedInput || getHasUserNavigated(),
       ariaLabelledBy: listboxLabelledBy,
       ariaLabel: listboxAriaLabel,
       setDropdownRef: (el) => {

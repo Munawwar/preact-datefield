@@ -347,35 +347,6 @@
   flex-shrink: 0;
 }
 
-.PreactDatefield-optionTabHint {
-  margin-inline-start: 12px;
-  min-width: 32px;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--preact-datefield-options-border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background-color: var(--preact-datefield-badge-bg);
-  color: var(--preact-datefield-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  pointer-events: none;
-  opacity: 0.8;
-}
-
-.PreactDatefield-optionTabIcon {
-  margin-inline-end: 4px;
-  font-size: 14px;
-  font-weight: normal;
-  display: inline-block;
-  transform: translateY(-1px);
-}
-
 @media (hover: hover) {
   .PreactDatefield-option:hover {
     background-color: var(--preact-datefield-option-hover-bg);

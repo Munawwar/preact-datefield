@@ -224,6 +224,16 @@ function attachPopover(anchor, popper, { offset = 0, matchWidth = false } = {}) 
 /** @param {Event} e */
 const preventMouseDown = (e) => e.preventDefault();
 
+/**
+ * True when parsed suggestions represent a single unambiguous, complete date
+ * (no inferred year, month, or day).
+ * @param {DateSuggestion[]} list
+ */
+const isUnambiguousMatch = (list) => {
+  const s = list[0];
+  return list.length === 1 && Boolean(s && !s.inferredYear && !s.inferredMonth && !s.inferredDay);
+};
+
 /** @type {Record<string, "navigateDown" | "navigateUp" | "navigatePageDown" | "navigatePageUp" | "navigateToFirst" | "navigateToLast">} */
 const NAV_KEY_METHOD = {
   ArrowDown: "navigateDown",
@@ -288,7 +298,6 @@ const PreactDatefield = ({
   const [getIsCalendarOpen, setIsCalendarOpen] = useLive(false);
   const [getIsFocused, setIsFocused] = useLive(false);
   const [getIsTrayOpen, setIsTrayOpen] = useLive(false);
-  const [getHasUserNavigated, setHasUserNavigated] = useLive(false);
   const [announcement, setAnnouncement] = useState("");
   const [isInvalid, setIsInvalid] = useState(false);
   const [activeDescendantValue, setActiveDescendantValue] = useState("");
@@ -466,7 +475,6 @@ const PreactDatefield = ({
 
   const closeDropdown = () => {
     setIsDropdownOpen(false);
-    setHasUserNavigated(false);
     optionsListboxRef.current?.clearActiveDescendant();
   };
 
@@ -551,7 +559,6 @@ const PreactDatefield = ({
   /** @param {string} next @param {boolean} [moveCaret] */
   const applyEditedInput = (next, moveCaret = false) => {
     lastCommittedRef.current = { value: "", label: "" };
-    setHasUserNavigated(false);
     setValidity("");
     setInputValue(next);
     if (moveCaret && inputRef.current) {
@@ -579,7 +586,6 @@ const PreactDatefield = ({
 
   const handleInputFocus = () => {
     setIsFocused(true);
-    setHasUserNavigated(false);
     if (suppressFocusOpenRef.current) {
       suppressFocusOpenRef.current = false;
       return;
@@ -596,42 +602,52 @@ const PreactDatefield = ({
 
   const finalizeInput = () => {
     const wasFocused = getIsFocused();
-    const committedNavigated =
-      getHasUserNavigated() &&
-      getIsDropdownOpen() &&
-      Boolean(optionsListboxRef.current?.selectActive());
     setIsFocused(false);
     closeDropdown();
 
     const input = inputRef.current;
-    if (!committedNavigated) {
-      const text = input?.value?.trim() || "";
+    const text = input?.value?.trim() || "";
 
-      if (!text) {
-        clearCommitted();
-        if (value !== "") onChange("");
-        setValidity(required ? "Please select a date" : "");
-      } else if (
-        text === displayLabel ||
-        (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
-      ) {
+    if (!text) {
+      clearCommitted();
+      if (value !== "") onChange("");
+      setValidity(required ? "Please select a date" : "");
+    } else if (
+      text === displayLabel ||
+      (lastCommittedRef.current.value && text === lastCommittedRef.current.label)
+    ) {
+      setValidity("");
+    } else {
+      const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
+      const best =
+        isUnambiguousMatch(res.suggestions) && !getDateGhostCompletion(text)
+          ? res.suggestions[0]
+          : null;
+      if (best) {
+        commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
+      } else if (previousValidValueRef.current) {
+        const prevLabel = isoToDisplayLabel(previousValidValueRef.current, labelOptions);
+        setInputValue(prevLabel);
         setValidity("");
+        announce(
+          res.suggestions.length
+            ? `Reverted to ${prevLabel}`
+            : `Invalid date, reverted to ${prevLabel}`,
+        );
       } else {
-        const res = text === activeInputValue.trim() ? parsed : parseDate(text, parserOptions);
-        const best = res.suggestions[0];
-        if (best) {
-          commitValue(best.value, labelFormatter ? labelFormatter(best) : best.label, false);
-        } else if (previousValidValueRef.current) {
-          const prevLabel = isoToDisplayLabel(previousValidValueRef.current, labelOptions);
-          setInputValue(prevLabel);
-          setValidity("");
-          announce(`Invalid date, reverted to ${prevLabel}`);
-        } else {
-          setInputValue("");
-          if (value !== "") onChange("");
-          setValidity(required ? res.error || "Please enter a valid date" : "");
-          announce(`${res.error || "Invalid date"}, cleared`);
-        }
+        setInputValue("");
+        if (value !== "") onChange("");
+        setValidity(
+          required
+            ? res.error ||
+                (res.suggestions.length ? "Please select a date" : "Please enter a valid date")
+            : "",
+        );
+        announce(
+          res.suggestions.length
+            ? "Date not selected, cleared"
+            : `${res.error || "Invalid date"}, cleared`,
+        );
       }
     }
 
@@ -662,10 +678,7 @@ const PreactDatefield = ({
       const isEmpty = !(isTray ? trayActiveInputValue : inputValue);
       if (isHomeEnd && ((!e.ctrlKey && !isEmpty) || (!isTray && !getIsDropdownOpen()))) return;
       e.preventDefault();
-      if (!isTray) {
-        if (!isHomeEnd) setIsDropdownOpen(true);
-        setHasUserNavigated(true);
-      }
+      if (!isTray && !isHomeEnd) setIsDropdownOpen(true);
       optionsListboxRef.current?.[navMethod]();
       return;
     }
@@ -679,18 +692,6 @@ const PreactDatefield = ({
       ) {
         e.preventDefault();
         acceptGhostCompletion();
-      }
-    } else if (e.key === "Tab" && !e.shiftKey) {
-      if (isTray) {
-        e.preventDefault();
-        optionsListboxRef.current?.selectActive();
-      } else if (getIsDropdownOpen() && (hasEditedInput || getHasUserNavigated())) {
-        if (suggestions.length > 0) {
-          optionsListboxRef.current?.selectActive();
-        } else if (visibleGhostTail) {
-          e.preventDefault();
-          acceptGhostCompletion();
-        }
       }
     } else if (e.key === "Enter") {
       if (isTray) {
@@ -801,7 +802,6 @@ const PreactDatefield = ({
       theme={theme}
       isOpen={isListOpen}
       shouldUseTray={shouldUseTray}
-      showTabHint={hasEditedInput || getHasUserNavigated()}
       ariaLabelledBy={listboxLabelledBy}
       ariaLabel={listboxAriaLabel}
       setDropdownRef={(el) => {

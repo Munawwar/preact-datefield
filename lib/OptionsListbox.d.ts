@@ -50,10 +50,6 @@ export type OptionsListboxProps = {
      */
     shouldUseTray: boolean;
     /**
-     * - Whether to display the Tab select hint on the active option
-     */
-    showTabHint?: boolean | undefined;
-    /**
      * - Element ID labelling the listbox
      */
     ariaLabelledBy?: string | undefined;
@@ -119,7 +115,6 @@ export type OptionsListboxRef = {
  * @property {string} theme - Theme for styling
  * @property {boolean} isOpen - Whether the list should be visible
  * @property {boolean} shouldUseTray - Whether this is used in tray mode
- * @property {boolean} [showTabHint=true] - Whether to display the Tab select hint on the active option
  * @property {string} [ariaLabelledBy] - Element ID labelling the listbox
  * @property {string} [ariaLabel] - Fallback accessible label for the listbox
  * @property {(ref: HTMLElement | null) => void} [setDropdownRef] - Callback to set dropdown element ref for positioning

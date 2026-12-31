@@ -59,7 +59,7 @@ async function mountField(props = {}, domOptions = {}) {
   return { dom, container, changes, getInput, getListbox, getOptions, typeText, pressKey, cleanup };
 }
 
-test("UI: focus opens dropdown, Tab skips empty field cleanly without committing, Tab hint stays hidden until edit/nav", async () => {
+test("UI: focus opens dropdown with top option auto-active, Tab moves focus freely, Enter selects explicitly", async () => {
   const ctx = await mountField({ mode: "date" });
   try {
     const input = ctx.getInput();
@@ -68,22 +68,20 @@ test("UI: focus opens dropdown, Tab skips empty field cleanly without committing
     input.focus();
     await ctx.dom.flush();
     assert.ok(ctx.getListbox(), "dropdown opens on focus");
-    assert.equal(
-      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
-      null,
-      "Tab hint hidden on untouched default option",
+    assert.ok(
+      ctx.getListbox().querySelector(".PreactDatefield-option--active"),
+      "most relevant option is auto-active",
     );
+    assert.equal(ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"), null);
 
-    // Pressing Tab without typing or arrowing should NOT commit default date
-    await ctx.pressKey("Tab");
+    // Tab never hijacks focus or auto-commits
+    const tabEv = await ctx.pressKey("Tab");
+    assert.equal(tabEv.defaultPrevented, false);
     assert.deepEqual(ctx.changes, []);
 
-    // ArrowDown marks user navigation and reveals Tab hint
-    await ctx.pressKey("ArrowDown");
-    assert.ok(
-      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
-      "Tab hint appears after keyboard navigation",
-    );
+    // Enter explicitly commits the active option
+    await ctx.pressKey("Enter");
+    assert.equal(ctx.changes.length, 1);
   } finally {
     await ctx.cleanup();
   }
@@ -98,10 +96,7 @@ test("UI: typing and selecting via Enter commits ISO value once and closes dropd
 
     await ctx.typeText("Mar 6 2026");
     assert.ok(ctx.getOptions().some((t) => t.includes("Mar 6, 2026")));
-    assert.ok(
-      ctx.getListbox().querySelector(".PreactDatefield-optionTabHint"),
-      "Tab hint shown while editing",
-    );
+    assert.ok(ctx.getListbox().querySelector(".PreactDatefield-option--active"));
 
     const enterEv = await ctx.pressKey("Enter");
     assert.equal(enterEv.defaultPrevented, true, "Enter prevented while dropdown is open");
@@ -122,7 +117,7 @@ test("UI: typing and selecting via Enter commits ISO value once and closes dropd
   }
 });
 
-test("UI: inline ghost completion accepts via ArrowRight and Tab fallback", async () => {
+test("UI: inline ghost completion accepts via ArrowRight without hijacking Tab", async () => {
   const ctx = await mountField({ mode: "date" });
   try {
     const input = ctx.getInput();
@@ -138,12 +133,12 @@ test("UI: inline ghost completion accepts via ArrowRight and Tab fallback", asyn
     assert.equal(input.value, "tomorrow");
     assert.equal(ctx.container.querySelector(".PreactDatefield-ghostTail"), null);
 
-    // When no date suggestions exist yet ("febr"), Tab completes ghost text instead of leaving
+    // Tab never hijacks focus even when ghost text is visible
     await ctx.typeText("febr");
     assert.equal(ctx.container.querySelector(".PreactDatefield-ghostTail")?.textContent, "uary");
     const tabEv = await ctx.pressKey("Tab");
-    assert.equal(tabEv.defaultPrevented, true);
-    assert.equal(input.value, "february");
+    assert.equal(tabEv.defaultPrevented, false);
+    assert.equal(input.value, "febr");
   } finally {
     await ctx.cleanup();
   }
@@ -474,8 +469,7 @@ test("UI: A6/A7 combobox, listbox labeling, status row, Tab kbd aria-hidden, and
     const listbox = dom.document.querySelector("#a6-options-listbox");
     assert.equal(listbox.getAttribute("role"), "listbox");
     assert.equal(listbox.getAttribute("aria-labelledby"), "evt-lbl", "A6: listbox labelled by field label");
-    const kbd = listbox.querySelector(".PreactDatefield-optionTabHint");
-    assert.equal(kbd?.getAttribute("aria-hidden"), "true", "A6: Tab kbd hidden from screen readers");
+    assert.equal(listbox.querySelector(".PreactDatefield-optionTabHint"), null);
 
     // Empty/error state switches off role="listbox" and renders a non-option role="status" row
     input.value = "6pm";
@@ -505,7 +499,7 @@ test("UI: A6/A7 combobox, listbox labeling, status row, Tab kbd aria-hidden, and
   }
 });
 
-test("UI: U2 commits arrow-highlighted option on blur and U3 stops Escape propagation only when dropdown is open", async () => {
+test("UI: Enter commits auto-active or arrowed option while blur only commits unambiguous dates; U3 stops Escape when open", async () => {
   const ctx = await mountField({ mode: "date", dateOrder: "MDY" });
   try {
     const input = ctx.getInput();
@@ -527,13 +521,37 @@ test("UI: U2 commits arrow-highlighted option on blur and U3 stops Escape propag
     assert.equal(closedEsc.defaultPrevented, false);
     assert.equal(parentEscapes, 1, "U3: Escape bubbles once dropdown is closed");
 
-    // U2: Type ambiguous "3/6", ArrowDown to second option (Jun 3, 2026), then blur -> commits option 2
-    await ctx.typeText("3/6");
-    await ctx.pressKey("ArrowDown");
+    // Unambiguous full date commits cleanly on blur (e.g. tabbing out)
+    await ctx.typeText("2026-12-12");
     input.blur();
     await ctx.dom.flush();
+    assert.equal(ctx.changes.at(-1), "2026-12-12");
+    assert.equal(input.value, "Dec 12, 2026");
 
-    assert.equal(ctx.changes.at(-1), "2026-06-03", "U2: blur commits arrow-highlighted option");
+    // Partial ("12") and yearless ("May 6") auto-highlight row 1 for immediate Enter,
+    // but tabbing/blurring away without Enter reverts instead of auto-selecting
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("12");
+    assert.ok(ctx.getListbox().querySelector(".PreactDatefield-option--active"));
+    input.blur();
+    await ctx.dom.flush();
+    assert.equal(input.value, "Dec 12, 2026", "blur reverts partial '12'");
+
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("May 6");
+    input.blur();
+    await ctx.dom.flush();
+    assert.equal(input.value, "Dec 12, 2026", "blur reverts inferred-year 'May 6'");
+
+    // Ambiguous "3/6": row 1 (Mar 6) is auto-active, ArrowDown moves to row 2 (Jun 3), Enter commits
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("3/6");
+    await ctx.pressKey("ArrowDown");
+    await ctx.pressKey("Enter");
+    assert.equal(ctx.changes.at(-1), "2026-06-03");
     assert.equal(input.value, "Jun 3, 2026");
   } finally {
     await ctx.cleanup();

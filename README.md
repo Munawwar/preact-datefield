@@ -14,7 +14,7 @@ This project is not published to npm yet.
 
 - Date mode and datetime mode
 - Natural-language parsing (`Mar 6`, `tomorrow 5pm`, `next Friday`, `30 days ago`, shorthands like `tmrw`/`yest`/`eod`, and QWERTY typo tolerance)
-- Inline ghost-text completion (`ArrowRight` / `Tab`)
+- Inline ghost-text completion (`ArrowRight`)
 - ISO value output (`YYYY-MM-DD` for date mode, UTC ISO timestamp for datetime mode)
 - Timezone-aware datetime interpretation with DST gap detection
 - Start/end boundary inference for partial input

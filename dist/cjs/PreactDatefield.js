@@ -3502,10 +3502,11 @@ var PreactDatefield = ({
   disabled = false,
   formSubmitCompatible = false,
   theme = "inherit",
-  tray = false,
+  tray = "auto",
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
   showClearButton = false,
+  quickPicks,
   portal,
   rootElementProps,
   inputProps = {},
@@ -3649,14 +3650,39 @@ var PreactDatefield = ({
     () => parseDate(activeInputValue, parserOptions),
     [activeInputValue, parserOptions]
   );
-  const suggestions = parsed.suggestions;
+  const resolvedQuickPicks = T2(() => {
+    if (activeInputValue.trim() || !quickPicks?.length) return null;
+    const qpOpts = { ...parserOptions, includeDefaultOption: false, maxOptions: 1 };
+    const seen = /* @__PURE__ */ new Set();
+    const pickedSuggestions = [];
+    const pickedOptions = [];
+    for (const item of quickPicks) {
+      const raw = typeof item === "string" ? item : item?.value;
+      if (!raw?.trim()) continue;
+      const match = parseDate(raw, qpOpts).suggestions[0];
+      if (!match || seen.has(match.value)) continue;
+      seen.add(match.value);
+      const formatted = labelFormatter ? labelFormatter(match) : match.label;
+      const customLabel = typeof item === "string" ? "" : item.label || "";
+      const customHint = typeof item === "string" ? void 0 : item.hint;
+      pickedSuggestions.push(match);
+      pickedOptions.push({
+        label: customLabel || formatted,
+        hint: customHint !== void 0 ? customHint : customLabel ? formatted : match.hint,
+        value: match.value
+      });
+      if (pickedOptions.length >= maxSuggestions) break;
+    }
+    return pickedOptions.length ? { suggestions: pickedSuggestions, options: pickedOptions } : null;
+  }, [activeInputValue, quickPicks, parserOptions, labelFormatter, maxSuggestions]);
+  const suggestions = resolvedQuickPicks ? resolvedQuickPicks.suggestions : parsed.suggestions;
   const filteredOptions = T2(
-    () => suggestions.map((s3) => ({
+    () => resolvedQuickPicks ? resolvedQuickPicks.options : suggestions.map((s3) => ({
       label: labelFormatter ? labelFormatter(s3) : s3.label,
       hint: s3.hint,
       value: s3.value
     })),
-    [suggestions, labelFormatter]
+    [resolvedQuickPicks, suggestions, labelFormatter]
   );
   const hasEditedInput = Boolean(inputValue.trim() && inputValue !== displayLabel);
   const ghostTail = T2(

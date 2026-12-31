@@ -5,6 +5,11 @@ export type DateBoundaryPreference = import("./dateParser.js").DateBoundaryPrefe
 export type DateDayPreference = import("./dateParser.js").DateDayPreference;
 export type DateOrder = import("./dateParser.js").DateOrder;
 export type OptionsListboxRef = import("./OptionsListbox.jsx").OptionsListboxRef;
+export type QuickPick = string | {
+    value: string;
+    label?: string;
+    hint?: string;
+};
 export type PreactDatefieldProps = {
     /**
      * The id of the component
@@ -105,7 +110,7 @@ export type PreactDatefieldProps = {
      */
     theme?: "inherit" | "light" | "dark" | "system" | undefined;
     /**
-     * Enable mobile tray mode
+     * Enable mobile tray mode ('auto' uses tray below trayBreakpoint)
      */
     tray?: boolean | "auto" | undefined;
     /**
@@ -120,6 +125,10 @@ export type PreactDatefieldProps = {
      * Show clear button
      */
     showClearButton?: boolean | undefined;
+    /**
+     * Optional quick-pick phrases or ISO values shown when the input is empty
+     */
+    quickPicks?: QuickPick[] | undefined;
     /**
      * Portal target element
      */
@@ -153,4 +162,4 @@ export type PreactDatefieldProps = {
  * PreactDatefield component - a date input with autocomplete suggestions
  * @param {PreactDatefieldProps} props
  */
-declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, portal, rootElementProps, inputProps, maxSuggestions, showCalendar, calendar: calendarProp, firstDayOfWeek, }: PreactDatefieldProps): import("preact").JSX.Element;
+declare function PreactDatefield({ id: idProp, name, className, value, onChange, onBlur: onBlurProp, mode, timeFavor, dayFavor, timezone: timezoneProp, dateOrder, locale: localeProp, allowSeconds, allowMilliseconds, minValue, maxValue, labelFormatter, placeholder, required, disabled, formSubmitCompatible, theme, tray, trayBreakpoint, trayLabel: trayLabelProp, showClearButton, quickPicks, portal, rootElementProps, inputProps, maxSuggestions, showCalendar, calendar: calendarProp, firstDayOfWeek, }: PreactDatefieldProps): import("preact").JSX.Element;

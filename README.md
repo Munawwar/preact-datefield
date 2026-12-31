@@ -21,7 +21,8 @@ This project is not published to npm yet.
 - DMY/MDY/YMD numeric date order controls
 - Min/max range constraints (`minValue`, `maxValue`, inclusive)
 - Specific invalid-input feedback (`Invalid calendar date`, `Outside allowed date range`, DST gap)
-- Mobile tray mode with configurable `trayBreakpoint`
+- Optional `quickPicks` for empty-input quick selection (phrases, labeled items, or ISO values)
+- Mobile tray mode enabled automatically on narrow screens (`tray="auto"`) with configurable `trayBreakpoint`
 - Built-in lightweight calendar & time picker (enabled by default, lazily mounted on open, zero extra dependencies)
 - Form-compatible hidden input support
 
@@ -74,9 +75,10 @@ function App() {
 | `name` | `string` | `undefined` | Hidden input name |
 | `formSubmitCompatible` | `boolean` | `false` | Renders hidden input |
 | `theme` | `"inherit" \| "light" \| "dark" \| "system"` | `"inherit"` | Visual theme (`"inherit"` follows page `color-scheme`) |
-| `tray` | `boolean \| "auto"` | `false` | Mobile tray mode |
+| `tray` | `boolean \| "auto"` | `"auto"` | Mobile tray mode (`"auto"` enables tray below `trayBreakpoint`) |
 | `trayBreakpoint` | `string` | `"768px"` | Breakpoint when `tray="auto"` |
 | `trayLabel` | `string` | inferred | Tray title |
+| `quickPicks` | `Array<string \| { value: string, label?: string, hint?: string }>` | `undefined` | Optional quick-pick phrases or ISO values shown when empty |
 | `portal` | `HTMLElement` | `document.body` | Dropdown portal target |
 | `className` | `string` | `""` | Root class |
 | `rootElementProps` | `Record<string, any>` | `undefined` | Root div props |

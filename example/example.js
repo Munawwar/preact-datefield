@@ -21,16 +21,25 @@ function ValueDisplay({ value, label = "Output Value" }) {
   `;
 }
 
+const DATE_QUICK_PICKS = [
+  "today",
+  "yesterday",
+  "7 days ago",
+  "30 days ago",
+  { label: "Start of month", value: "start of month" },
+];
+
 function DateOnlyExample({ theme }) {
   const [value, setValue] = useState("");
   return html`
     <div class="section">
-      <label for="date-only">Date Only (Clearable)</label>
+      <label for="date-only">Date Only (Quick Picks)</label>
       <${PreactDatefield}
         id="date-only"
         mode="date"
         theme=${theme}
         showClearButton=${true}
+        quickPicks=${DATE_QUICK_PICKS}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}
@@ -270,17 +279,17 @@ function TrayExample({ theme }) {
   const [value, setValue] = useState("");
   return html`
     <div class="section">
-      <label for="tray-example">Mobile Tray (auto)</label>
+      <label for="tray-example">Mobile Tray (Always On)</label>
       <${PreactDatefield}
         id="tray-example"
         mode="date"
         theme=${theme}
-        tray="auto"
+        tray=${true}
         showClearButton=${true}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}
-        placeholder="Dropdown on desktop, tray on mobile"
+        placeholder="Click to preview tray on desktop too"
       />
       <${ValueDisplay} value=${value} />
     </div>

@@ -15,6 +15,7 @@ import "./PreactDatefield.css";
 /** @typedef {import("./dateParser.js").DateDayPreference} DateDayPreference */
 /** @typedef {import("./dateParser.js").DateOrder} DateOrder */
 /** @typedef {import("./OptionsListbox.jsx").OptionsListboxRef} OptionsListboxRef */
+/** @typedef {string | { value: string, label?: string, hint?: string }} QuickPick */
 
 /**
  * @typedef {Object} PreactDatefieldProps
@@ -40,10 +41,11 @@ import "./PreactDatefield.css";
  * @property {boolean} [disabled=false] Disable the component
  * @property {boolean} [formSubmitCompatible=false] Render a hidden input for form submission
  * @property {'inherit' | 'light' | 'dark' | 'system'} [theme='inherit'] Theme ('inherit' follows host page color-scheme)
- * @property {boolean | 'auto'} [tray=false] Enable mobile tray mode
+ * @property {boolean | 'auto'} [tray='auto'] Enable mobile tray mode ('auto' uses tray below trayBreakpoint)
  * @property {string} [trayBreakpoint='768px'] CSS breakpoint for auto tray mode
  * @property {string} [trayLabel] Label text for tray header
  * @property {boolean} [showClearButton=false] Show clear button
+ * @property {QuickPick[]} [quickPicks] Optional quick-pick phrases or ISO values shown when the input is empty
  * @property {HTMLElement} [portal] Portal target element
  * @property {Record<string, any>} [rootElementProps] Root element props
  * @property {Record<string, any>} [inputProps] Input element props
@@ -271,10 +273,11 @@ const PreactDatefield = ({
   disabled = false,
   formSubmitCompatible = false,
   theme = "inherit",
-  tray = false,
+  tray = "auto",
   trayBreakpoint = "768px",
   trayLabel: trayLabelProp,
   showClearButton = false,
+  quickPicks,
   portal,
   rootElementProps,
   inputProps = {},
@@ -424,15 +427,45 @@ const PreactDatefield = ({
     () => parseDate(activeInputValue, parserOptions),
     [activeInputValue, parserOptions],
   );
-  const suggestions = parsed.suggestions;
+  const resolvedQuickPicks = useMemo(() => {
+    if (activeInputValue.trim() || !quickPicks?.length) return null;
+    const qpOpts = { ...parserOptions, includeDefaultOption: false, maxOptions: 1 };
+    const seen = new Set();
+    /** @type {DateSuggestion[]} */
+    const pickedSuggestions = [];
+    /** @type {Array<{ label: string, hint: string, value: string }>} */
+    const pickedOptions = [];
+    for (const item of quickPicks) {
+      const raw = typeof item === "string" ? item : item?.value;
+      if (!raw?.trim()) continue;
+      const match = parseDate(raw, qpOpts).suggestions[0];
+      if (!match || seen.has(match.value)) continue;
+      seen.add(match.value);
+      const formatted = labelFormatter ? labelFormatter(match) : match.label;
+      const customLabel = typeof item === "string" ? "" : item.label || "";
+      const customHint = typeof item === "string" ? undefined : item.hint;
+      pickedSuggestions.push(match);
+      pickedOptions.push({
+        label: customLabel || formatted,
+        hint: customHint !== undefined ? customHint : customLabel ? formatted : match.hint,
+        value: match.value,
+      });
+      if (pickedOptions.length >= maxSuggestions) break;
+    }
+    return pickedOptions.length ? { suggestions: pickedSuggestions, options: pickedOptions } : null;
+  }, [activeInputValue, quickPicks, parserOptions, labelFormatter, maxSuggestions]);
+
+  const suggestions = resolvedQuickPicks ? resolvedQuickPicks.suggestions : parsed.suggestions;
   const filteredOptions = useMemo(
     () =>
-      suggestions.map((s) => ({
-        label: labelFormatter ? labelFormatter(s) : s.label,
-        hint: s.hint,
-        value: s.value,
-      })),
-    [suggestions, labelFormatter],
+      resolvedQuickPicks
+        ? resolvedQuickPicks.options
+        : suggestions.map((s) => ({
+            label: labelFormatter ? labelFormatter(s) : s.label,
+            hint: s.hint,
+            value: s.value,
+          })),
+    [resolvedQuickPicks, suggestions, labelFormatter],
   );
   const hasEditedInput = Boolean(inputValue.trim() && inputValue !== displayLabel);
   const ghostTail = useMemo(

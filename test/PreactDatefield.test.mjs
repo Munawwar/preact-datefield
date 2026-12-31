@@ -657,3 +657,96 @@ test("UI: V1 defaults to theme='inherit' (no forced color-scheme class) while su
     await darkCtx.cleanup();
   }
 });
+
+test("UI: O1 quickPicks are opt-in, resolve phrases/objects/ISOs, filter by min/max, and fall back when all filtered", async () => {
+  // 1. Phrase + labeled object + ISO + duplicate deduplication + minValue filtering
+  const ctx = await mountField({
+    mode: "date",
+    minValue: "2026-03-01",
+    quickPicks: [
+      "2026-02-15", // filtered out by minValue
+      { label: "Launch Day", value: "2026-03-10" },
+      "2026-03-10", // duplicate ISO -> deduplicated
+      "2026-03-20",
+      { label: "Quarter End", value: "2026-03-31", hint: "Q1 close" },
+    ],
+  });
+  try {
+    const input = ctx.getInput();
+    input.focus();
+    await ctx.dom.flush();
+
+    const rows = ctx.getListbox().querySelectorAll(".PreactDatefield-option");
+    assert.equal(rows.length, 3, "O1: filters out-of-bounds and deduplicates quickPicks");
+    assert.equal(rows[0].querySelector(".PreactDatefield-optionLabel")?.textContent, "Launch Day");
+    assert.equal(rows[0].querySelector(".PreactDatefield-optionHint")?.textContent, "Mar 10, 2026");
+    assert.equal(rows[1].querySelector(".PreactDatefield-optionLabel")?.textContent, "Mar 20, 2026");
+    assert.equal(rows[2].querySelector(".PreactDatefield-optionLabel")?.textContent, "Quarter End");
+    assert.equal(rows[2].querySelector(".PreactDatefield-optionHint")?.textContent, "Q1 close");
+
+    // Selecting a labeled quickPick commits the ISO and formats the canonical label in the input
+    await ctx.pressKey("Enter");
+    assert.deepEqual(ctx.changes, ["2026-03-10"]);
+    assert.equal(input.value, "Mar 10, 2026");
+
+    // Typing replaces quickPicks with normal parsed suggestions
+    input.focus();
+    await ctx.dom.flush();
+    await ctx.typeText("2026-03-15");
+    assert.equal(ctx.getListbox().querySelectorAll(".PreactDatefield-option").length, 1);
+    assert.ok(ctx.getOptions()[0].includes("Mar 15, 2026"));
+  } finally {
+    await ctx.cleanup();
+  }
+
+  // 2. When every quickPick is filtered out by minValue, falls back cleanly to clamped bound default
+  const fallbackCtx = await mountField({
+    mode: "date",
+    minValue: "2027-06-01",
+    quickPicks: ["2026-03-10", "2026-04-01"],
+  });
+  try {
+    fallbackCtx.getInput().focus();
+    await fallbackCtx.dom.flush();
+    assert.equal(
+      fallbackCtx.getListbox().querySelector(".PreactDatefield-optionLabel")?.textContent,
+      "Jun 1, 2027",
+      "O1: falls back to clamped minValue when all quickPicks are out of bounds",
+    );
+  } finally {
+    await fallbackCtx.cleanup();
+  }
+});
+
+test("UI: O2 defaults to tray='auto' on narrow screens and lets tray={false} opt out", async () => {
+  // Without passing tray prop, narrow viewport automatically uses mobile tray
+  const autoCtx = await mountField(
+    { mode: "date" },
+    { matchMedia: (q) => q === "(max-width: 768px)" },
+  );
+  try {
+    const input = autoCtx.getInput();
+    assert.equal(input.readOnly, true, "O2: defaults to tray='auto' on <= 768px");
+    input.focus();
+    await autoCtx.dom.flush();
+    assert.ok(autoCtx.dom.document.querySelector("#df-tray-input"));
+  } finally {
+    await autoCtx.cleanup();
+  }
+
+  // Explicit tray={false} opts out even on narrow screens
+  const optOutCtx = await mountField(
+    { mode: "date", tray: false },
+    { matchMedia: (q) => q === "(max-width: 768px)" },
+  );
+  try {
+    const input = optOutCtx.getInput();
+    assert.equal(input.readOnly, false, "O2: tray={false} disables mobile tray");
+    input.focus();
+    await optOutCtx.dom.flush();
+    assert.equal(optOutCtx.dom.document.querySelector("#df-tray-input"), null);
+    assert.ok(optOutCtx.getListbox());
+  } finally {
+    await optOutCtx.cleanup();
+  }
+});

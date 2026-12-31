@@ -116,7 +116,7 @@ The parser has zero Preact dependency and can be imported directly via `preact-d
 
 ```bash
 npm run dev      # watch build + example server at http://localhost:3050/example/example.html
-npm run build    # build ESM/CJS bundles and .d.ts declarations
+npm run build    # build ESM bundles and .d.ts declarations
 npm test         # build and run parser + UI tests
 npm run lint     # format & lint with Biome
 npm run tsc      # typecheck with TypeScript

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
-import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import PreactDatefield from "../dist/PreactDatefield.js";
 import { getCalendarMonthGrid } from "../lib/calendarUtils.js";
 import { setupMiniDom } from "./helpers/miniDom.mjs";
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
-import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import PreactDatefield from "../dist/PreactDatefield.js";
 import { subscribeToVirtualKeyboard } from "../lib/hooks.js";
 import { setupMiniDom } from "./helpers/miniDom.mjs";
 

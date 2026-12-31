@@ -1,7 +1,7 @@
 import { createElement, render } from "preact";
 import { useState, useEffect, useCallback } from "preact/hooks";
 import htm from "htm";
-import PreactDatefield from "../dist/esm/PreactDatefield.js";
+import PreactDatefield from "../dist/PreactDatefield.js";
 
 const html = htm.bind(createElement);
 const dateFieldClass = "example-field example-field--date";

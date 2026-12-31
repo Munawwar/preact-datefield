@@ -1,37 +1,39 @@
 # preact-datefield
 
-> Work in progress: API and behavior may change.
+> Pre-1.0 (`0.x`): API and behavior may evolve before `1.0`.
 
-`preact-datefield` is a Preact date/datetime input with natural-language parsing, inline ghost-text completion, and ranked autocomplete suggestions.
+`preact-datefield` is a zero-dependency Preact date/datetime input with natural-language parsing, inline ghost-text completion, ranked autocomplete suggestions, and a built-in calendar picker.
 
 Demo (GitHub Pages): https://munawwar.github.io/preact-datefield/example/example.html
-
-## Project Status
-
-This project is not published to npm yet.
 
 ## Features
 
 - Date mode and datetime mode
-- Natural-language parsing (`Mar 6`, `tomorrow 5pm`, `next Friday`, `30 days ago`, shorthands like `tmrw`/`yest`/`eod`, and QWERTY typo tolerance)
+- Natural-language parsing (`Mar 6`, `tomorrow 5pm`, `next Friday`, `30 days ago`, `in 30 mins`, `start of month`, shorthands like `tmrw`/`yest`/`eod`, and QWERTY typo tolerance)
 - Inline ghost-text completion (`ArrowRight`)
 - ISO value output (`YYYY-MM-DD` for date mode, UTC ISO timestamp for datetime mode)
 - Timezone-aware datetime interpretation with DST gap detection
 - Start/end boundary inference for partial input
 - DMY/MDY/YMD numeric date order controls
 - Min/max range constraints (`minValue`, `maxValue`, inclusive)
-- Specific invalid-input feedback (`Invalid calendar date`, `Outside allowed date range`, DST gap)
+- Specific invalid-input feedback (`Invalid calendar date`, bound-aware range errors, DST gap, date-only hint)
 - Optional `quickPicks` for empty-input quick selection (phrases, labeled items, or ISO values)
 - Mobile tray mode enabled automatically on narrow screens (`tray="auto"`) with configurable `trayBreakpoint`
 - Built-in lightweight calendar & time picker (enabled by default, lazily mounted on open, zero extra dependencies)
 - Form-compatible hidden input support
 
-## Local Usage (from repo)
+## Installation
+
+```bash
+npm install preact-datefield
+```
+
+## Usage
 
 ```jsx
 import { useState } from "preact/hooks";
-import PreactDatefield from "./dist/esm/PreactDatefield.js";
-import "./dist/esm/PreactDatefield.css";
+import PreactDatefield from "preact-datefield";
+import "preact-datefield/style.css";
 
 function App() {
   const [value, setValue] = useState("");
@@ -97,7 +99,7 @@ The built-in zero-dependency calendar & time picker is enabled by default (`show
 
 The parser has zero Preact dependency and can be imported directly via `preact-datefield/parser`:
 
-- `parseDate(input, options)` — parse and validate date/datetime text in one pass, returning `{ suggestions, isEmpty, isValid, reason, invalidDetail, error }` (where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | null`)
+- `parseDate(input, options)` — parse and validate date/datetime text in one pass, returning `{ suggestions, isEmpty, isValid, reason, invalidDetail, error }` (where `invalidDetail` is `"dst_gap" | "invalid_date" | "out_of_bounds" | "time_not_allowed" | null`)
 - `isoToDisplayLabel(value, options)` — format an ISO value into a display label without running the NLP parser
 - `getDateGhostCompletion(input)` — compute an inline ghost-text completion tail (e.g. `"tom"` → `"orrow"`)
 

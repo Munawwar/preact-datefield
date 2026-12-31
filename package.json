@@ -4,6 +4,7 @@
   "description": "Preact date input with natural language parsing and autocomplete",
   "main": "dist/cjs/PreactDatefield.js",
   "module": "dist/esm/PreactDatefield.js",
+  "types": "./dist/esm/PreactDatefield.d.ts",
   "exports": {
     ".": {
       "types": "./dist/esm/PreactDatefield.d.ts",

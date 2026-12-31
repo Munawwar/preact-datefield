@@ -21,25 +21,32 @@ function ValueDisplay({ value, label = "Output Value" }) {
   `;
 }
 
-const DATE_QUICK_PICKS = [
+const RANGE_START_QUICK_PICKS = [
   "today",
   "yesterday",
   "7 days ago",
   "30 days ago",
   { label: "Start of month", value: "start of month" },
+  { label: "Start of year", value: "start of year" },
+];
+
+const RANGE_END_QUICK_PICKS = [
+  "today",
+  "tomorrow",
+  "in 7 days",
+  { label: "End of month", value: "end of month" },
 ];
 
 function DateOnlyExample({ theme }) {
   const [value, setValue] = useState("");
   return html`
     <div class="section">
-      <label for="date-only">Date Only (Quick Picks)</label>
+      <label for="date-only">Date Only (Clearable)</label>
       <${PreactDatefield}
         id="date-only"
         mode="date"
         theme=${theme}
         showClearButton=${true}
-        quickPicks=${DATE_QUICK_PICKS}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}
@@ -55,7 +62,7 @@ function DateRangeExample({ theme }) {
   const [toValue, setToValue] = useState("");
   return html`
     <div class="section">
-      <div class="section-title">Date Range (linked min/max)</div>
+      <div class="section-title">Date Range (linked min/max + Quick Picks)</div>
       <div class="range-grid">
         <div>
           <label class="range-sub-label" for="range-from">Start Date</label>
@@ -63,6 +70,7 @@ function DateRangeExample({ theme }) {
             id="range-from"
             mode="date"
             theme=${theme}
+            quickPicks=${RANGE_START_QUICK_PICKS}
             className=${dateFieldClass}
             value=${fromValue}
             onChange=${setFromValue}
@@ -77,6 +85,7 @@ function DateRangeExample({ theme }) {
             id="range-to"
             mode="date"
             theme=${theme}
+            quickPicks=${RANGE_END_QUICK_PICKS}
             className=${dateFieldClass}
             value=${toValue}
             onChange=${setToValue}

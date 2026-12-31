@@ -25,7 +25,7 @@ Demo (GitHub Pages): https://munawwar.github.io/preact-datefield/example/example
 ## Installation
 
 ```bash
-npm install preact-datefield
+npm add preact-datefield
 ```
 
 ## Usage

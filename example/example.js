@@ -288,17 +288,16 @@ function TrayExample({ theme }) {
   const [value, setValue] = useState("");
   return html`
     <div class="section">
-      <label for="tray-example">Mobile Tray (Always On)</label>
+      <label for="tray-example">Mobile Tray (view on mobile)</label>
       <${PreactDatefield}
         id="tray-example"
         mode="date"
         theme=${theme}
-        tray=${true}
         showClearButton=${true}
         className=${dateFieldClass}
         value=${value}
         onChange=${setValue}
-        placeholder="Click to preview tray on desktop too"
+        placeholder="Dropdown on desktop, tray on mobile"
       />
       <${ValueDisplay} value=${value} />
     </div>
